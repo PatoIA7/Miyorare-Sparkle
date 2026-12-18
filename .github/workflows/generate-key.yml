@@ -1,0 +1,17 @@
+name: Generate My Key
+on:
+  workflow_dispatch:
+
+jobs:
+  create-keystore:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Generate Keystore and Base64
+        run: |
+          keytool -genkeypair -v -keystore my_key.jks -alias my_alias -keyalg RSA -keysize 2048 -validity 10000 -storepass 123456 -keypass 123456 -dname "CN=PatoIA7, OU=Dev, O=Personal, L=City, S=State, C=SV"
+          base64 -w 0 my_key.jks > keystore_base64.txt
+      - name: Upload generated key
+        uses: actions/upload-artifact@v4
+        with:
+          name: my-secret-keys
+          path: keystore_base64.txt
