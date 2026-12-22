@@ -10,3 +10,7 @@
 2. **Upstream Sync Strategy (`https://github.com/Noirero/Miyorare`):**
    - When asked to bring features or fixes from `upstream` (`https://github.com/Noirero/Miyorare`), NEVER perform a raw `git merge` that overwrites our custom UI, workflows, icons, or package IDs.
    - Instead, inspect the target upstream commit(s) and cleanly adapt/port the specific functionality into our existing codebase.
+
+3. **Permanently Removed Features:**
+   - **Manga Showcase (Explore):** The "Manga Showcase" feature in Explore has been completely removed from the codebase and must remain permanently deleted. NEVER restore or re-add it during future upstream merges or UI updates.
+
