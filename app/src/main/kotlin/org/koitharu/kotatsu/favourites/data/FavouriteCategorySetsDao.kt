@@ -54,6 +54,12 @@ interface FavouriteCategorySetsDao {
 
 	@Query("SELECT c.* FROM favourite_categories c INNER JOIN favourite_category_set_assignments a ON a.category_id = c.category_id INNER JOIN favourite_category_sets s ON s.set_id = a.set_id WHERE a.set_id = :setId AND c.space = :space AND s.space = :space AND c.deleted_at = 0 AND s.deleted_at = 0 ORDER BY c.sort_key, c.category_id")
 	suspend fun getCategories(setId: Long, space: Int): List<FavouriteCategoryEntity>
+
+	@Query("UPDATE favourite_category_sets SET title = 'Default' WHERE space = :space AND deleted_at = 0 AND title = 'Utama' AND NOT EXISTS (SELECT 1 FROM favourite_category_sets WHERE space = :space AND deleted_at = 0 AND title = 'Default')")
+	suspend fun renameLegacyDefaultSet(space: Int)
+
+	@Query("UPDATE favourite_categories SET title = CASE title WHEN 'Utama' THEN 'Default' WHEN 'Diunduh' THEN 'Downloaded' WHEN 'Lokal' THEN 'Local' ELSE title END WHERE space = :space AND deleted_at = 0 AND title IN ('Utama', 'Diunduh', 'Lokal')")
+	suspend fun renameLegacyCategoryTitles(space: Int)
 }
 
 data class CategorySetCategoryCount(val setId: Long, val categoryCount: Int)

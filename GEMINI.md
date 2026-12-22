@@ -13,4 +13,5 @@
 
 3. **Permanently Removed Features:**
    - **Manga Showcase (Explore):** The "Manga Showcase" feature in Explore has been completely removed from the codebase and must remain permanently deleted. NEVER restore or re-add it during future upstream merges or UI updates.
+   - **Preset Modern Visual Themes:** The 6 preset Modern visual themes ("Miyorare", "Sakura", "Violet", "Cyan", "Emerald", and "Amber") and their background assets have been permanently deleted, leaving ONLY "Custom" as the sole and default Modern visual theme (with Colour palette = "Match theme", Use colors from background = false, and Custom accent = #000000 on fresh installs). NEVER restore or re-add them during future upstream merges.
 

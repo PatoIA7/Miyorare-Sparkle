@@ -97,7 +97,7 @@ object SyncMerger {
 		}
 		val keys = categoryKeys(snapshot.categories)
 		return snapshot.copy(schemaVersion = SyncSnapshot.SCHEMA_VERSION,
-			categorySets = listOf(SyncCategorySet(CategorySetIdentity.defaultSet(0), "Utama", 0, 0, 0)),
+			categorySets = listOf(SyncCategorySet(CategorySetIdentity.defaultSet(0), "Default", 0, 0, 0)),
 			categories = snapshot.categories.map { it.copy(syncKey = checkNotNull(keys[it.categoryId]), setSyncKey = CategorySetIdentity.defaultSet(0), updatedAt = maxOf(it.createdAt, it.deletedAt)) },
 		)
 	}
@@ -114,7 +114,7 @@ object SyncMerger {
 		if (sets.none { it.deletedAt == 0L }) {
 			val time = (sets.maxOfOrNull { maxOf(it.updatedAt, it.deletedAt) } ?: 0) + 1
 			val key = if (sets.isEmpty()) CategorySetIdentity.defaultSet(0) else java.util.UUID.nameUUIDFromBytes(sets.map { it.syncKey }.sorted().joinToString("|").toByteArray(Charsets.UTF_8)).toString()
-			sets += SyncCategorySet(key, "Utama", 0, time, time)
+			sets += SyncCategorySet(key, "Default", 0, time, time)
 		}
 		// Concurrent creates/renames must retain both identities without leaving ambiguous Set names.
 		val usedTitles = HashSet<String>()
