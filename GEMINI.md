@@ -1,0 +1,11 @@
+# Miyorare Sparkle — Project Rules
+
+1. **Protected Brand & Package Identity:**
+   - NEVER overwrite the release app name (`"Miyorare Sparkle"`) or debug app name (`"Miyorare Sparkle Beta"`).
+   - NEVER overwrite the release `applicationId` (`com.patola7.miyoraresparkle`) or debug `applicationIdSuffix` (`.debug`).
+   - NEVER overwrite our custom launcher icons in `app/src/main/res`, `app/src/debug/res`, or `app/src/release/res`.
+   - NEVER overwrite or delete our custom GitHub Actions workflows: `.github/workflows/main-build.yml` ("Amain") and `.github/workflows/amain2-apk-build.yml` ("Amain2 APK Build").
+
+2. **Upstream Sync Strategy (`https://github.com/Noirero/Miyorare`):**
+   - When asked to bring features or fixes from `upstream` (`https://github.com/Noirero/Miyorare`), NEVER perform a raw `git merge` that overwrites our custom UI, workflows, icons, or package IDs.
+   - Instead, inspect the target upstream commit(s) and cleanly adapt/port the specific functionality into our existing codebase.
