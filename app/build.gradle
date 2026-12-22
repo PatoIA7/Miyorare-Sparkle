@@ -52,9 +52,7 @@ android {
 	buildTypes {
 		debug {
 			def globalValidation = project.findProperty('MIYORARE_GLOBAL_VALIDATION') == 'true'
-			if (globalValidation) {
-				applicationIdSuffix = '.debug.globalvalidation'
-			}
+			applicationIdSuffix = globalValidation ? '.debug.globalvalidation' : '.debug'
 			manifestPlaceholders['globalValidationEnabled'] = globalValidation.toString()
 		}
 		preview {
