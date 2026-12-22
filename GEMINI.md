@@ -5,6 +5,7 @@
    - NEVER overwrite the release `applicationId` (`com.patola7.miyoraresparkle`) or debug `applicationIdSuffix` (`.debug`).
    - NEVER overwrite our custom launcher icons in `app/src/main/res`, `app/src/debug/res`, or `app/src/release/res`.
    - NEVER overwrite or delete our custom GitHub Actions workflows: `.github/workflows/main-build.yml` ("Amain") and `.github/workflows/amain2-apk-build.yml` ("Amain2 APK Build").
+   - **Splash Screen & Branding:** Preserve the custom `sparkle_splash` image used on the startup splash screen (`windowSplashScreenAnimatedIcon`) and across the app UI (About screen, menus, etc.). Never revert or overwrite it with the original purple flower logo from upstream.
 
 2. **Upstream Sync Strategy (`https://github.com/Noirero/Miyorare`):**
    - When asked to bring features or fixes from `upstream` (`https://github.com/Noirero/Miyorare`), NEVER perform a raw `git merge` that overwrites our custom UI, workflows, icons, or package IDs.
