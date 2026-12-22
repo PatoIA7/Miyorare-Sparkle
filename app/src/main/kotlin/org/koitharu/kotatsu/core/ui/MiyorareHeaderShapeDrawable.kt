@@ -15,13 +15,10 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
-import android.util.Base64
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.res.ResourcesCompat
 import androidx.core.graphics.ColorUtils
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.prefs.MiyorareThemePreset
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -444,14 +441,7 @@ class MiyorareHeaderShapeDrawable(
 		privatePaint.strokeWidth = (1.25f * density).coerceAtLeast(1f)
 		privatePaint.style = Paint.Style.STROKE
 
-		when (palette.preset) {
-			MiyorareThemePreset.MIYORARE, MiyorareThemePreset.CUSTOM -> drawPrivateMiyorare(canvas, width, height)
-			MiyorareThemePreset.SAKURA -> drawPrivateSakura(canvas, width, height)
-			MiyorareThemePreset.VIOLET -> drawPrivateViolet(canvas, width, height)
-			MiyorareThemePreset.CYAN -> drawPrivateCyan(canvas, width, height)
-			MiyorareThemePreset.EMERALD -> drawPrivateEmerald(canvas, width, height)
-			MiyorareThemePreset.AMBER -> drawPrivateAmber(canvas, width, height)
-		}
+		drawPrivateMiyorare(canvas, width, height)
 	}
 
 	private fun drawPrivateMiyorare(canvas: Canvas, width: Float, height: Float) {
@@ -462,97 +452,6 @@ class MiyorareHeaderShapeDrawable(
 		}
 		canvas.drawCircle(width * 0.82f, height * 0.34f, width * 0.12f, privatePaint)
 		canvas.drawCircle(width * 0.82f, height * 0.34f, width * 0.07f, privatePaint)
-	}
-
-	private fun drawPrivateSakura(canvas: Canvas, width: Float, height: Float) {
-		privatePaint.style = Paint.Style.FILL
-		privatePaint.color = ColorUtils.setAlphaComponent(palette.primary, 88)
-		val points = arrayOf(
-			0.18f to 0.24f, 0.38f to 0.46f, 0.66f to 0.20f, 0.78f to 0.58f, 0.90f to 0.34f,
-		)
-		for ((index, point) in points.withIndex()) {
-			val cx = width * point.first
-			val cy = height * point.second
-			val rx = width * 0.018f
-			val ry = width * 0.038f
-			canvas.save()
-			canvas.rotate((index * 31 - 28).toFloat(), cx, cy)
-			canvas.drawOval(RectF(cx - rx, cy - ry, cx + rx, cy + ry), privatePaint)
-			canvas.restore()
-		}
-		privatePaint.style = Paint.Style.STROKE
-	}
-
-	private fun drawPrivateViolet(canvas: Canvas, width: Float, height: Float) {
-		for (i in 0..4) {
-			val cx = width * (0.18f + i * 0.18f)
-			val cy = height * if (i % 2 == 0) 0.28f else 0.54f
-			val size = width * (0.055f + i * 0.004f)
-			val path = Path().apply {
-				moveTo(cx, cy - size)
-				lineTo(cx + size * 0.72f, cy + size)
-				lineTo(cx - size * 0.72f, cy + size)
-				close()
-			}
-			canvas.drawPath(path, privatePaint)
-		}
-	}
-
-	private fun drawPrivateCyan(canvas: Canvas, width: Float, height: Float) {
-		val cx = width * 0.78f
-		val cy = height * 0.36f
-		for (i in 1..4) {
-			canvas.drawCircle(cx, cy, width * (0.045f * i), privatePaint)
-		}
-		for (i in 1..3) {
-			val y = height * (0.18f + i * 0.16f)
-			canvas.drawLine(width * 0.06f, y, width * 0.48f, y, privatePaint)
-		}
-	}
-
-	private fun drawPrivateEmerald(canvas: Canvas, width: Float, height: Float) {
-		privatePaint.style = Paint.Style.STROKE
-		val stem = Path().apply {
-			moveTo(width * 0.60f, height * 0.92f)
-			cubicTo(width * 0.64f, height * 0.64f, width * 0.74f, height * 0.46f, width * 0.90f, height * 0.14f)
-		}
-		canvas.drawPath(stem, privatePaint)
-		privatePaint.style = Paint.Style.FILL
-		privatePaint.color = ColorUtils.setAlphaComponent(palette.primary, 74)
-		for (i in 0..4) {
-			val cx = width * (0.64f + i * 0.055f)
-			val cy = height * (0.70f - i * 0.10f)
-			canvas.save()
-			canvas.rotate(if (i % 2 == 0) -34f else 34f, cx, cy)
-			canvas.drawOval(
-				RectF(cx - width * 0.045f, cy - width * 0.016f, cx + width * 0.045f, cy + width * 0.016f),
-				privatePaint,
-			)
-			canvas.restore()
-		}
-		privatePaint.style = Paint.Style.STROKE
-	}
-
-	private fun drawPrivateAmber(canvas: Canvas, width: Float, height: Float) {
-		for (i in 0..5) {
-			val cx = width * (0.12f + i * 0.16f)
-			val cy = height * if (i % 2 == 0) 0.32f else 0.56f
-			val size = width * 0.045f
-			val path = Path().apply {
-				moveTo(cx, cy - size)
-				lineTo(cx + size * 0.42f, cy - size * 0.10f)
-				lineTo(cx + size * 0.10f, cy + size)
-				lineTo(cx - size * 0.48f, cy + size * 0.22f)
-				close()
-			}
-			canvas.drawPath(path, privatePaint)
-		}
-		privatePaint.style = Paint.Style.FILL
-		privatePaint.color = ColorUtils.setAlphaComponent(palette.accent, 96)
-		for (i in 0..8) {
-			canvas.drawCircle(width * (0.10f + i * 0.10f), height * (0.18f + (i % 3) * 0.13f), 1.7f * density, privatePaint)
-		}
-		privatePaint.style = Paint.Style.STROKE
 	}
 
 	private fun favouritesArtworkTopOffset(): Float {
@@ -583,51 +482,14 @@ class MiyorareHeaderShapeDrawable(
 	}
 
 	private fun loadFavouritesArtwork(): Bitmap? {
+		val customPath = palette.customBackgroundPath ?: return null
 		val cacheKey = favouritesArtworkCacheKey()
 		synchronized(favouritesArtworkCache) {
 			favouritesArtworkCache[cacheKey]?.let { return it }
-			if (palette.customBackgroundPath != null) {
-				favouritesArtworkCache.keys.removeAll { it.startsWith("custom-user-full-") }
-			}
+			favouritesArtworkCache.keys.removeAll { it.startsWith("custom-user-full-") }
 		}
 
-		val decoded = runCatching {
-			palette.customBackgroundPath?.let { path -> BitmapFactory.decodeFile(path) } ?: if (usesMiyorareGoldenArtwork()) {
-				val fullBackground = usesFullPortraitArtwork()
-				val assetSubdir = if (fullBackground) "miyorare-full" else "miyorare-hi"
-				val chunkCount = if (fullBackground) MIYORARE_BACKGROUND_CHUNK_COUNT else MIYORARE_GOLDEN_CHUNK_COUNT
-				val encoded = buildString {
-					for (index in 0 until chunkCount) {
-						val chunk = index.toString().padStart(2, '0')
-						append(
-							palette.resources.assets
-								.open("$FAVOURITES_ASSET_DIR/$assetSubdir/$chunk.b64")
-								.bufferedReader()
-								.use { it.readText() },
-						)
-					}
-				}
-				val bytes = Base64.decode(encoded, Base64.DEFAULT)
-				BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-			} else if (usesFullPortraitArtwork()) {
-				palette.resources.assets.open(fullPortraitArtworkAssetPath()).use(BitmapFactory::decodeStream)
-			} else {
-				val vector = ResourcesCompat.getDrawable(
-					palette.resources,
-					favouritesArtworkDrawableRes(),
-					null,
-				) ?: return@runCatching null
-				Bitmap.createBitmap(
-					FAVOURITES_MASTER_WIDTH_PX,
-					FAVOURITES_MASTER_HEIGHT_PX,
-					Bitmap.Config.ARGB_8888,
-				).also { bitmap ->
-					vector.setBounds(0, 0, bitmap.width, bitmap.height)
-					vector.draw(Canvas(bitmap))
-				}
-			}
-		}.getOrNull() ?: return null
-
+		val decoded = runCatching { BitmapFactory.decodeFile(customPath) }.getOrNull() ?: return null
 		val expectedWidth = if (usesFullPortraitArtwork()) FAVOURITES_PORTRAIT_WIDTH_PX else FAVOURITES_MASTER_WIDTH_PX
 		val expectedHeight = if (usesFullPortraitArtwork()) FAVOURITES_PORTRAIT_HEIGHT_PX else FAVOURITES_MASTER_HEIGHT_PX
 		if (decoded.width != expectedWidth || decoded.height != expectedHeight) {
@@ -656,52 +518,8 @@ class MiyorareHeaderShapeDrawable(
 
 	private fun usesFullPortraitArtwork(): Boolean = !privateStyle
 
-	private fun fullPortraitArtworkAssetPath(): String = when (palette.preset) {
-		MiyorareThemePreset.SAKURA -> "$FAVOURITES_ASSET_DIR/theme-full/miyorare_favourites_sakura.webp"
-		MiyorareThemePreset.VIOLET -> "$FAVOURITES_ASSET_DIR/theme-full/miyorare_favourites_violet.webp"
-		MiyorareThemePreset.CYAN -> "$FAVOURITES_ASSET_DIR/theme-full/miyorare_favourites_cyan.webp"
-		MiyorareThemePreset.EMERALD -> "$FAVOURITES_ASSET_DIR/theme-full/miyorare_favourites_emerald.webp"
-		MiyorareThemePreset.AMBER -> "$FAVOURITES_ASSET_DIR/theme-full/miyorare_favourites_amber.webp"
-		MiyorareThemePreset.MIYORARE, MiyorareThemePreset.CUSTOM ->
-			error("Miyorare portrait background is stored in the approved chunked asset")
-	}
-
-	private fun usesMiyorareGoldenArtwork(): Boolean = when (palette.preset) {
-		MiyorareThemePreset.MIYORARE -> true
-		MiyorareThemePreset.CUSTOM -> palette.customBackgroundPath == null
-		MiyorareThemePreset.SAKURA,
-		MiyorareThemePreset.VIOLET,
-		MiyorareThemePreset.CYAN,
-		MiyorareThemePreset.EMERALD,
-		MiyorareThemePreset.AMBER -> false
-	}
-
-	private fun favouritesArtworkDrawableRes(): Int = when (palette.preset) {
-		MiyorareThemePreset.SAKURA -> R.drawable.miyorare_favourites_sakura
-		MiyorareThemePreset.VIOLET -> R.drawable.miyorare_favourites_violet
-		MiyorareThemePreset.CYAN -> R.drawable.miyorare_favourites_cyan
-		MiyorareThemePreset.EMERALD -> R.drawable.miyorare_favourites_emerald
-		MiyorareThemePreset.AMBER -> R.drawable.miyorare_favourites_amber
-		MiyorareThemePreset.MIYORARE, MiyorareThemePreset.CUSTOM -> error("Miyorare uses its approved bitmap master")
-	}
-
-	private fun favouritesArtworkCacheKey(): String = when {
-		palette.customBackgroundPath != null ->
-			"custom-user-full-${palette.customBackgroundRevision}"
-		usesFullPortraitArtwork() -> "${favouritesArtworkName()}-full-1080x2408-source-v1"
-		usesMiyorareGoldenArtwork() -> "miyorare-golden-1080x835-approved-v2"
-		else -> "${favouritesArtworkName()}-native-1080x835-final-v1"
-	}
-
-	private fun favouritesArtworkName(): String = when (palette.preset) {
-		MiyorareThemePreset.MIYORARE -> "miyorare"
-		MiyorareThemePreset.CUSTOM -> if (palette.customBackgroundPath != null) "custom-user" else "miyorare"
-		MiyorareThemePreset.SAKURA -> "sakura"
-		MiyorareThemePreset.VIOLET -> "violet"
-		MiyorareThemePreset.CYAN -> "cyan"
-		MiyorareThemePreset.EMERALD -> "emerald"
-		MiyorareThemePreset.AMBER -> "amber"
-	}
+	private fun favouritesArtworkCacheKey(): String =
+		"custom-user-full-${palette.customBackgroundRevision}"
 
 	private fun drawReferenceMotif(canvas: Canvas, width: Float, height: Float) {
 		val bitmap = motif ?: return
@@ -731,24 +549,9 @@ class MiyorareHeaderShapeDrawable(
 		canvas.drawBitmap(bitmap, null, dst, motifPaint)
 	}
 
-	private fun motifTint(): Int = when (palette.preset) {
-		MiyorareThemePreset.MIYORARE, MiyorareThemePreset.CUSTOM ->
-			ColorUtils.blendARGB(palette.primary, palette.secondary, 0.28f)
-		MiyorareThemePreset.SAKURA -> palette.primary
-		MiyorareThemePreset.VIOLET -> palette.primary
-		MiyorareThemePreset.CYAN -> palette.primary
-		MiyorareThemePreset.EMERALD -> palette.primary
-		MiyorareThemePreset.AMBER -> palette.primary
-	}
+	private fun motifTint(): Int = ColorUtils.blendARGB(palette.primary, palette.secondary, 0.28f)
 
-	private fun motifAssetPath(): String = when (palette.preset) {
-		MiyorareThemePreset.MIYORARE, MiyorareThemePreset.CUSTOM -> "miyorare/header-motifs/miyorare.png"
-		MiyorareThemePreset.SAKURA -> "miyorare/header-motifs/sakura.png"
-		MiyorareThemePreset.VIOLET -> "miyorare/header-motifs/violet.png"
-		MiyorareThemePreset.CYAN -> "miyorare/header-motifs/cyan.png"
-		MiyorareThemePreset.EMERALD -> "miyorare/header-motifs/emerald.png"
-		MiyorareThemePreset.AMBER -> "miyorare/header-motifs/amber.png"
-	}
+	private fun motifAssetPath(): String = "miyorare/header-motifs/miyorare.png"
 
 	private fun baseColors(): IntArray = when (variant) {
 		Variant.FAVOURITES_TOP -> intArrayOf(
@@ -814,9 +617,6 @@ class MiyorareHeaderShapeDrawable(
 	override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 
 	private companion object {
-		const val FAVOURITES_ASSET_DIR = "miyorare/header-full/favourites"
-		const val MIYORARE_BACKGROUND_CHUNK_COUNT = 42
-		const val MIYORARE_GOLDEN_CHUNK_COUNT = 8
 		const val FAVOURITES_PORTRAIT_WIDTH_PX = 1080
 		const val FAVOURITES_PORTRAIT_HEIGHT_PX = 2408
 		const val FAVOURITES_MASTER_WIDTH_PX = 1080

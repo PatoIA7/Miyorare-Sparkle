@@ -84,7 +84,7 @@ fun MiyorareVisualThemePickerRow(
         title = stringResource(R.string.miyorare_modern_visual_theme),
         subtitle = stringResource(R.string.miyorare_modern_visual_theme_summary),
         entries = entries,
-        selectedValue = selectedValue,
+        selectedValue = MiyorareThemePreset.resolve(selectedValue).name,
         onValueChange = onValueChange,
         shape = shape,
     )

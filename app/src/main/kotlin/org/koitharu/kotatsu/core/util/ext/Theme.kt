@@ -138,9 +138,9 @@ private fun Context.getMiyorareModernThemeColors(): MiyorareThemeColors? {
 	val normalPaletteSource = MiyorareModernPaletteSource.fromStoredValue(
 		prefs.getString(MiyorareAppearance.KEY_MODERN_PALETTE_SOURCE, null),
 	)
-	val preset = MiyorareThemePreset.entries.firstOrNull {
-		it.name == prefs.getString(MiyorareAppearance.KEY_THEME_PRESET, null)
-	} ?: MiyorareThemePreset.MIYORARE
+	val preset = MiyorareThemePreset.resolve(
+		prefs.getString(MiyorareAppearance.KEY_THEME_PRESET, null),
+	)
 	val customAccent = prefs.getString(
 		MiyorareAppearance.KEY_CUSTOM_ACCENT,
 		MiyorareAppearance.DEFAULT_CUSTOM_ACCENT,
@@ -175,7 +175,7 @@ private fun Context.getMiyorareModernThemeColors(): MiyorareThemeColors? {
 		?: MiyorareCustomBackgroundIntensity.BALANCED
 	val adaptivePalette = if (
 		customBackgroundActive &&
-		prefs.getBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, true)
+		prefs.getBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, false)
 	) {
 		MiyorareAppearance.resolveAdaptivePalette(
 			primary = prefs.getString(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_PRIMARY, null),

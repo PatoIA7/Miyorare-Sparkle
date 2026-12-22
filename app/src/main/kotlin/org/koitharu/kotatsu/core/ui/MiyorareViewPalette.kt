@@ -151,9 +151,9 @@ fun Context.miyorareViewPaletteFromPreferences(
 		?: MiyorareDesignStyle.CLASSIC
 	if (designStyle != MiyorareDesignStyle.MODERN) return null
 
-	val normalPreset = prefs.getString(MiyorareAppearance.KEY_THEME_PRESET, null)
-		?.let { value -> MiyorareThemePreset.entries.firstOrNull { it.name == value } }
-		?: MiyorareThemePreset.MIYORARE
+	val normalPreset = MiyorareThemePreset.resolve(
+		prefs.getString(MiyorareAppearance.KEY_THEME_PRESET, null),
+	)
 	val normalPaletteSource = MiyorareModernPaletteSource.fromStoredValue(
 		prefs.getString(MiyorareAppearance.KEY_MODERN_PALETTE_SOURCE, null),
 	)
@@ -182,7 +182,7 @@ fun Context.miyorareViewPaletteFromPreferences(
 	}
 	val adaptivePalette = if (
 		customBackgroundActive &&
-		prefs.getBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, true)
+		prefs.getBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, false)
 	) {
 		MiyorareAppearance.resolveAdaptivePalette(
 			primary = customBackgroundPrimary,

@@ -223,7 +223,7 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 	)
 	val themePresetValue by rememberStringPref(
 		MiyorareAppearance.KEY_THEME_PRESET,
-		MiyorareThemePreset.MIYORARE.name,
+		MiyorareThemePreset.CUSTOM.name,
 	)
 	val paletteSourceValue by rememberStringPref(
 		MiyorareAppearance.KEY_MODERN_PALETTE_SOURCE,
@@ -239,7 +239,7 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 	)
 	val customBackgroundColorSync by rememberBooleanPref(
 		MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC,
-		true,
+		false,
 	)
 	val customBackgroundIntensityValue by rememberStringPref(
 		MiyorareAppearance.KEY_CUSTOM_BACKGROUND_INTENSITY,
@@ -259,8 +259,7 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 		?: MiyorareDesignStyle.CLASSIC
 	val settingsIconStyle = MiyorareSettingsIconStyle.entries.firstOrNull { it.name == iconStyleValue }
 		?: MiyorareSettingsIconStyle.FOLLOW_THEME
-	val themePreset = MiyorareThemePreset.entries.firstOrNull { it.name == themePresetValue }
-		?: MiyorareThemePreset.MIYORARE
+	val themePreset = MiyorareThemePreset.resolve(themePresetValue)
 	val normalPaletteSource = MiyorareModernPaletteSource.fromStoredValue(paletteSourceValue)
 	val privateTheme = PrivateFavouritesThemePreset.entries.firstOrNull { it.name == privateThemeValue }
 		?: PrivateFavouritesThemePreset.FOLLOW_NORMAL

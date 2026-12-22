@@ -111,7 +111,7 @@ fun miyorareThemeColors(
 		} ?: run {
 			val customPrimary = Color(
 				MiyorareAppearance.parseAccentArgb(customAccent)
-					?: MiyorareThemePreset.MIYORARE.accentArgb,
+					?: MiyorareThemePreset.CUSTOM.accentArgb,
 			)
 			deriveCustomPaletteSeeds(customPrimary)
 		}

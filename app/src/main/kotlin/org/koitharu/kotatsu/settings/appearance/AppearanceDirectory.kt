@@ -188,8 +188,8 @@ private fun topicSummary(
             val design by rememberStringPref(MiyorareAppearance.KEY_DESIGN_STYLE, MiyorareDesignStyle.CLASSIC.name)
             val mode by rememberStringPref(AppSettings.KEY_THEME, "-1")
             val theme = if (design == MiyorareDesignStyle.MODERN.name) {
-                val preset by rememberStringPref(MiyorareAppearance.KEY_THEME_PRESET, MiyorareThemePreset.MIYORARE.name)
-                MiyorareThemePreset.entries.firstOrNull { it.name == preset }?.titleResId ?: MiyorareThemePreset.MIYORARE.titleResId
+                val preset by rememberStringPref(MiyorareAppearance.KEY_THEME_PRESET, MiyorareThemePreset.CUSTOM.name)
+                MiyorareThemePreset.resolve(preset).titleResId
             } else {
                 val scheme by rememberStringPref(AppSettings.KEY_COLOR_THEME, ColorScheme.default.name)
                 ColorScheme.entries.firstOrNull { it.name == scheme }?.titleResId ?: ColorScheme.default.titleResId

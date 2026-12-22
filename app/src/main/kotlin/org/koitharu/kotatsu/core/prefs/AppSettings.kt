@@ -161,7 +161,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	}
 
 	val miyorareThemePreset: MiyorareThemePreset
-		get() = prefs.getEnumValue(MiyorareAppearance.KEY_THEME_PRESET, MiyorareThemePreset.MIYORARE)
+		get() = MiyorareThemePreset.resolve(prefs.getString(MiyorareAppearance.KEY_THEME_PRESET, null))
 
 	fun setMiyorareThemePreset(value: MiyorareThemePreset) = prefs.edit {
 		putEnumValue(MiyorareAppearance.KEY_THEME_PRESET, value)
@@ -189,7 +189,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	}
 
 	var isMiyorareCustomBackgroundColorSync: Boolean
-		get() = prefs.getBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, true)
+		get() = prefs.getBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, false)
 		set(value) = prefs.edit { putBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, value) }
 
 	var miyorareCustomBackgroundIntensity: MiyorareCustomBackgroundIntensity
@@ -219,9 +219,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		putEnumValue(MiyorareAppearance.KEY_SETTINGS_ICON_STYLE, MiyorareSettingsIconStyle.FOLLOW_THEME)
 		putInt(MiyorareAppearance.KEY_FAVOURITES_TITLE_BACKGROUND_OPACITY, MiyorareAppearance.DEFAULT_TITLE_OPACITY)
 		putEnumValue(MiyorareAppearance.KEY_FAVOURITES_CARD_BORDER_STYLE, MiyorareFavouritesCardBorderStyle.DEFAULT)
-		putEnumValue(MiyorareAppearance.KEY_THEME_PRESET, MiyorareThemePreset.MIYORARE)
+		putEnumValue(MiyorareAppearance.KEY_THEME_PRESET, MiyorareThemePreset.CUSTOM)
 		putString(MiyorareAppearance.KEY_CUSTOM_ACCENT, MiyorareAppearance.DEFAULT_CUSTOM_ACCENT)
-		putBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, true)
+		putBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, false)
 		putEnumValue(
 			MiyorareAppearance.KEY_CUSTOM_BACKGROUND_INTENSITY,
 			MiyorareCustomBackgroundIntensity.BALANCED,

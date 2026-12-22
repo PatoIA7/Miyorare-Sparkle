@@ -201,7 +201,7 @@ object WidgetTheme {
 			settings.miyorareModernPaletteSource.name,
 			settings.miyorareCustomAccent,
 			settings.miyorareCustomBackgroundRevision,
-			prefs.getBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, true),
+			prefs.getBoolean(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC, false),
 			prefs.getString(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_INTENSITY, null),
 			prefs.getString(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_PRIMARY, null),
 			prefs.getString(MiyorareAppearance.KEY_CUSTOM_BACKGROUND_SECONDARY, null),

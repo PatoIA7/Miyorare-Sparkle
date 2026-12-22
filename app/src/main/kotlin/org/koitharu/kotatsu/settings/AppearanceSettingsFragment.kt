@@ -384,7 +384,7 @@ private fun ThemePage(
     var visualEffects by rememberStringPref(VisualEffectPreferences.KEY_LEVEL, VisualEffectLevel.BALANCED.name)
     var designStyle by rememberStringPref(MiyorareAppearance.KEY_DESIGN_STYLE, MiyorareDesignStyle.CLASSIC.name)
     var iconStyle by rememberStringPref(MiyorareAppearance.KEY_SETTINGS_ICON_STYLE, MiyorareSettingsIconStyle.FOLLOW_THEME.name)
-    var modernTheme by rememberStringPref(MiyorareAppearance.KEY_THEME_PRESET, MiyorareThemePreset.MIYORARE.name)
+    var modernTheme by rememberStringPref(MiyorareAppearance.KEY_THEME_PRESET, MiyorareThemePreset.CUSTOM.name)
     var modernPaletteSource by rememberStringPref(
         MiyorareAppearance.KEY_MODERN_PALETTE_SOURCE,
         MiyorareModernPaletteSource.MATCH_THEME.name,
@@ -392,7 +392,7 @@ private fun ThemePage(
     var customAccent by rememberStringPref(MiyorareAppearance.KEY_CUSTOM_ACCENT, MiyorareAppearance.DEFAULT_CUSTOM_ACCENT)
     var customBackgroundColorSync by rememberBooleanPref(
         MiyorareAppearance.KEY_CUSTOM_BACKGROUND_COLOR_SYNC,
-        true,
+        false,
     )
     var customBackgroundIntensity by rememberStringPref(
         MiyorareAppearance.KEY_CUSTOM_BACKGROUND_INTENSITY,
@@ -413,8 +413,7 @@ private fun ThemePage(
         AppCompatDelegate.MODE_NIGHT_NO -> false
         else -> systemDark
     }
-    val selectedModernPreset = MiyorareThemePreset.entries.firstOrNull { it.name == modernTheme }
-        ?: MiyorareThemePreset.MIYORARE
+    val selectedModernPreset = MiyorareThemePreset.resolve(modernTheme)
     val selectedEffectLevel = VisualEffectLevel.entries.firstOrNull { it.name == visualEffects }
         ?: VisualEffectLevel.BALANCED
     val customAdaptivePalette = remember(
@@ -443,7 +442,7 @@ private fun ThemePage(
     var uiScale by rememberIntPref(AppSettings.KEY_UI_SCALE, 100)
     val conditions = AppearanceConditions(
         modern = designStyle == MiyorareDesignStyle.MODERN.name,
-        custom = modernTheme == MiyorareThemePreset.CUSTOM.name,
+        custom = selectedModernPreset == MiyorareThemePreset.CUSTOM,
         hasImage = hasCustomBackground,
         hasPreview = customBackgroundPreviewPath != null,
         syncColors = customBackgroundColorSync,

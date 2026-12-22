@@ -43,7 +43,7 @@ object PrivateFavouritesVisualResolver {
 		PrivateFavouritesThemePreset.FOLLOW_NORMAL -> null
 		PrivateFavouritesThemePreset.MIYORARE -> PrivateFavouritesVisualSpec(
 			theme = theme,
-			palettePreset = MiyorareThemePreset.MIYORARE,
+			palettePreset = MiyorareThemePreset.CUSTOM,
 			artworkRes = R.drawable.miyorare_favourites_private_miyorare,
 			background = 0xFF050818.toInt(),
 			surface = 0xFF0B1027.toInt(),
@@ -62,7 +62,7 @@ object PrivateFavouritesVisualResolver {
 		)
 		PrivateFavouritesThemePreset.SAKURA -> PrivateFavouritesVisualSpec(
 			theme = theme,
-			palettePreset = MiyorareThemePreset.SAKURA,
+			palettePreset = MiyorareThemePreset.CUSTOM,
 			artworkRes = R.drawable.miyorare_favourites_private_sakura,
 			background = 0xFF160711.toInt(),
 			surface = 0xFF24101C.toInt(),
@@ -81,7 +81,7 @@ object PrivateFavouritesVisualResolver {
 		)
 		PrivateFavouritesThemePreset.VIOLET -> PrivateFavouritesVisualSpec(
 			theme = theme,
-			palettePreset = MiyorareThemePreset.VIOLET,
+			palettePreset = MiyorareThemePreset.CUSTOM,
 			artworkRes = R.drawable.miyorare_favourites_private_violet,
 			background = 0xFF0D0718.toInt(),
 			surface = 0xFF17102B.toInt(),
@@ -100,7 +100,7 @@ object PrivateFavouritesVisualResolver {
 		)
 		PrivateFavouritesThemePreset.CYAN -> PrivateFavouritesVisualSpec(
 			theme = theme,
-			palettePreset = MiyorareThemePreset.CYAN,
+			palettePreset = MiyorareThemePreset.CUSTOM,
 			artworkRes = R.drawable.miyorare_favourites_private_cyan,
 			background = 0xFF041315.toInt(),
 			surface = 0xFF082329.toInt(),
@@ -119,7 +119,7 @@ object PrivateFavouritesVisualResolver {
 		)
 		PrivateFavouritesThemePreset.EMERALD -> PrivateFavouritesVisualSpec(
 			theme = theme,
-			palettePreset = MiyorareThemePreset.EMERALD,
+			palettePreset = MiyorareThemePreset.CUSTOM,
 			artworkRes = R.drawable.miyorare_favourites_private_emerald,
 			background = 0xFF06140F.toInt(),
 			surface = 0xFF0A251B.toInt(),
@@ -138,7 +138,7 @@ object PrivateFavouritesVisualResolver {
 		)
 		PrivateFavouritesThemePreset.AMBER -> PrivateFavouritesVisualSpec(
 			theme = theme,
-			palettePreset = MiyorareThemePreset.AMBER,
+			palettePreset = MiyorareThemePreset.CUSTOM,
 			artworkRes = R.drawable.miyorare_favourites_private_amber,
 			background = 0xFF171006.toInt(),
 			surface = 0xFF291B0B.toInt(),

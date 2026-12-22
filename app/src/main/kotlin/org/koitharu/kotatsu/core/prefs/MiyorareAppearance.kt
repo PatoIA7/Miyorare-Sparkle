@@ -73,9 +73,8 @@ enum class MiyorareDesignStyle(@StringRes val titleResId: Int) {
 }
 
 /**
- * Curated Modern palette seeds. `accentArgb` is intentionally kept as the primary seed name for
- * preference/source compatibility; secondary and tertiary are independent so presets do not all
- * collapse back into Miyorare's cyan/pink identity.
+ * Modern visual theme preset. Only [CUSTOM] remains; previously saved preset names safely fall
+ * back to [CUSTOM] via [resolve].
  */
 enum class MiyorareThemePreset(
 	@StringRes val titleResId: Int,
@@ -83,48 +82,17 @@ enum class MiyorareThemePreset(
 	val secondaryArgb: Int,
 	val tertiaryArgb: Int,
 ) {
-	MIYORARE(
-		R.string.miyorare_theme_miyorare,
-		0xFF5B6CFF.toInt(),
-		0xFF20C9E8.toInt(),
-		0xFFFF5CC8.toInt(),
-	),
-	SAKURA(
-		R.string.miyorare_theme_sakura,
-		0xFFE85D9E.toInt(),
-		0xFFF58AAB.toInt(),
-		0xFFFFB38A.toInt(),
-	),
-	VIOLET(
-		R.string.miyorare_theme_violet,
-		0xFF7C5CFF.toInt(),
-		0xFFA56EFF.toInt(),
-		0xFFD994FF.toInt(),
-	),
-	CYAN(
-		R.string.miyorare_theme_cyan,
-		0xFF16AFC4.toInt(),
-		0xFF35CFE2.toInt(),
-		0xFF42A5FF.toInt(),
-	),
-	EMERALD(
-		R.string.miyorare_theme_emerald,
-		0xFF2FA97D.toInt(),
-		0xFF39C7A0.toInt(),
-		0xFF72E6BB.toInt(),
-	),
-	AMBER(
-		R.string.miyorare_theme_amber,
-		0xFFC47B1C.toInt(),
-		0xFFE9A62A.toInt(),
-		0xFFFFCC59.toInt(),
-	),
 	CUSTOM(
 		R.string.miyorare_theme_custom,
-		0xFF5B6CFF.toInt(),
-		0xFF20C9E8.toInt(),
-		0xFFFF5CC8.toInt(),
-	),
+		0xFF000000.toInt(),
+		0xFF000000.toInt(),
+		0xFF000000.toInt(),
+	);
+
+	companion object {
+		fun resolve(value: String?): MiyorareThemePreset =
+			entries.firstOrNull { it.name == value } ?: CUSTOM
+	}
 }
 
 /**
@@ -186,12 +154,12 @@ enum class PrivateFavouritesThemePreset(
 	val preset: MiyorareThemePreset?,
 ) {
 	FOLLOW_NORMAL(R.string.private_favourites_theme_follow_normal, null),
-	MIYORARE(R.string.private_favourites_theme_miyorare, MiyorareThemePreset.MIYORARE),
-	SAKURA(R.string.private_favourites_theme_sakura, MiyorareThemePreset.SAKURA),
-	VIOLET(R.string.private_favourites_theme_violet, MiyorareThemePreset.VIOLET),
-	CYAN(R.string.private_favourites_theme_cyan, MiyorareThemePreset.CYAN),
-	EMERALD(R.string.private_favourites_theme_emerald, MiyorareThemePreset.EMERALD),
-	AMBER(R.string.private_favourites_theme_amber, MiyorareThemePreset.AMBER),
+	MIYORARE(R.string.private_favourites_theme_miyorare, MiyorareThemePreset.CUSTOM),
+	SAKURA(R.string.private_favourites_theme_sakura, MiyorareThemePreset.CUSTOM),
+	VIOLET(R.string.private_favourites_theme_violet, MiyorareThemePreset.CUSTOM),
+	CYAN(R.string.private_favourites_theme_cyan, MiyorareThemePreset.CUSTOM),
+	EMERALD(R.string.private_favourites_theme_emerald, MiyorareThemePreset.CUSTOM),
+	AMBER(R.string.private_favourites_theme_amber, MiyorareThemePreset.CUSTOM),
 	;
 
 	fun resolve(normalPreset: MiyorareThemePreset): MiyorareThemePreset = preset ?: normalPreset
@@ -228,7 +196,7 @@ object MiyorareAppearance {
 	const val KEY_CUSTOM_BACKGROUND_SECONDARY = "miyorare_custom_background_secondary"
 	const val KEY_CUSTOM_BACKGROUND_TERTIARY = "miyorare_custom_background_tertiary"
 	const val KEY_CUSTOM_BACKGROUND_REVISION = "miyorare_custom_background_revision"
-	const val DEFAULT_CUSTOM_ACCENT = "#5B6CFF"
+	const val DEFAULT_CUSTOM_ACCENT = "#000000"
 
 	fun parseAccentArgb(value: String): Int? {
 		val raw = value.trim().removePrefix("#")
