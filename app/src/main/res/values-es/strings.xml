@@ -724,7 +724,7 @@
     <string name="upscale_preview_original">Original</string>
     <string name="upscale_preview_ai">Upscaled</string>
     <string name="upscale_not_applied">This page is already high resolution, upscaling is not applied</string>
-    <string name="upscale_preview_description">Only pages whose native resolution is well below your screen get sharpened on the GPU while you read. Everything runs on-device and works offline, and upscaling pauses automatically while battery saver is on.</string>
+    <string name="upscale_preview_description">Sólo las páginas cuya resolución nativa está muy por debajo de la pantalla se afilan en la GPU mientras lees. Todo se ejecuta en el dispositivo y funciona sin conexión y el mejoramiento se detiene automáticamente mientras el ahorro de batería está encendido.</string>
     <string name="upscale_open_settings">Upscaling settings</string>
     <string name="reader_optimize">Reducir el consumo de memoria</string>
     <string name="reader_optimize_summary">Reduce la resolución de las páginas fuera de pantalla para usar menos memoria</string>
@@ -999,7 +999,7 @@
     <string name="no_fix_required">No es necesario corregir \"%s\"</string>
     <string name="no_alternatives_found">No se han encontrado alternativas para \"%s\"</string>
     <string name="manga_fix_prompt">Esto buscará fuentes alternativas para el manga seleccionado. La tarea tardará un tiempo y se realizará en segundo plano</string>
-    <string name="content_type_novel">Novedoso</string>
+    <string name="content_type_novel">Novelas</string>
     <string name="content_type_manhua">Manhua</string>
     <string name="content_type_manhwa">Manhwa</string>
     <string name="recently_added">Añadido recientemente</string>
@@ -1118,7 +1118,7 @@
     <string name="clear_browser_data_summary">Borra los datos del navegador, como la caché y las cookies. Advertencia: la autorización en las fuentes de manga puede dejar de ser válida</string>
     <string name="no_write_permission_to_file">No tiene permiso para escribir el archivo</string>
     <string name="exclude_nsfw_from_suggestions_summary">El manga para adultos no aparecerá en las sugerencias. Esta opción puede funcionar de forma inexacta con algunas fuentes</string>
-    <string name="exclude_novels_from_suggestions_summary">Sources categorized as novels will not be used for suggestions</string>
+    <string name="exclude_novels_from_suggestions_summary">Las fuentes categorizadas como novelas no se utilizarán para sugerencias</string>
     <string name="error_non_file_uri">La ruta seleccionada no se puede utilizar porque no indica un archivo o directorio</string>
     <string name="manga_override_hint">Estos cambios afectarán a la forma en que se muestra el manga en la aplicación</string>
     <string name="use_default_cover">Usar portada por defecto</string>
@@ -1524,9 +1524,9 @@
     <string name="chapter_personal_has_note">Has a personal note</string>
     <string name="chapter_personal_view_note">View personal note</string>
     <string name="chapter_personal_note_title">Personal note</string>
-    <string name="chapter_search_notes">Search notes</string>
-    <string name="chapter_search_notes_exit">Exit note search</string>
-    <string name="chapter_search_notes_empty">No chapters have a personal note matching this search.</string>
+    <string name="chapter_search_notes">Buscar notas</string>
+    <string name="chapter_search_notes_exit">Salir de la búsqueda de notas</string>
+    <string name="chapter_search_notes_empty">Ningún capítulo tiene una nota personal que coincida con esta búsqueda.</string>
     <!-- Downloads: two-action removal menu (history-only versus physical deletion). -->
     <string name="downloads_remove_dialog_title">Remove downloads</string>
     <string name="downloads_remove_dialog_prompt">Choose how to remove the selected manga.</string>
@@ -1630,7 +1630,7 @@
     <string name="details_last_updated">Last updated %1$s</string>
     <string name="chapter_download_already_active">This chapter is already being downloaded</string>
     <string name="chapters_not_loaded_yet">Chapters are not loaded yet. Pull to refresh, then try again.</string>
-    <string name="chapters_empty_filtered">No chapters match the current filter or search</string>
+    <string name="chapters_empty_filtered">Ningún capítulo coincide con el filtro o búsqueda actual</string>
     <string name="details_recommendations_failed">Recommendations could not be loaded</string>
     <string name="manga_details_styles">Manga Details Style</string>
     <string name="manga_details_styles_browse">Browse 11 styles</string>
