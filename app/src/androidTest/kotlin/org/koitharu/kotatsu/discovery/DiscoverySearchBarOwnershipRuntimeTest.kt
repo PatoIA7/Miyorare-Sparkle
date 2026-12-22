@@ -4,7 +4,9 @@ import android.app.Activity
 import android.app.Instrumentation
 import android.content.Intent
 import android.os.Looper
+import android.view.View
 import android.widget.LinearLayout
+import androidx.recyclerview.widget.RecyclerView
 import androidx.appcompat.widget.AppCompatEditText
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
@@ -41,6 +43,7 @@ import org.koitharu.kotatsu.discovery.domain.*
 import org.koitharu.kotatsu.discovery.ui.CatalogArguments
 import org.koitharu.kotatsu.discovery.ui.CatalogScreenMode
 import org.koitharu.kotatsu.discovery.ui.TrackerCatalogActivity
+import org.koitharu.kotatsu.databinding.FragmentExploreBinding
 import org.koitharu.kotatsu.explore.ui.ExploreFragment
 import org.koitharu.kotatsu.main.ui.MainActivity
 import org.koitharu.kotatsu.parsers.model.Manga

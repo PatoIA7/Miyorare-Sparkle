@@ -50,12 +50,19 @@ import org.koitharu.kotatsu.core.util.ext.isWebViewUnavailable
 import org.koitharu.kotatsu.core.util.ext.setOptionalIconsVisibleCompat
 import org.koitharu.kotatsu.main.ui.protect.ScreenshotPolicyHelper
 
+import org.koitharu.kotatsu.download.ui.floating.FloatingDownloadHost
+import org.koitharu.kotatsu.download.ui.list.DownloadsActivity
+
 abstract class BaseActivity<B : ViewBinding> :
 	AppCompatActivity(),
 	OnApplyWindowInsetsListener,
 	ScreenshotPolicyHelper.ContentContainer {
 
+	private var floatingDownloadHost: FloatingDownloadHost? = null
+	protected open fun showFloatingDownloadOnPage(): Boolean = true
+
 	private var isAmoledTheme = false
+	private var normalChoices: Lazy<MiyorareViewPalette?>? = null
 
 	lateinit var viewBinding: B
 		private set
@@ -73,6 +80,12 @@ abstract class BaseActivity<B : ViewBinding> :
 			applyStatusBarVisibility(entryPoint.settings.isStatusBarHidden)
 			ViewCompat.requestApplyInsets(window.decorView)
 		}
+	}
+
+	override fun dispatchTouchEvent(ev: android.view.MotionEvent): Boolean {
+		val handled = super.dispatchTouchEvent(ev)
+		if (PerformanceDiagnostics.enabled) PerformanceDiagnostics.input(this, ev.actionMasked, ev.eventTime)
+		return handled
 	}
 
 	override fun onEnterAnimationComplete() {
@@ -111,6 +124,11 @@ abstract class BaseActivity<B : ViewBinding> :
 			setTheme(R.style.ThemeOverlay_Kotatsu_Amoled)
 		}
 		putDataToExtras(intent)
+		if (settings.miyorareDesignStyle == MiyorareDesignStyle.MODERN && !isPrivateFavouritesHost()) {
+			theme.applyStyle(R.style.ThemeOverlay_MiyorareNormalChoices, true)
+			// Resolve once per themed Activity, not once per row in a long list of sources.
+			normalChoices = lazy(LazyThreadSafetyMode.NONE) { miyorareViewPaletteFromPreferences() }
+		}
 		exceptionResolver = entryPoint.exceptionResolverFactory.create(this)
 		enableEdgeToEdge()
 		super.onCreate(savedInstanceState)
@@ -120,10 +138,22 @@ abstract class BaseActivity<B : ViewBinding> :
 	}
 
 	override fun onDestroy() {
+		floatingDownloadHost?.dispose()
+		floatingDownloadHost = null
 		if (::entryPoint.isInitialized) {
 			entryPoint.settings.unsubscribe(statusBarPrefListener)
 		}
 		super.onDestroy()
+	}
+
+	// Reader and Detail can resolve Private content after launch. Recheck when resolving colors.
+	internal fun isPrivateThemeHost(): Boolean =
+		isPrivateFavouritesHost() || entryPoint.screenshotPolicyHelper.isPrivateContent(this)
+
+	internal fun normalChoicePalette(): MiyorareViewPalette? {
+		val choices = normalChoices ?: return null
+		if (isPrivateThemeHost()) return null
+		return choices.value
 	}
 
 	override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -197,8 +227,14 @@ abstract class BaseActivity<B : ViewBinding> :
 	override fun setContentView(view: View?) = throw UnsupportedOperationException()
 
 	protected fun setContentView(binding: B) {
+		floatingDownloadHost?.dispose()
 		this.viewBinding = binding
 		super.setContentView(binding.root)
+		if (this !is DownloadsActivity) {
+			floatingDownloadHost = FloatingDownloadHost(
+				this, binding.root, entryPoint.settings, entryPoint.floatingDownloads.badge, ::showFloatingDownloadOnPage,
+			)
+		}
 		ViewCompat.setOnApplyWindowInsetsListener(binding.root) { v, insets ->
 			val modifiedInsets = if (entryPoint.settings.isStatusBarHidden) {
 				val statusBarInsets = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars())

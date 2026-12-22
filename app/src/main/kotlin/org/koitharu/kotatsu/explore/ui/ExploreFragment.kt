@@ -14,9 +14,14 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import org.koitharu.kotatsu.core.prefs.ListMode
+import org.koitharu.kotatsu.core.ui.applyNormalFieldColors
+import org.koitharu.kotatsu.core.ui.applyNormalInputColors
 import org.koitharu.kotatsu.explore.ui.model.RecommendationsItem
 import org.koitharu.kotatsu.explore.ui.model.ExploreButtons
 import org.koitharu.kotatsu.favourites.vault.PrivateFavouritesIsolation
+import org.koitharu.kotatsu.favourites.data.EXTRA_FAVOURITE_SPACE
+import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import android.view.inputmethod.InputMethodManager
 import android.widget.HorizontalScrollView
@@ -112,7 +117,6 @@ class ExploreFragment :
 
 	@Inject lateinit var settings: AppSettings
 	@Inject lateinit var visualEffectPreferences: VisualEffectPreferences
-
 	private val viewModel by viewModels<ExploreViewModel>()
 
 	internal val globalSearchNovelScope: Boolean?
@@ -208,6 +212,11 @@ class ExploreFragment :
 			callback = this,
 		)
 		val header = binding.header
+		if (arguments?.getInt(EXTRA_FAVOURITE_SPACE) != FavouriteSpace.PRIVATE.dbValue) {
+			header.bindContinue(
+				viewLifecycleOwner, viewModel.continueShelf, viewModel::isCurrentContinue, settings,
+			) { router.openDetails(it) }
+		}
 		val headerAdapter = ExploreAdapter(
 			this,
 			this,
@@ -220,13 +229,6 @@ class ExploreFragment :
 			addItemDecoration(TypedListSpacingDecoration(context, false))
 		}
 		header.buttonManage.setOnClickListener { router.openSourcesCatalog(isExternalOnly = true) }
-		header.toggleSourceView.addOnButtonCheckedListener { _, checkedId, isChecked ->
-			if (!isChecked) return@addOnButtonCheckedListener
-			when (checkedId) {
-				R.id.button_source_view_modern -> viewModel.setSourcesGridMode(true)
-				R.id.button_source_view_list -> viewModel.setSourcesGridMode(false)
-			}
-		}
 		header.buttonContentFilterNsfw.isVisible = viewModel.isNsfwVisible.value
 		header.toggleContentFilter.addOnButtonCheckedListener { _, checkedId, isChecked ->
 			if (!isChecked) return@addOnButtonCheckedListener
@@ -254,6 +256,13 @@ class ExploreFragment :
 		// Bound the pager to the real host viewport, not the physical display. Root height follows
 		// split-screen, landscape, freeform windows and IME resize, while still preventing an
 		// UNSPECIFIED-height RecyclerView from inflating the complete source list.
+		// The page scrolls below a second, collapsible AppBarLayout. Its bottom can extend
+		// past the fragment independently of the main navigation inset.
+		binding.exploreAppBar.addOnOffsetChangedListener(AppBarLayout.OnOffsetChangedListener { _, _ ->
+			binding.pagerContainer.post {
+				if (viewBinding === binding) pages.forEach { it?.let(::applyExplorePageInsets) }
+			}
+		})
 		binding.root.doOnLayout { viewport ->
 			val viewportHeight = viewport.height.coerceAtLeast(1)
 			if (binding.pager.layoutParams.height != viewportHeight) {
@@ -316,13 +325,6 @@ class ExploreFragment :
 		viewModel.onError.observeEvent(viewLifecycleOwner, SnackbarErrorObserver(binding.pager, this))
 		viewModel.onOpenManga.observeEvent(viewLifecycleOwner, ::onOpenManga)
 		viewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(binding.pager))
-		viewModel.isGrid.observe(viewLifecycleOwner) { isGrid ->
-			val checkedId = if (isGrid) R.id.button_source_view_modern else R.id.button_source_view_list
-			if (header.toggleSourceView.checkedButtonId != checkedId) {
-				header.toggleSourceView.check(checkedId)
-			}
-			pages.forEach { it?.applyLayoutManager(isGrid) }
-		}
 		viewModel.onShowSuggestionsTip.observeEvent(viewLifecycleOwner) {
 			showSuggestionsTip()
 		}
@@ -354,7 +356,7 @@ class ExploreFragment :
 			addItemDecoration(TypedListSpacingDecoration(context, false))
 			checkNotNull(sourceSelectionController).attachToRecyclerView(this)
 			isNestedScrollingEnabled = true
-			applyLayoutManager(viewModel.isGrid.value)
+			applyLayoutManager(viewModel.sourceMode.value.usesGrid)
 			applyExplorePageInsets(this)
 			addOnScrollListener(object : RecyclerView.OnScrollListener() {
 				override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
@@ -375,7 +377,12 @@ class ExploreFragment :
 				}
 			}
 		}
+		adapter.sourcesExpanded = settings.isExploreSourcesExpanded
 		adapter.setSourceQuery(sourceSearchSessionQuery.orEmpty())
+		viewModel.sourceMode.observe(viewLifecycleOwner) { mode ->
+			adapter.sourceMode = mode
+			recyclerView.applyLayoutManager(mode.usesGrid)
+		}
 		viewModel.sources.observe(viewLifecycleOwner) { content ->
 			adapter.submitSourceItems(content[isNovel])
 		}
@@ -567,30 +574,15 @@ class ExploreFragment :
 
 	private fun applyExplorePageInsets(recyclerView: RecyclerView) {
 		val safeGap = resources.getDimensionPixelOffset(R.dimen.list_spacing_large)
-		val systemClearance = barsInsets.bottom + safeGap
-		val bottomNav = activity?.findViewById<View>(R.id.bottomNav)
-		val navigationClearance = if (
-			bottomNav != null &&
-			bottomNav.isShown &&
-			bottomNav.height > 0 &&
-			recyclerView.height > 0
-		) {
-			val pageLocation = IntArray(2)
-			val navLocation = IntArray(2)
-			recyclerView.getLocationInWindow(pageLocation)
-			bottomNav.getLocationInWindow(navLocation)
-			val pageBottom = pageLocation[1] + recyclerView.height
-			(pageBottom - navLocation[1]).coerceAtLeast(0) + safeGap
-		} else {
-			0
+		val binding = viewBinding ?: return
+		val pageBottom = binding.pagerContainer.top + binding.pager.bottom
+		val bottom = explorePageClearance(barsInsets.bottom, binding.root.height, pageBottom, safeGap)
+		// AppBarLayout also reports its offset during layout. RecyclerView requests another
+		// layout even for an unchanged clipToPadding value after its first layout.
+		if (recyclerView.clipToPadding) recyclerView.clipToPadding = false
+		if (recyclerView.paddingBottom != bottom) {
+			recyclerView.setPadding(recyclerView.paddingLeft, recyclerView.paddingTop, recyclerView.paddingRight, bottom)
 		}
-		recyclerView.clipToPadding = false
-		recyclerView.setPadding(
-			recyclerView.paddingLeft,
-			recyclerView.paddingTop,
-			recyclerView.paddingRight,
-			maxOf(systemClearance, navigationClearance),
-		)
 	}
 
 	private fun updateStickyLanguageHeader(recyclerView: RecyclerView?) {
@@ -632,9 +624,7 @@ class ExploreFragment :
 			/* right = */ barsInsets.right + basePadding,
 			/* bottom = */ 0,
 		)
-		// Apply the propagated inset immediately, then re-measure the actual floating-navigation overlap
-		// after layout. This also covers devices where child insets were consumed before ViewPager2 made
-		// its page RecyclerViews.
+		// Reapply when ViewPager2 attaches pages after initial inset dispatch.
 		pages.forEach { page ->
 			page?.let(::applyExplorePageInsets)
 			page?.post { applyExplorePageInsets(page) }
@@ -665,14 +655,14 @@ class ExploreFragment :
 	override fun onActionModeStarted(mode: ActionMode) {
 		viewBinding?.pager?.isUserInputEnabled = false
 		viewBinding?.header?.tabsKind?.setTabsEnabled(false)
-		viewBinding?.header?.toggleSourceView?.isEnabled = false
+		pages.forEach { (it?.adapter as? ExploreAdapter)?.modeEnabled = false }
 		viewBinding?.header?.toggleContentFilter?.isEnabled = false
 	}
 
 	override fun onActionModeFinished(mode: ActionMode) {
 		viewBinding?.pager?.isUserInputEnabled = true
 		viewBinding?.header?.tabsKind?.setTabsEnabled(true)
-		viewBinding?.header?.toggleSourceView?.isEnabled = true
+		pages.forEach { (it?.adapter as? ExploreAdapter)?.modeEnabled = true }
 		viewBinding?.header?.toggleContentFilter?.isEnabled = true
 	}
 
@@ -876,12 +866,14 @@ class ExploreFragment :
 		container.addView(sourceAllSwitch)
 
 		val searchInput = TextInputEditText(context).apply {
+			applyNormalInputColors()
 			palette?.let { setTextColor(it.onSurface) }
 			isSingleLine = true
 			setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16f)
 		}
 		container.addView(
 			TextInputLayout(context).apply {
+				applyNormalFieldColors()
 				hint = getString(R.string.search_extensions)
 				setStartIconDrawable(R.drawable.ic_search)
 				endIconMode = TextInputLayout.END_ICON_CLEAR_TEXT
@@ -1008,8 +1000,17 @@ class ExploreFragment :
 		return getExternalExtensionLangCode(language).ifBlank { "other" }.lowercase(Locale.ROOT)
 	}
 
+	override fun onSourceModeSelected(mode: ListMode) {
+		settings.exploreSourceMode = mode
+	}
+
 	override fun onClick(v: View) {
 		when (v.id) {
+			R.id.textView_title -> {
+				val expanded = !settings.isExploreSourcesExpanded
+				settings.isExploreSourcesExpanded = expanded
+				pages.forEach { (it?.adapter as? ExploreAdapter)?.sourcesExpanded = expanded }
+			}
 			R.id.button_local -> router.openList(LocalMangaSource, null, null)
 			R.id.button_bookmarks -> router.openBookmarks()
 			R.id.button_downloads -> router.openDownloads()
@@ -1144,4 +1145,9 @@ private fun SwitchMaterial.applySourceFilterModernColors(palette: MiyorareViewPa
 	trackTintList = ColorStateList(states, intArrayOf(palette.primary, palette.surfaceContainerHigh))
 	thumbTintList = ColorStateList(states, intArrayOf(palette.onPrimary, palette.onSurfaceVariant))
 	setTextColor(palette.onSurface)
+}
+
+internal fun explorePageClearance(inset: Int, rootHeight: Int, pageBottom: Int, gap: Int): Int {
+	if (rootHeight <= 0 || pageBottom <= 0) return inset + gap
+	return (pageBottom - (rootHeight - inset)).coerceAtLeast(0) + gap
 }

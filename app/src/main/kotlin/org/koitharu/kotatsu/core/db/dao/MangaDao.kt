@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.core.db.dao
 
 import androidx.room.Dao
+import androidx.room.Embedded
 import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
@@ -38,8 +39,35 @@ data class MangaMigrationRef(
 	val sourceName: String,
 )
 
+data class ExploreTrack(
+	@Embedded val manga: MangaEntity,
+	val lastCheck: Long,
+	val chapter: String?,
+	val progress: Float?,
+)
+
 @Dao
 abstract class MangaDao {
+
+	// A retained tracker log alone is not a follow. Do not project Private history into Explore.
+	@Query(
+		"""
+		SELECT m.*, t.last_check_time AS lastCheck, c.name AS chapter, h.percent AS progress
+		FROM tracks t JOIN manga m ON m.manga_id = t.manga_id
+		LEFT JOIN history h ON h.manga_id = m.manga_id AND h.deleted_at = 0
+		LEFT JOIN chapters c ON c.manga_id = m.manga_id AND c.chapter_id = h.chapter_id
+		WHERE (h.space IS NULL OR h.space = 0)
+			AND (NOT EXISTS (SELECT 1 FROM private_favourites pf WHERE pf.manga_id = m.manga_id AND pf.deleted_at = 0)
+				OR EXISTS (SELECT 1 FROM favourite_categories WHERE category_id = -2147483000 AND space = -1 AND deleted_at = 0))
+			AND ((:trackHistory AND h.manga_id IS NOT NULL) OR (:trackFavourites AND EXISTS (
+				SELECT 1 FROM favourites f JOIN favourite_categories fc ON fc.category_id = f.category_id
+				WHERE f.manga_id = m.manga_id AND f.deleted_at = 0 AND fc.deleted_at = 0 AND fc.space = 0
+					AND (fc.track = 1 OR fc.download_new_chapters = 1)
+			)))
+		ORDER BY t.last_check_time DESC, m.manga_id DESC
+		""",
+	)
+	abstract suspend fun findExploreTracks(trackHistory: Boolean, trackFavourites: Boolean): List<ExploreTrack>
 
 	@Transaction
 	@Query("SELECT * FROM manga WHERE manga_id = :id")
