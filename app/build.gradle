@@ -24,7 +24,7 @@ android {
 	testBuildType = project.findProperty('MIYORARE_ANDROID_TEST_BUILD_TYPE') ?: 'debug'
 
 	defaultConfig {
-		applicationId = 'org.noirero.miyorare'
+		applicationId = 'com.patola7.miyoraree'
 		buildConfigField 'boolean', 'SELF_UPDATE_SUPPORTED', 'false'
 		minSdk = 26
 		targetSdk = 37

@@ -1,9 +1,11 @@
 name: Build APK
-run-name: Build APK · ${{ github.ref_name }}
+run-name: Build Release APK · ${{ github.ref_name }}
 
-# Builds a signed release APK when all signing secrets are configured;
-# otherwise falls back to building a debug APK automatically.
-# Uploads the APK as an artifact and publishes it to a prerelease GitHub Release
+# Builds a signed Release APK (:app:assembleRelease) on every push to main
+# and on manual workflow_dispatch.
+# Uses permanent signing secrets if all four are configured; otherwise generates
+# a temporary keystore with keytool for the build so the APK installs cleanly.
+# Uploads the signed APK as an artifact and publishes it to a prerelease GitHub Release
 # so it can be downloaded directly without triggering stable v* release guards.
 on:
   push:
@@ -20,7 +22,7 @@ concurrency:
 
 jobs:
   build:
-    name: Build and publish APK
+    name: Build and publish signed Release APK
     runs-on: ubuntu-latest
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -49,7 +51,7 @@ jobs:
         shell: bash
         run: bash .github/scripts/prewarm-jitpack-parsers.sh preview
 
-      - name: Check signing secrets
+      - name: Prepare release signing keystore
         id: signing
         shell: bash
         env:
@@ -63,77 +65,85 @@ jobs:
             && [ -n "${RELEASE_STORE_PASSWORD:-}" ] \
             && [ -n "${RELEASE_KEY_ALIAS:-}" ] \
             && [ -n "${RELEASE_KEY_PASSWORD:-}" ]; then
-            echo "mode=release" >> "$GITHUB_OUTPUT"
-            echo "label=Release (signed)" >> "$GITHUB_OUTPUT"
-            echo "Signing secrets detected — building signed release APK."
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > release.keystore
+            {
+              echo "SIGNING_STORE_PASSWORD=${RELEASE_STORE_PASSWORD}"
+              echo "SIGNING_KEY_ALIAS=${RELEASE_KEY_ALIAS}"
+              echo "SIGNING_KEY_PASSWORD=${RELEASE_KEY_PASSWORD}"
+            } >> "$GITHUB_ENV"
+            echo "source=secret" >> "$GITHUB_OUTPUT"
+            echo "label=Release (permanent key)" >> "$GITHUB_OUTPUT"
+            echo "Using permanent repository signing secrets."
           else
-            echo "mode=debug" >> "$GITHUB_OUTPUT"
-            echo "label=Debug" >> "$GITHUB_OUTPUT"
-            echo "::notice::One or more signing secrets (KEYSTORE_BASE64, RELEASE_STORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD) are not set; falling back to a debug APK build."
+            TEMP_PASS=$(openssl rand -hex 16)
+            echo "::add-mask::${TEMP_PASS}"
+            TEMP_ALIAS="miyoraree_temp"
+            rm -f release.keystore
+            keytool -genkeypair -v \
+              -keystore release.keystore \
+              -alias "$TEMP_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$TEMP_PASS" \
+              -keypass "$TEMP_PASS" \
+              -dname "CN=Miyoraree Custom, OU=Dev, O=Personal, L=City, S=State, C=SV"
+            {
+              echo "SIGNING_STORE_PASSWORD=${TEMP_PASS}"
+              echo "SIGNING_KEY_ALIAS=${TEMP_ALIAS}"
+              echo "SIGNING_KEY_PASSWORD=${TEMP_PASS}"
+            } >> "$GITHUB_ENV"
+            echo "source=temporary" >> "$GITHUB_OUTPUT"
+            echo "label=Release (temporary key)" >> "$GITHUB_OUTPUT"
+            echo "::notice::Signing secrets are not all set; generated a temporary keystore for this Release build."
           fi
 
-      - name: Decode signing keystore
-        if: steps.signing.outputs.mode == 'release'
+      - name: Build signed Release APK
         shell: bash
-        env:
-          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
-        run: |
-          set -euo pipefail
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > release.keystore
-
-      - name: Build signed release APK
-        if: steps.signing.outputs.mode == 'release'
-        shell: bash
-        env:
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           ./gradlew :app:assembleRelease --max-workers=4 --no-daemon --stacktrace \
             -PRELEASE_STORE_FILE=../release.keystore \
-            -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
-            -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
-            -PRELEASE_KEY_PASSWORD="$RELEASE_KEY_PASSWORD"
+            -PRELEASE_STORE_PASSWORD="$SIGNING_STORE_PASSWORD" \
+            -PRELEASE_KEY_ALIAS="$SIGNING_KEY_ALIAS" \
+            -PRELEASE_KEY_PASSWORD="$SIGNING_KEY_PASSWORD"
 
-      - name: Build debug APK
-        if: steps.signing.outputs.mode == 'debug'
-        shell: bash
-        run: |
-          set -euo pipefail
-          ./gradlew :app:assembleDebug --max-workers=4 --no-daemon --stacktrace
-
-      - name: Clean up decoded keystore
-        if: always() && steps.signing.outputs.mode == 'release'
+      - name: Clean up signing keystore
+        if: always()
         shell: bash
         run: rm -f release.keystore
 
-      - name: Collect APK and compute checksums
+      - name: Collect APK, verify signature and identity, and compute checksums
         id: apk
         shell: bash
         env:
-          BUILD_MODE: ${{ steps.signing.outputs.mode }}
-          BUILD_LABEL: ${{ steps.signing.outputs.label }}
+          SIGNING_SOURCE: ${{ steps.signing.outputs.source }}
+          SIGNING_LABEL: ${{ steps.signing.outputs.label }}
         run: |
           set -euo pipefail
           rm -rf dist
           mkdir -p dist
           shopt -s nullglob
-          APK_FILES=(app/build/outputs/apk/"${BUILD_MODE}"/*.apk)
+          APK_FILES=(app/build/outputs/apk/release/*.apk)
           if [ ${#APK_FILES[@]} -eq 0 ]; then
-            echo "::error::No APK found under app/build/outputs/apk/${BUILD_MODE}"
+            echo "::error::No release APK found under app/build/outputs/apk/release"
             exit 1
           fi
+
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
+          APKSIGNER=$(find "$SDK_ROOT/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n1 || true)
+          AAPT2=$(find "$SDK_ROOT/build-tools" -name aapt2 2>/dev/null | sort -V | tail -n1 || true)
 
           SHORT_SHA=$(git rev-parse --short HEAD)
           TAG="build-${GITHUB_RUN_NUMBER}-${SHORT_SHA}"
 
           {
-            echo "## Miyorare ${BUILD_LABEL} Build"
+            echo "## Miyoraree Custom — ${SIGNING_LABEL}"
             echo
             echo "- **Branch:** \`${GITHUB_REF_NAME}\`"
             echo "- **Commit:** \`${SHORT_SHA}\`"
-            echo "- **Build type:** ${BUILD_LABEL}"
+            echo "- **Package:** \`com.patola7.miyoraree\`"
+            echo "- **Signing:** ${SIGNING_LABEL}"
             echo
             echo "| File | Size | SHA-256 |"
             echo "| --- | --- | --- |"
@@ -141,22 +151,39 @@ jobs:
 
           for apk in "${APK_FILES[@]}"; do
             if [ ${#APK_FILES[@]} -eq 1 ]; then
-              DEST="dist/Miyorare-${BUILD_MODE}-${SHORT_SHA}.apk"
+              DEST="dist/Miyoraree-Custom-release-${SHORT_SHA}.apk"
             else
               BASE=$(basename "$apk" .apk)
-              DEST="dist/Miyorare-${BUILD_MODE}-${SHORT_SHA}-${BASE}.apk"
+              DEST="dist/Miyoraree-Custom-release-${SHORT_SHA}-${BASE}.apk"
             fi
             cp "$apk" "$DEST"
+
+            if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+              echo "Verifying APK signature for $DEST..."
+              "$APKSIGNER" verify --verbose "$DEST"
+            else
+              echo "::warning::apksigner not found under $SDK_ROOT/build-tools"
+            fi
+
+            if [ -n "$AAPT2" ] && [ -x "$AAPT2" ]; then
+              BADGING=$("$AAPT2" dump badging "$DEST")
+              echo "$BADGING" | grep -E "^package:|^application-label:"
+              echo "$BADGING" | grep -Eq "^package: name='com\.patola7\.miyoraree'(\s|$)" || {
+                echo "::error::Expected applicationId com.patola7.miyoraree in $DEST"
+                exit 1
+              }
+            fi
+
             FILE_NAME=$(basename "$DEST")
             SIZE=$(du -h "$DEST" | cut -f1)
             SHA256=$(sha256sum "$DEST" | awk '{print $1}')
             echo "| \`${FILE_NAME}\` | ${SIZE} | \`${SHA256}\` |" >> release_notes.md
           done
 
-          if [ "${BUILD_MODE}" = "debug" ]; then
+          if [ "${SIGNING_SOURCE}" = "temporary" ]; then
             {
               echo
-              echo "> **Note:** Built as a debug APK because signing secrets were not all configured. Debug builds use \`org.noirero.miyorare.debug\` and the debug launcher icon override."
+              echo "> **Note:** Signed with a temporary keystore generated during this build. It installs alongside the original Miyorare app (\`org.noirero.miyorare\`), but installing a future temporary-signed build requires uninstalling the previous custom build first (unless you configure permanent \`KEYSTORE_BASE64\`, \`RELEASE_STORE_PASSWORD\`, \`RELEASE_KEY_ALIAS\`, and \`RELEASE_KEY_PASSWORD\` secrets)."
             } >> release_notes.md
           fi
 
@@ -164,21 +191,21 @@ jobs:
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           cat release_notes.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload APK artifact
+      - name: Upload signed Release APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Miyorare-${{ steps.signing.outputs.mode }}-${{ steps.apk.outputs.short_sha }}
+          name: Miyoraree-Custom-release-${{ steps.apk.outputs.short_sha }}
           path: dist/*.apk
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish APK to GitHub Release
+      - name: Publish signed Release APK to GitHub Release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.apk.outputs.tag }}
           SHORT_SHA: ${{ steps.apk.outputs.short_sha }}
-          BUILD_LABEL: ${{ steps.signing.outputs.label }}
+          SIGNING_LABEL: ${{ steps.signing.outputs.label }}
         run: |
           set -euo pipefail
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -186,7 +213,7 @@ jobs:
             gh release edit "$TAG" --notes-file release_notes.md
           else
             gh release create "$TAG" dist/*.apk \
-              --title "Miyorare ${BUILD_LABEL} (${SHORT_SHA})" \
+              --title "Miyoraree Custom ${SIGNING_LABEL} (${SHORT_SHA})" \
               --target "$GITHUB_SHA" \
               --prerelease \
               --notes-file release_notes.md
