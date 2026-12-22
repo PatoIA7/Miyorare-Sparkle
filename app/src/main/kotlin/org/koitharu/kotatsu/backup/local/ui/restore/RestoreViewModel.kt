@@ -153,6 +153,7 @@ class RestoreViewModel @Inject constructor(
 	private companion object {
 		const val IO_BUFFER_SIZE = 64 * 1024
 		val MIYORARE_APPLICATION_IDS = setOf(
+			"com.patola7.miyoraresparkle",
 			"com.patola7.miyoraree",
 			"org.noirero.miyorare",
 			"org.noirero.miyorare.beta",

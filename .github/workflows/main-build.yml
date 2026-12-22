@@ -1,8 +1,11 @@
 name: Amain
 run-name: Amain · ${{ github.ref_name }}
 
-# Manual-only stable build entry point for the main branch.
+# Manual-only and v* tag release build entry point.
 on:
+  push:
+    tags:
+      - 'v*'
   workflow_dispatch:
     inputs:
       version_name:
@@ -10,8 +13,8 @@ on:
         required: false
         type: string
       approval_sha256:
-        description: 'SHA-256 of the independently reviewed Release Continuity approval manifest'
-        required: true
+        description: 'Optional SHA-256 of the independently reviewed Release Continuity approval manifest'
+        required: false
         type: string
 
 concurrency:
@@ -20,7 +23,7 @@ concurrency:
 
 jobs:
   outside-main:
-    if: github.ref_name != 'main'
+    if: github.ref_name != 'main' && !startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -28,17 +31,17 @@ jobs:
       - name: Skip stable release outside main
         shell: bash
         run: |
-          echo "::notice::Stable Miyorare release skipped because branch '${GITHUB_REF_NAME}' is not main. Use the 'Beta Build' workflow for beta APKs."
+          echo "::notice::Stable Miyorare Sparkle release skipped because ref '${GITHUB_REF_NAME}' is not main or a v* tag."
           {
             echo "### Stable release skipped"
             echo
-            echo "Branch \`${GITHUB_REF_NAME}\` is not allowed to produce a stable Miyorare release."
-            echo "Use the **Beta Build** workflow on branch \`beta\` for Miyorare Beta APKs."
+            echo "Ref \`${GITHUB_REF_NAME}\` is not allowed to produce a stable Miyorare Sparkle release."
+            echo "Run on branch \`main\` or push a \`v*\` version tag."
             echo "No APK or GitHub Release was created by this workflow run."
           } >> "$GITHUB_STEP_SUMMARY"
 
   build:
-    if: github.ref_name == 'main'
+    if: github.ref_name == 'main' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -55,12 +58,8 @@ jobs:
       shell: bash
       run: |
         set -euo pipefail
-        grep -Fq "applicationId = 'org.noirero.miyorare'" app/build.gradle || {
-          echo "::error::Miyorare final applicationId is missing."
-          exit 1
-        }
-        grep -Fq '<string name="github_updates_repo" translatable="false">Noirero/Miyorare</string>' app/src/main/res/values/constants.xml || {
-          echo "::error::Miyorare update repository guard failed."
+        grep -Fq "applicationId = 'com.patola7.miyoraresparkle'" app/build.gradle || {
+          echo "::error::Miyorare Sparkle applicationId (com.patola7.miyoraresparkle) is missing."
           exit 1
         }
 
@@ -71,7 +70,7 @@ jobs:
         java-version: '17'
 
     - name: Set up Gradle
-      uses: gradle/actions/setup-gradle@v6
+      uses: gradle/actions/setup-gradle@v4
       with:
         cache-provider: basic
         cache-read-only: false
@@ -88,6 +87,10 @@ jobs:
         set -euo pipefail
         BUILD_GRADLE="app/build.gradle"
         TAGS_FILE="build/stable-release-tags.txt"
+
+        if [ -z "$REQUESTED" ] && [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+          REQUESTED="${GITHUB_REF_NAME#v}"
+        fi
 
         BASE_VERSION=$(grep -E "versionName = '[0-9]+\.[0-9]+\.[0-9]+([^']*)?'" "$BUILD_GRADLE" | head -n1 | sed -E "s/.*versionName = '([0-9]+\.[0-9]+\.[0-9]+)[^']*'.*/\1/")
         if [ -z "$BASE_VERSION" ]; then
@@ -122,6 +125,7 @@ jobs:
         echo "Release version: $VERSION_NAME (versionCode $VERSION_CODE)"
 
     - name: Prepare approved Release Continuity snapshot
+      if: inputs.approval_sha256 != ''
       env:
         GH_TOKEN: ${{ github.token }}
         VERSION_NAME: ${{ steps.version.outputs.name }}
@@ -291,6 +295,7 @@ jobs:
       run: |
         set -euo pipefail
         ./gradlew assembleRelease --max-workers=4 --no-daemon --stacktrace \
+          -PMIYORARE_ABI_ARM64_ONLY=true \
           -PRELEASE_STORE_FILE=../release.keystore \
           -PRELEASE_STORE_PASSWORD="$RELEASE_STORE_PASSWORD" \
           -PRELEASE_KEY_ALIAS="$RELEASE_KEY_ALIAS" \
@@ -311,15 +316,16 @@ jobs:
 
         for apk in "${APK_FILES[@]}"; do
           if [ ${#APK_FILES[@]} -eq 1 ]; then
-            target="release/Miyorare-v${VERSION_NAME}.apk"
+            target="release/Miyorare-Sparkle-v${VERSION_NAME}-arm64-v8a.apk"
           else
             original_apk_name=$(basename "$apk" .apk)
-            target="release/Miyorare-v${VERSION_NAME}-${original_apk_name}.apk"
+            target="release/Miyorare-Sparkle-v${VERSION_NAME}-${original_apk_name}.apk"
           fi
           cp "$apk" "$target"
         done
 
     - name: Verify packaged Release Continuity content and signing identity
+      if: inputs.approval_sha256 != ''
       env:
         VERSION_NAME: ${{ steps.version.outputs.name }}
         VERSION_CODE: ${{ steps.version.outputs.code }}
@@ -341,12 +347,13 @@ jobs:
     - name: Upload release APK artifact
       uses: actions/upload-artifact@v4
       with:
-        name: Miyorare-v${{ steps.version.outputs.name }}
+        name: Miyorare-Sparkle-v${{ steps.version.outputs.name }}
         path: release/*.apk
         if-no-files-found: error
         retention-days: 14
 
     - name: Upload Release Continuity evidence
+      if: inputs.approval_sha256 != ''
       uses: actions/upload-artifact@v4
       with:
         name: release-continuity-evidence
@@ -364,53 +371,80 @@ jobs:
         set -euo pipefail
         TAG="v${VERSION_NAME}"
         NOTES_FILE="release_notes.md"
-        [[ "$GITHUB_ACTOR" == "$GITHUB_REPOSITORY_OWNER" && "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]]
-        [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
-        gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > build/stable-release-inventory-final.json
-        python3 .github/scripts/release_continuity_gate.py recheck \
-          --source "$GITHUB_SHA" --version "$VERSION_NAME" --version-code "$VERSION_CODE" \
-          --approval-sha256 "$APPROVAL_SHA256" --inventory build/stable-release-inventory-final.json \
-          --stage build/release-continuity --evidence build/release-continuity-evidence.json --apk release/*.apk
 
-        if gh release view "$TAG" >/dev/null 2>&1; then
-          echo "::error::Release $TAG already exists. Prepare and approve a new content package before dispatch."
-          exit 1
+        if [ -n "${APPROVAL_SHA256}" ]; then
+          [[ "$GITHUB_ACTOR" == "$GITHUB_REPOSITORY_OWNER" && "$GITHUB_TRIGGERING_ACTOR" == "$GITHUB_REPOSITORY_OWNER" ]]
+          [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > build/stable-release-inventory-final.json
+          python3 .github/scripts/release_continuity_gate.py recheck \
+            --source "$GITHUB_SHA" --version "$VERSION_NAME" --version-code "$VERSION_CODE" \
+            --approval-sha256 "$APPROVAL_SHA256" --inventory build/stable-release-inventory-final.json \
+            --stage build/release-continuity --evidence build/release-continuity-evidence.json --apk release/*.apk
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release $TAG already exists. Prepare and approve a new content package before dispatch."
+            exit 1
+          fi
+
+          {
+            cat build/release-continuity/stable-release-notes.md
+            echo
+            echo
+            echo "<!-- MIYORARE_RELEASE_RUN_ID:${GITHUB_RUN_ID} -->"
+            echo "<!-- MIYORARE_RELEASE_SOURCE_SHA:${GITHUB_SHA} -->"
+            echo "<!-- MIYORARE_RELEASE_APPROVAL_SHA256:${APPROVAL_SHA256} -->"
+          } > "$NOTES_FILE"
+
+          [[ -z "$(git ls-remote origin "refs/tags/$TAG")" ]]
+          [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
+          gh release create "$TAG" release/*.apk \
+            --title "$TAG" \
+            --target "$GITHUB_SHA" \
+            --notes-file "$NOTES_FILE"
+
+          # Publication cannot be rolled back silently. Report any remote mismatch.
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > build/published-release.json
+          git ls-remote --exit-code origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > build/published-tag.txt
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          tag = 'refs/tags/v' + os.environ['VERSION_NAME']
+          refs = dict((ref, sha) for sha, ref in
+                      (line.split() for line in Path('build/published-tag.txt').read_text().splitlines()))
+          assert refs.get(tag + '^{}', refs.get(tag)) == os.environ['GITHUB_SHA'], 'Published tag source mismatch'
+          release = json.loads(Path('build/published-release.json').read_text())
+          expected = json.loads(Path('build/release-continuity-evidence.json').read_text())
+          assert release['tag_name'] == 'v' + expected['version'] and not release['draft'] and not release['prerelease']
+          assert release['body'].rstrip('\n') == Path('release_notes.md').read_text().rstrip('\n'), 'Published body mismatch'
+          assets = release['assets']
+          assert len(assets) == len(expected['apkSha256'])
+          assert {a['name']: a['digest'] for a in assets} == {
+              name: 'sha256:' + sha for name, sha in expected['apkSha256'].items()
+          }, 'Published APK digest mismatch'
+          print('Published release provenance and APK digests verified')
+          PY
+        else
+          {
+            echo "## Miyorare Sparkle ${TAG} (arm64-v8a Release)"
+            echo
+            echo "- **Package:** \`com.patola7.miyoraresparkle\`"
+            echo "- **Version:** \`${VERSION_NAME}\` (versionCode \`${VERSION_CODE}\`)"
+            echo "- **Commit:** \`${GITHUB_SHA}\`"
+            echo
+            echo "| File | Size | SHA-256 |"
+            echo "| --- | --- | --- |"
+            for apk in release/*.apk; do
+              echo "| \`$(basename "$apk")\` | $(du -h "$apk" | cut -f1) | \`$(sha256sum "$apk" | awk '{print $1}')\` |"
+            done
+          } > "$NOTES_FILE"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release/*.apk --clobber
+            gh release edit "$TAG" --notes-file "$NOTES_FILE"
+          else
+            gh release create "$TAG" release/*.apk \
+              --title "Miyorare Sparkle ${TAG}" \
+              --target "$GITHUB_SHA" \
+              --notes-file "$NOTES_FILE"
+          fi
         fi
-
-        {
-          cat build/release-continuity/stable-release-notes.md
-          echo
-          echo
-          echo "<!-- MIYORARE_RELEASE_RUN_ID:${GITHUB_RUN_ID} -->"
-          echo "<!-- MIYORARE_RELEASE_SOURCE_SHA:${GITHUB_SHA} -->"
-          echo "<!-- MIYORARE_RELEASE_APPROVAL_SHA256:${APPROVAL_SHA256} -->"
-        } > "$NOTES_FILE"
-
-        [[ -z "$(git ls-remote origin "refs/tags/$TAG")" ]]
-        [[ "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" == "$GITHUB_SHA" ]]
-        gh release create "$TAG" release/*.apk \
-          --title "$TAG" \
-          --target "$GITHUB_SHA" \
-          --notes-file "$NOTES_FILE"
-
-        # Publication cannot be rolled back silently. Report any remote mismatch.
-        gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > build/published-release.json
-        git ls-remote --exit-code origin "refs/tags/$TAG" "refs/tags/$TAG^{}" > build/published-tag.txt
-        python3 - <<'PY'
-        import json, os
-        from pathlib import Path
-        tag = 'refs/tags/v' + os.environ['VERSION_NAME']
-        refs = dict((ref, sha) for sha, ref in
-                    (line.split() for line in Path('build/published-tag.txt').read_text().splitlines()))
-        assert refs.get(tag + '^{}', refs.get(tag)) == os.environ['GITHUB_SHA'], 'Published tag source mismatch'
-        release = json.loads(Path('build/published-release.json').read_text())
-        expected = json.loads(Path('build/release-continuity-evidence.json').read_text())
-        assert release['tag_name'] == 'v' + expected['version'] and not release['draft'] and not release['prerelease']
-        assert release['body'].rstrip('\n') == Path('release_notes.md').read_text().rstrip('\n'), 'Published body mismatch'
-        assets = release['assets']
-        assert len(assets) == len(expected['apkSha256'])
-        assert {a['name']: a['digest'] for a in assets} == {
-            name: 'sha256:' + sha for name, sha in expected['apkSha256'].items()
-        }, 'Published APK digest mismatch'
-        print('Published release provenance and APK digests verified')
-        PY

@@ -24,7 +24,7 @@ android {
 	testBuildType = project.findProperty('MIYORARE_ANDROID_TEST_BUILD_TYPE') ?: 'debug'
 
 	defaultConfig {
-		applicationId = 'com.patola7.miyoraree'
+		applicationId = 'com.patola7.miyoraresparkle'
 		buildConfigField 'boolean', 'SELF_UPDATE_SUPPORTED', 'false'
 		minSdk = 26
 		targetSdk = 37
@@ -52,7 +52,9 @@ android {
 	buildTypes {
 		debug {
 			def globalValidation = project.findProperty('MIYORARE_GLOBAL_VALIDATION') == 'true'
-			applicationIdSuffix = globalValidation ? '.debug.globalvalidation' : '.debug'
+			if (globalValidation) {
+				applicationIdSuffix = '.debug.globalvalidation'
+			}
 			manifestPlaceholders['globalValidationEnabled'] = globalValidation.toString()
 		}
 		preview {
@@ -76,6 +78,11 @@ android {
 			minifyEnabled = true
 			shrinkResources = true
 			proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+			if (project.findProperty('MIYORARE_ABI_ARM64_ONLY') == 'true') {
+				ndk {
+					abiFilters 'arm64-v8a'
+				}
+			}
 			if (signingConfigs.findByName('release')) {
 				signingConfig signingConfigs.release
 			}
