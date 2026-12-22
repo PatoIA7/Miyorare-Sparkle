@@ -102,16 +102,37 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          ./gradlew :app:assembleRelease --max-workers=4 --no-daemon --stacktrace \
-            -PRELEASE_STORE_FILE=../release.keystore \
-            -PRELEASE_STORE_PASSWORD="$SIGNING_STORE_PASSWORD" \
-            -PRELEASE_KEY_ALIAS="$SIGNING_KEY_ALIAS" \
-            -PRELEASE_KEY_PASSWORD="$SIGNING_KEY_PASSWORD"
+          GRADLE_LOG="build-release.log"
+          EXTRA_FLAGS=()
+          for attempt in 1 2 3; do
+            echo "Release build attempt ${attempt}/3..."
+            set +e
+            ./gradlew :app:assembleRelease --max-workers=4 --no-daemon --stacktrace "${EXTRA_FLAGS[@]}" \
+              -PRELEASE_STORE_FILE=../release.keystore \
+              -PRELEASE_STORE_PASSWORD="$SIGNING_STORE_PASSWORD" \
+              -PRELEASE_KEY_ALIAS="$SIGNING_KEY_ALIAS" \
+              -PRELEASE_KEY_PASSWORD="$SIGNING_KEY_PASSWORD" 2>&1 | tee "$GRADLE_LOG"
+            STATUS=${PIPESTATUS[0]}
+            set -e
 
-      - name: Clean up signing keystore
+            if [ "$STATUS" -eq 0 ]; then
+              break
+            fi
+
+            if [ "$attempt" -lt 3 ] && grep -Eq "UnknownPluginException|Could not resolve|could not resolve plugin artifact|Could not GET|Could not HEAD" "$GRADLE_LOG"; then
+              echo "::warning::Transient Gradle plugin/dependency resolution failure on attempt ${attempt}; retrying in 15s with --refresh-dependencies..."
+              EXTRA_FLAGS=(--refresh-dependencies)
+              sleep 15
+              continue
+            fi
+
+            exit "$STATUS"
+          done
+
+      - name: Clean up signing keystore and temp log
         if: always()
         shell: bash
-        run: rm -f release.keystore
+        run: rm -f release.keystore build-release.log
 
       - name: Collect APK, verify signature and identity, and compute checksums
         id: apk
