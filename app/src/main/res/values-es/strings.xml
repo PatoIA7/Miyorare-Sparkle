@@ -1672,7 +1672,7 @@
     <string name="surface_style_light_pass">Paso de luz</string>
     <string name="surface_style_apply_to">Aplicar en</string>
     <string name="surface_style_scope_entire_ui">Toda la interfaz</string>
-    <string name="surface_style_scope_floating_only">Solo barra de navegación</string>
+    <string name="surface_style_scope_floating_only">Solo barra inferior</string>
     <string name="surface_style_live_preview">Vista previa en vivo</string>
     <string name="surface_style_preview_title">Miyorare Sparkle</string>
     <string name="surface_style_preview_time">Ahora mismo</string>
