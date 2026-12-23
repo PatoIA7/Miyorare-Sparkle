@@ -176,7 +176,8 @@ private fun ColorScheme.withModernAmoledFoundation(
 			outline = Color(0xFF2E2E2E),
 			outlineVariant = Color(0xFF262626),
 			secondaryContainer = Color(0xFF1A1A1A),
-			onSecondaryContainer = Color(0xFFE6E6E6),
+			onSecondaryContainer = dynamicContentColorFor(Color(0xFF1A1A1A)),
+			onPrimary = dynamicContentColorFor(primary),
 		)
 	}
 	return copy(
@@ -196,6 +197,7 @@ private fun ColorScheme.withModernAmoledFoundation(
 		outline = Color(0xFF3A3A3A),
 		outlineVariant = Color(0xFF2A2A2A),
 		secondaryContainer = Color(0xFF1A1A1A),
-		onSecondaryContainer = Color(0xFFE6E6E6),
+		onSecondaryContainer = dynamicContentColorFor(Color(0xFF1A1A1A)),
+		onPrimary = dynamicContentColorFor(primary),
 	)
 }

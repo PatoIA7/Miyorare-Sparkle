@@ -157,7 +157,11 @@ fun miyorareThemeColors(
 		val background = if (useAmoled) Color.Black else Color(0xFF121212)
 		val surface = if (useAmoled) Color.Black else Color(0xFF121212)
 		val surfaceVariant = Color(0xFF222222)
-		selectedSurface = lerp(Color(0xFF202020), primary, 0.25f + tint * 0.20f)
+		selectedSurface = ensurePillSurfaceContrast(
+			candidate = lerp(Color(0xFF202020), primary, 0.25f + tint * 0.20f),
+			baseSurface = Color(0xFF1A1A1A),
+			darkTheme = true,
+		)
 		chip = Color(0xFF1A1A1A)
 		border = Color(0xFF2E2E2E)
 		colorScheme = darkColorScheme(
@@ -168,7 +172,7 @@ fun miyorareThemeColors(
 			secondary = secondary,
 			onSecondary = bestContentColor(secondary),
 			secondaryContainer = chip,
-			onSecondaryContainer = Color(0xFFE6E6E6),
+			onSecondaryContainer = bestContentColor(chip),
 			tertiary = accent,
 			onTertiary = bestContentColor(accent),
 			background = background,
@@ -410,10 +414,25 @@ private fun ensureVisibleAgainst(accent: Color, surface: Color, darkTheme: Boole
 	return candidate
 }
 
-private fun bestContentColor(background: Color): Color {
-	val dark = Color(0xFF0A0A10)
-	return if (contrastRatio(Color.White, background) >= contrastRatio(dark, background)) Color.White else dark
+internal fun ensurePillSurfaceContrast(
+	candidate: Color,
+	baseSurface: Color,
+	darkTheme: Boolean,
+): Color {
+	if (!darkTheme) return candidate
+	var result = candidate
+	repeat(4) {
+		if (contrastRatio(result, baseSurface) >= 1.35f) return result
+		result = lerp(result, Color.White, 0.14f)
+	}
+	return result
 }
+
+internal fun dynamicContentColorFor(background: Color): Color {
+	return if (background.luminance() < 0.5f) Color.White else Color(0xFF111111)
+}
+
+private fun bestContentColor(background: Color): Color = dynamicContentColorFor(background)
 
 private fun contrastRatio(first: Color, second: Color): Float {
 	val lighter = maxOf(first.luminance(), second.luminance())

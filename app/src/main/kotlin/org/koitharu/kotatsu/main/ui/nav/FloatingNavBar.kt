@@ -162,14 +162,21 @@ fun FloatingNavBar(
 				unselectedContent = Color(0xFF9E9E9E).toArgb(),
 			)
 		} else {
+			val rawPill = ColorUtils.blendARGB(
+				neutralContainer,
+				primary,
+				if (lightMode) 0.16f else 0.28f,
+			)
+			val pill = if (!lightMode && ColorUtils.calculateContrast(rawPill, neutralContainer) < 1.35) {
+				ColorUtils.blendARGB(rawPill, Color.White.toArgb(), 0.14f)
+			} else {
+				rawPill
+			}
+			val selectedFg = if (Color(pill).luminance() < 0.5f) Color.White.toArgb() else Color(0xFF111111).toArgb()
 			FloatingNavBarColors(
 				container = neutralContainer,
-				selectedContainer = ColorUtils.blendARGB(
-					neutralContainer,
-					primary,
-					if (lightMode) 0.16f else 0.22f,
-				),
-				selectedContent = primary,
+				selectedContainer = pill,
+				selectedContent = selectedFg,
 				unselectedContent = neutralUnselected,
 			)
 		}
@@ -177,10 +184,25 @@ fun FloatingNavBar(
 		val primary = cs.primary.toArgb()
 		val neutralContainer = if (lightMode) colors.container else Color(0xFF141414).toArgb()
 		val neutralUnselected = if (lightMode) colors.unselectedContent else Color(0xFF9E9E9E).toArgb()
+		val pill = if (lightMode) {
+			colors.selectedContainer
+		} else {
+			val rawPill = ColorUtils.blendARGB(neutralContainer, primary, 0.28f)
+			if (ColorUtils.calculateContrast(rawPill, neutralContainer) < 1.35) {
+				ColorUtils.blendARGB(rawPill, Color.White.toArgb(), 0.14f)
+			} else {
+				rawPill
+			}
+		}
+		val selectedFg = if (lightMode) {
+			colors.selectedContent
+		} else {
+			if (Color(pill).luminance() < 0.5f) Color.White.toArgb() else Color(0xFF111111).toArgb()
+		}
 		FloatingNavBarColors(
 			container = neutralContainer,
-			selectedContainer = if (lightMode) colors.selectedContainer else ColorUtils.blendARGB(neutralContainer, primary, 0.22f),
-			selectedContent = if (lightMode) colors.selectedContent else primary,
+			selectedContainer = pill,
+			selectedContent = selectedFg,
 			unselectedContent = neutralUnselected,
 		)
 	}

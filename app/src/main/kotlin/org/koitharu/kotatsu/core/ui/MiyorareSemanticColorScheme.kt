@@ -97,12 +97,7 @@ internal fun MiyorareThemeColors.withCompleteSemanticRoles(
 }
 
 private fun bestSemanticContentColor(background: Color): Color {
-	val dark = Color(0xFF0A0A10)
-	return if (semanticContrastRatio(Color.White, background) >= semanticContrastRatio(dark, background)) {
-		Color.White
-	} else {
-		dark
-	}
+	return if (background.luminance() < 0.5f) Color.White else Color(0xFF111111)
 }
 
 private fun ensureSemanticContrast(
