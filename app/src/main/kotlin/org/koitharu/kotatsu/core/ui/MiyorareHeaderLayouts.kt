@@ -469,8 +469,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 							arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
 							intArrayOf(selectedTabFill, Color.TRANSPARENT),
 						)
-						strokeWidth = 0f
-						strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+						setStroke(0f, Color.TRANSPARENT)
 						state = tabView.drawableState
 					}
 					val bg = RippleDrawable(
