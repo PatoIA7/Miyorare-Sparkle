@@ -323,7 +323,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				// Keep the heart attached to the title instead of placing it at the far edge of a
 				// match-parent TextView.
 				layoutParams = layoutParams.apply { width = ViewGroup.LayoutParams.WRAP_CONTENT }
-				bindFavouritesHeart(glass!!.selectedBorder)
+				bindFavouritesHeart(heroTitleColor)
 				motion = selectedTitleMotion()
 			}
 		}
@@ -449,6 +449,41 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 					ColorUtils.setAlphaComponent(palette.primary, 28),
 				),
 			)
+			if (!privateFavourites) {
+				for (i in 0 until tabCount) {
+					val tabView = getTabAt(i)?.view ?: continue
+					val selectedOverlay = com.google.android.material.shape.MaterialShapeDrawable(
+						com.google.android.material.shape.ShapeAppearanceModel.builder()
+							.setAllCornerSizes(MiyorareVisualTokens.RADIUS_SMALL_DP * density)
+							.build(),
+					).apply {
+						fillColor = ColorStateList(
+							arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
+							intArrayOf(selectedTabFill, Color.TRANSPARENT),
+						)
+						state = tabView.drawableState
+					}
+					val bg = RippleDrawable(
+						ColorStateList.valueOf(glass?.glow ?: ColorUtils.setAlphaComponent(palette.primary, 16)),
+						InsetDrawable(
+							selectedOverlay,
+							0,
+							(1f * density).roundToInt(),
+							0,
+							(1f * density).roundToInt(),
+						),
+						null,
+					)
+					val start = tabView.paddingStart
+					val top = tabView.paddingTop
+					val end = tabView.paddingEnd
+					val bottom = tabView.paddingBottom
+					tabView.background = bg
+					tabView.setPaddingRelative(start, top, end, bottom)
+					tabView.refreshDrawableState()
+					tabView.invalidate()
+				}
+			}
 		}
 
 		// Clean solid neutral charcoal rail with zero outline border.

@@ -21,6 +21,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -39,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import org.koitharu.kotatsu.core.icons.IconPackHolder
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalDensity
@@ -245,7 +247,30 @@ fun SwitchSettingsItem(
 			{ onCheckedChangeHaptic(!checked) }
 		} else null,
 		trailing = {
-			Switch(checked = checked, onCheckedChange = onCheckedChangeHaptic, enabled = enabled)
+			val colorScheme = MaterialTheme.colorScheme
+			val isDark = colorScheme.background.luminance() < 0.5f
+			val switchColors = if (isDark) {
+				val primary = colorScheme.primary
+				val lowPrimary = primary.luminance() < 0.25f
+				val checkedTrack = if (lowPrimary) lerp(primary, Color.White, 0.35f) else primary
+				val checkedThumb = if (lowPrimary) Color.White else colorScheme.onPrimary
+				SwitchDefaults.colors(
+					checkedThumbColor = checkedThumb,
+					checkedTrackColor = checkedTrack,
+					checkedBorderColor = Color.Transparent,
+					uncheckedThumbColor = Color(0xFFB0B0B0),
+					uncheckedTrackColor = Color(0xFF2E2E2E),
+					uncheckedBorderColor = Color(0xFF4A4A4A),
+				)
+			} else {
+				SwitchDefaults.colors()
+			}
+			Switch(
+				checked = checked,
+				onCheckedChange = onCheckedChangeHaptic,
+				enabled = enabled,
+				colors = switchColors,
+			)
 		},
 	)
 }
