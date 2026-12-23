@@ -145,7 +145,20 @@ class SettingsSearchHelper @Inject constructor(
                 addItem(AppSettings.KEY_COLOR_THEME, R.string.color_theme, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
                 addItem(AppSettings.KEY_THEME, R.string.miyorare_display_mode, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordArrayRes = intArrayOf(R.array.themes))
                 addItem(AppSettings.KEY_THEME_AMOLED, R.string.black_dark_theme, R.string.black_dark_theme_summary, crumbs, AppearanceSettingsFragment::class.java)
-                addItem(VisualEffectPreferences.KEY_LEVEL, R.string.visual_effects, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java)
+                addItem(
+                    VisualEffectPreferences.KEY_SURFACE_STYLE,
+                    R.string.surface_style_title,
+                    breadcrumbs = crumbs,
+                    fragmentClass = AppearanceSettingsFragment::class.java,
+                    keywordRes = intArrayOf(
+                        R.string.surface_style_solid,
+                        R.string.surface_style_liquid_glass,
+                        R.string.surface_style_transparency,
+                        R.string.surface_style_light_pass,
+                        R.string.surface_style_apply_to,
+                        R.string.surface_style_live_preview,
+                    ),
+                )
                 addItem(AppSettings.KEY_APP_LOCALE, R.string.language, breadcrumbs = sectionCrumbs + ctx.getString(R.string.language), fragmentClass = AppearanceSettingsFragment::class.java)
                 addItem(AppSettings.KEY_UI_SCALE, R.string.ui_scale, breadcrumbs = crumbs, fragmentClass = AppearanceSettingsFragment::class.java, keywordRes = intArrayOf(R.string.ui_scale_smallest, R.string.ui_scale_smaller, R.string.ui_scale_default, R.string.ui_scale_larger, R.string.ui_scale_largest))
                 addItem(AppSettings.KEY_HAPTIC_FEEDBACK, R.string.haptic_feedback, R.string.haptic_feedback_summary, sectionCrumbs + ctx.getString(R.string.haptic_feedback), AppearanceSettingsFragment::class.java)

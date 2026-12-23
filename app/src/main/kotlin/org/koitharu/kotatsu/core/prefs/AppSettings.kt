@@ -227,6 +227,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 			MiyorareCustomBackgroundIntensity.BALANCED,
 		)
 		putString(VisualEffectPreferences.KEY_LEVEL, VisualEffectLevel.BALANCED.name)
+		putString(VisualEffectPreferences.KEY_SURFACE_STYLE, SurfaceStyle.SOLID.key)
+		putInt(VisualEffectPreferences.KEY_SOLID_TRANSPARENCY, VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY)
+		putInt(VisualEffectPreferences.KEY_GLASS_LIGHT_PASS, VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS)
+		putString(VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE, SurfaceApplyScope.ENTIRE_UI.key)
 		putString(KEY_THEME, AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM.toString())
 		putEnumValue(KEY_COLOR_THEME, ColorScheme.default)
 		putBoolean(KEY_THEME_AMOLED, false)

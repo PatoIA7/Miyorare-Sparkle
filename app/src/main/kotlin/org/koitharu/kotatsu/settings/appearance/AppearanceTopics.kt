@@ -21,7 +21,7 @@ internal enum class AppearanceTopic(
         R.string.miyorare_custom_background_choose, R.string.miyorare_custom_background_use_colors,
         R.string.miyorare_custom_background_intensity, R.string.miyorare_custom_accent,
         R.string.miyorare_custom_background_remove, R.string.black_dark_theme,
-        R.string.visual_effects, R.string.ui_scale, R.string.color_theme, R.string.miyorare_reset_appearance,
+        R.string.surface_style_title, R.string.ui_scale, R.string.color_theme, R.string.miyorare_reset_appearance,
     ),
     LIST(
         R.string.manga_list, R.drawable.ic_grid,
@@ -116,7 +116,7 @@ internal data class AppearanceConditions(
     fun hintFor(control: Int): Int? = when (control) {
         R.string.color_theme -> if (modern) R.string.appearance_topic_needs_classic else null
         R.string.miyorare_modern_visual_theme, R.string.miyorare_colour_palette,
-        R.string.visual_effects, R.string.miyorare_favourites_border_style, R.string.favourites_title_opacity ->
+        R.string.surface_style_title, R.string.miyorare_favourites_border_style, R.string.favourites_title_opacity ->
             if (!modern) R.string.appearance_topic_needs_modern else null
         R.string.miyorare_custom_background_choose, R.string.miyorare_custom_background_use_colors,
         R.string.miyorare_custom_background_intensity, R.string.miyorare_custom_accent,

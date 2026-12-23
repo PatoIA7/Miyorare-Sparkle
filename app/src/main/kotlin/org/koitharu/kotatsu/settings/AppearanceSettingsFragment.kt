@@ -64,6 +64,8 @@ import org.koitharu.kotatsu.core.prefs.MiyorareSettingsIconStyle
 import org.koitharu.kotatsu.core.prefs.MiyorareThemePreset
 import org.koitharu.kotatsu.core.prefs.NavItem
 import org.koitharu.kotatsu.core.prefs.SearchSuggestionType
+import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
+import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.core.ui.MiyorareCustomBackgroundStore
@@ -98,6 +100,7 @@ import org.koitharu.kotatsu.settings.compose.ConfirmDialog
 import org.koitharu.kotatsu.settings.compose.ListSettingsItem
 import org.koitharu.kotatsu.settings.compose.MiyorareChoiceSettingsItem
 import org.koitharu.kotatsu.settings.compose.MiyorarePalettePickerRow
+import org.koitharu.kotatsu.settings.compose.SurfaceStyleSection
 import org.koitharu.kotatsu.settings.compose.MiyorareSettingsTheme
 import org.koitharu.kotatsu.settings.compose.MiyorareVisualThemePickerRow
 import org.koitharu.kotatsu.settings.compose.MultiSelectSettingsItem
@@ -382,6 +385,19 @@ private fun ThemePage(
     var theme by rememberStringPref(AppSettings.KEY_THEME, "-1")
     var amoled by rememberBooleanPref(AppSettings.KEY_THEME_AMOLED, false)
     var visualEffects by rememberStringPref(VisualEffectPreferences.KEY_LEVEL, VisualEffectLevel.BALANCED.name)
+    var surfaceStyleKey by rememberStringPref(VisualEffectPreferences.KEY_SURFACE_STYLE, SurfaceStyle.SOLID.key)
+    var solidTransparency by rememberIntPref(
+        VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
+        VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
+    )
+    var glassLightPass by rememberIntPref(
+        VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
+        VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+    )
+    var surfaceApplyScopeKey by rememberStringPref(
+        VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
+        SurfaceApplyScope.ENTIRE_UI.key,
+    )
     var designStyle by rememberStringPref(MiyorareAppearance.KEY_DESIGN_STYLE, MiyorareDesignStyle.CLASSIC.name)
     var iconStyle by rememberStringPref(MiyorareAppearance.KEY_SETTINGS_ICON_STYLE, MiyorareSettingsIconStyle.FOLLOW_THEME.name)
     var modernTheme by rememberStringPref(MiyorareAppearance.KEY_THEME_PRESET, MiyorareThemePreset.CUSTOM.name)
@@ -562,14 +578,18 @@ private fun ThemePage(
                 enabled = activeDark,
                 shape = shape,
             )
-            R.string.visual_effects -> MiyorareChoiceSettingsItem(
-                title = stringResource(control),
-                entries = visualEffectEntries,
-                entryValues = visualEffectValues,
-                selectedValue = visualEffects,
-                onValueChange = { visualEffects = it },
-                icon = R.drawable.ic_appearance,
-                shape = shape,
+            R.string.surface_style_title -> SurfaceStyleSection(
+                surfaceStyle = SurfaceStyle.fromKey(surfaceStyleKey),
+                onSurfaceStyleChange = { surfaceStyleKey = it.key },
+                solidTransparency = solidTransparency,
+                onSolidTransparencyChange = { solidTransparency = it },
+                glassLightPass = glassLightPass,
+                onGlassLightPassChange = { glassLightPass = it },
+                applyScope = SurfaceApplyScope.fromKey(surfaceApplyScopeKey),
+                onApplyScopeChange = { surfaceApplyScopeKey = it.key },
+                darkTheme = activeDark,
+                amoled = amoled,
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
             )
             R.string.ui_scale -> SliderSettingsItem(
                 title = stringResource(control),

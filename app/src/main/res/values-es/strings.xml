@@ -1753,4 +1753,18 @@
     <string name="developer_stage_manga_details">Detalles del manga</string>
     <string name="migration_yokai_skip_manga">Omitir</string>
     <string name="whats_new_download_queue_feedback_location">Descargas</string>
+    <string name="surface_style_title">Estilo de superficie</string>
+    <string name="surface_style_solid">Sólido</string>
+    <string name="surface_style_liquid_glass">Cristal líquido</string>
+    <string name="surface_style_transparency">Transparencia</string>
+    <string name="surface_style_light_pass">Paso de luz</string>
+    <string name="surface_style_apply_to">Aplicar en</string>
+    <string name="surface_style_scope_entire_ui">Toda la interfaz</string>
+    <string name="surface_style_scope_floating_only">Solo flotantes</string>
+    <string name="surface_style_live_preview">Vista previa en vivo</string>
+    <string name="surface_style_preview_title">Miyorare Sparkle</string>
+    <string name="surface_style_preview_time">Ahora mismo</string>
+    <string name="surface_style_preview_message">3 nuevos capítulos descargados para tu biblioteca de Favoritos.</string>
+    <string name="surface_style_preview_read">Leer</string>
+    <string name="surface_style_preview_dismiss">Descartar</string>
 </resources>
