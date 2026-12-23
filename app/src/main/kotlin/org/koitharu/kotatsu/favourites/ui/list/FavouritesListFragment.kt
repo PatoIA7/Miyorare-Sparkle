@@ -395,14 +395,21 @@ class FavouritesListFragment : MangaListFragment() {
 
 	private fun applyNormalFavouritesGridPadding(binding: FragmentListBinding) {
 		val recyclerView = binding.recyclerView
+		val density = resources.displayMetrics.density
 		val horizontalGridPadding =
-			(MiyorareFavouritesVisualSpec.GRID_RECYCLER_HORIZONTAL_PADDING_DP * resources.displayMetrics.density)
+			(MiyorareFavouritesVisualSpec.GRID_RECYCLER_HORIZONTAL_PADDING_DP * density)
 				.roundToInt()
 		val bars = ViewCompat.getRootWindowInsets(recyclerView)
 			?.getInsets(WindowInsetsCompat.Type.systemBars())
+		val glassTopPadding = if (org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.fromPreferences(requireContext()).entireUi.isLiquidGlass) {
+			(8f * density).roundToInt()
+		} else {
+			0
+		}
+		recyclerView.clipToPadding = false
 		recyclerView.setPadding(
 			horizontalGridPadding + (bars?.left ?: 0),
-			recyclerView.paddingTop,
+			maxOf(recyclerView.paddingTop, glassTopPadding),
 			horizontalGridPadding + (bars?.right ?: 0),
 			recyclerView.paddingBottom,
 		)

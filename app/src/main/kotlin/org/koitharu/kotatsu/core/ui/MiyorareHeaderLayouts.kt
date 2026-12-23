@@ -388,10 +388,13 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			} else {
 				this@MiyorareFavouritesHeaderLayout.findViewById<View>(R.id.favourites_content_controls)
 					?.let {
-						it.background = GradientDrawable().apply {
-							cornerRadius = surfaceRadius
-							setColor(if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer)
-						}
+						it.background = surfaceStyleConfig.createSurfaceDrawable(
+							baseColor = if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer,
+							cornerRadiusPx = surfaceRadius,
+							darkTheme = isNightMode,
+							strokeWidthPx = strokeWidth,
+							accentColor = palette.primary,
+						)
 					}
 				null
 			}
@@ -466,6 +469,8 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 							arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
 							intArrayOf(selectedTabFill, Color.TRANSPARENT),
 						)
+						strokeWidth = 0f
+						strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
 						state = tabView.drawableState
 					}
 					val bg = RippleDrawable(
@@ -868,6 +873,16 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			Configuration.UI_MODE_NIGHT_YES
 		val neutralFill = if (darkMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer
 		val neutralIcon = if (darkMode) Color.parseColor("#F2F2F2") else palette.onSurface
+		val surfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context)
+		val entireUiProfile = surfaceStyleConfig.entireUi
+		val searchBgColor = if (entireUiProfile.isLiquidGlass) {
+			val smoked = smokedGlassBaseColorInt(neutralFill, palette.primary, darkMode)
+			val alphaInt = (entireUiProfile.glassTintAlpha(darkMode) * 255f).toInt().coerceIn(40, 235)
+			ColorUtils.setAlphaComponent(smoked, alphaInt)
+		} else {
+			val alphaInt = (entireUiProfile.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
+			ColorUtils.setAlphaComponent(neutralFill, alphaInt)
+		}
 		searchBar?.apply {
 			val visualHeight = dp(MiyorareFavouritesVisualSpec.SEARCH_VISUAL_HEIGHT_DP)
 			(layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
@@ -884,7 +899,17 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				layoutParams = layoutParams.apply { height = visualHeight }
 			}
 			minimumHeight = visualHeight
-			foreground = null
+			backgroundTintList = ColorStateList.valueOf(searchBgColor)
+			foreground = if (entireUiProfile.isLiquidGlass) {
+				LiquidGlassSurfaceDrawable(
+					fillColor = Color.TRANSPARENT,
+					cornerRadiusPx = visualHeight / 2f,
+					strokeWidthPx = dp(1f).coerceAtLeast(1).toFloat(),
+					darkTheme = darkMode,
+				)
+			} else {
+				null
+			}
 			elevation = 0f
 		}
 		for (id in intArrayOf(R.id.button_settings, R.id.button_overflow)) {
@@ -897,12 +922,21 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				}
 				minimumWidth = visualSize
 				minimumHeight = visualSize
-				backgroundTintList = ColorStateList.valueOf(neutralFill)
+				backgroundTintList = ColorStateList.valueOf(searchBgColor)
 				iconTint = ColorStateList.valueOf(neutralIcon)
 				cornerRadius = dp(MiyorareFavouritesVisualSpec.SEARCH_RADIUS_DP)
 				strokeWidth = 0
 				strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-				foreground = null
+				foreground = if (entireUiProfile.isLiquidGlass) {
+					LiquidGlassSurfaceDrawable(
+						fillColor = Color.TRANSPARENT,
+						cornerRadiusPx = visualSize / 2f,
+						strokeWidthPx = dp(1f).coerceAtLeast(1).toFloat(),
+						darkTheme = darkMode,
+					)
+				} else {
+					null
+				}
 				elevation = 0f
 			}
 		}

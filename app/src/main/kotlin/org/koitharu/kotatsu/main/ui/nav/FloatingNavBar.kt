@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
@@ -52,10 +53,12 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
@@ -74,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceManager
+import dev.chrisbanes.haze.hazeSource
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.MiyorareAppearance
 import org.koitharu.kotatsu.core.prefs.MiyorareDesignStyle
@@ -137,6 +141,8 @@ fun FloatingNavBar(
 	onTabBounds: (Int, Rect) -> Unit = { _, _ -> },
 	motionDecoration: Modifier = Modifier,
 	solidBackground: Boolean = false,
+	backdropBitmap: ImageBitmap? = null,
+	backdropFrame: Int = 0,
 ) {
 	if (items.isEmpty()) return
 	val context = LocalContext.current
@@ -182,25 +188,28 @@ fun FloatingNavBar(
 		RoundedCornerShape(50)
 	}
 	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val navProfile = surfaceConfig.navBar
 	val hazeState = LocalHazeState.current
-	val applyBarStyle = !solidBackground && surfaceConfig.appliesTo(isFloatingNavBar = true)
+	val applyBarStyle = !solidBackground
+	val isGlass = applyBarStyle && navProfile.isLiquidGlass
+	val useLiveHaze = isGlass && hazeState != null
 	val barBaseColor = Color(effectiveColors.container)
-	val barOutline: BorderStroke? = if (applyBarStyle && surfaceConfig.isLiquidGlass) {
+	val barOutline: BorderStroke? = if (isGlass) {
 		BorderStroke(1.dp, liquidGlassRimBrush(darkTheme = !lightMode, accent = cs.primary))
 	} else {
 		null
 	}
 	val barContainerColor = if (applyBarStyle) {
-		if (surfaceConfig.isLiquidGlass) {
-			val tintAlpha = surfaceConfig.glassTintAlpha(darkTheme = !lightMode)
+		if (navProfile.isLiquidGlass) {
+			val tintAlpha = navProfile.glassTintAlpha(darkTheme = !lightMode)
 			val smokedBase = smokedGlassBaseColor(
 				baseColor = barBaseColor,
 				accent = cs.primary,
 				darkTheme = !lightMode,
 			)
-			smokedBase.copy(alpha = if (hazeState != null) tintAlpha * 0.45f else tintAlpha)
+			smokedBase.copy(alpha = if (useLiveHaze) tintAlpha * 0.45f else tintAlpha)
 		} else {
-			barBaseColor.copy(alpha = surfaceConfig.solidAlpha(minSolidAlpha = 0.55f))
+			barBaseColor.copy(alpha = navProfile.solidAlpha(minSolidAlpha = 0.55f))
 		}
 	} else {
 		barBaseColor
@@ -230,7 +239,7 @@ fun FloatingNavBar(
 		}
 	}
 
-	val barSurfaceModifier = if (applyBarStyle && surfaceConfig.isLiquidGlass && hazeState != null) {
+	val barSurfaceModifier = if (useLiveHaze) {
 		Modifier
 			.wrapContentWidth()
 			.clip(barShape)
@@ -254,14 +263,32 @@ fun FloatingNavBar(
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		if (continueOnLeft) continueAction()
-		NavigationMotionSurface(
-			modifier = barSurfaceModifier,
-			shape = barShape,
-			color = if (applyBarStyle && surfaceConfig.isLiquidGlass && hazeState != null) Color.Transparent else barContainerColor,
-			contentColor = cs.onSurface,
-			border = if (applyBarStyle && surfaceConfig.isLiquidGlass && hazeState != null) null else barOutline,
-			glass = normalFavouritesGlassBrush,
+		Box(
+			modifier = Modifier
+				.wrapContentWidth()
+				.clip(barShape),
 		) {
+			if (useLiveHaze && backdropBitmap != null) {
+				// Observe backdropFrame so Compose recomposes/redraws the captured live backdrop strip.
+				@Suppress("UNUSED_EXPRESSION")
+				backdropFrame
+				Image(
+					bitmap = backdropBitmap,
+					contentDescription = null,
+					contentScale = ContentScale.Crop,
+					modifier = Modifier
+						.matchParentSize()
+						.hazeSource(state = hazeState),
+				)
+			}
+			NavigationMotionSurface(
+				modifier = barSurfaceModifier,
+				shape = barShape,
+				color = if (useLiveHaze) Color.Transparent else barContainerColor,
+				contentColor = cs.onSurface,
+				border = if (useLiveHaze) null else barOutline,
+				glass = normalFavouritesGlassBrush,
+			) {
 			Row(
 				modifier = Modifier
 					.heightIn(
@@ -303,6 +330,7 @@ fun FloatingNavBar(
 							onItemLongClick(item.id)
 						},
 					)
+				}
 				}
 			}
 		}

@@ -74,6 +74,7 @@ import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.util.FadingAppbarMediator
 import org.koitharu.kotatsu.core.ui.util.StatusBarScrim
 import org.koitharu.kotatsu.core.ui.widgets.SlidingBottomNavigationView
+import dev.chrisbanes.haze.HazeState
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.applySystemAnimatorScale
 import org.koitharu.kotatsu.core.util.ext.consume
@@ -133,6 +134,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private val backgroundWarmupRunnable = Runnable { runBackgroundWarmupIfIdle() }
 
 
+	private val sharedHazeState = HazeState()
+
 	override val appBar: AppBarLayout
 		get() = viewBinding.appbar
 
@@ -169,6 +172,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 		viewBinding.fab?.setOnClickListener(this)
 		viewBinding.navRail?.headerView?.findViewById<View>(R.id.railFab)?.setOnClickListener(this)
+		viewBinding.bottomNav?.setHazeState(sharedHazeState)
+		viewBinding.bottomNav?.setBackdropSource(viewBinding.container)
 		viewBinding.bottomNav?.setOnContinueClickListener { viewModel.openLastReader() }
 		viewBinding.bottomNav?.setOnContinueLongClickListener { viewModel.openLastDetails() }
 		viewBinding.bottomNav?.setContinueButtonOnLeft(settings.isContinueButtonOnLeft)

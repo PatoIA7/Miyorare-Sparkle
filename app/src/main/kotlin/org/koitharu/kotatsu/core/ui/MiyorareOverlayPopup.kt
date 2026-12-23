@@ -40,11 +40,16 @@ fun Context.createMiyorareOverlayBackground(radiusDp: Float = 28f): Drawable {
     val palette = miyorareViewPaletteFromPreferences()
     val density = resources.displayMetrics.density
     val radius = radiusDp * density
+    val surfaceStyleConfig = SurfaceStyleConfig.fromPreferences(this)
     if (palette == null) {
-        return GradientDrawable().apply {
-            setColor(ColorUtils.setAlphaComponent(Color.BLACK, 232))
-            cornerRadius = radius
-        }
+        val darkTheme = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        return surfaceStyleConfig.createSurfaceDrawable(
+            baseColor = if (darkTheme) Color.parseColor("#1A1A1A") else Color.parseColor("#F5F5F7"),
+            cornerRadiusPx = radius,
+            darkTheme = darkTheme,
+            strokeWidthPx = density.roundToInt().coerceAtLeast(1),
+        )
     }
     val light = ColorUtils.calculateLuminance(palette.background) >= 0.5
     val base = if (light) {
@@ -52,32 +57,13 @@ fun Context.createMiyorareOverlayBackground(radiusDp: Float = 28f): Drawable {
     } else {
         ColorUtils.blendARGB(palette.surfaceContainerHigh, Color.BLACK, 0.16f)
     }
-    val tint = ColorUtils.blendARGB(palette.primary, palette.secondary, if (light) 0.34f else 0.46f)
-    val fill = ColorUtils.blendARGB(base, tint, if (light) 0.055f else 0.075f)
-    val fillAlpha = if (light) 236 else 232
-    val borderAlpha = if (light) 102 else 142
-    val glowAlpha = if (light) 54 else 80
-
-    val glow = GradientDrawable().apply {
-        setColor(Color.TRANSPARENT)
-        cornerRadius = radius
-        setStroke((5.5f * density).roundToInt().coerceAtLeast(1), ColorUtils.setAlphaComponent(palette.glow, glowAlpha))
-    }
-    val body = GradientDrawable(
-        GradientDrawable.Orientation.TL_BR,
-        intArrayOf(
-            ColorUtils.setAlphaComponent(ColorUtils.blendARGB(fill, palette.primary, 0.035f), fillAlpha),
-            ColorUtils.setAlphaComponent(fill, fillAlpha),
-            ColorUtils.setAlphaComponent(ColorUtils.blendARGB(fill, palette.accent, 0.045f), fillAlpha),
-        ),
-    ).apply {
-        cornerRadius = radius
-        setStroke(
-            density.roundToInt().coerceAtLeast(1),
-            ColorUtils.setAlphaComponent(ColorUtils.blendARGB(palette.borderHighlight, palette.primary, 0.24f), borderAlpha),
-        )
-    }
-    return LayerDrawable(arrayOf(glow, body))
+    return surfaceStyleConfig.createSurfaceDrawable(
+        baseColor = base,
+        cornerRadiusPx = radius,
+        darkTheme = !light,
+        strokeWidthPx = density.roundToInt().coerceAtLeast(1),
+        accentColor = palette.primary,
+    )
 }
 
 fun View.showMiyorareGlassMenu(

@@ -39,6 +39,7 @@ import org.koitharu.kotatsu.core.prefs.MiyorareModernPaletteSource
 import org.koitharu.kotatsu.core.prefs.MiyorareThemePreset
 import org.koitharu.kotatsu.core.prefs.PrivateFavouritesThemePreset
 import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
+import org.koitharu.kotatsu.core.prefs.SurfaceProfile
 import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
@@ -258,15 +259,15 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 		VisualEffectPreferences.KEY_LEVEL,
 		VisualEffectLevel.BALANCED.name,
 	)
-	val surfaceStyleValue by rememberStringPref(
+	val legacySurfaceStyleValue by rememberStringPref(
 		VisualEffectPreferences.KEY_SURFACE_STYLE,
 		SurfaceStyle.SOLID.key,
 	)
-	val solidTransparencyValue by rememberIntPref(
+	val legacySolidTransparencyValue by rememberIntPref(
 		VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
 		VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
 	)
-	val glassLightPassValue by rememberIntPref(
+	val legacyGlassLightPassValue by rememberIntPref(
 		VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
 		VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
 	)
@@ -274,16 +275,50 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 		VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
 		SurfaceApplyScope.ENTIRE_UI.key,
 	)
+	val entireUiStyleValue by rememberStringPref(
+		VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
+		legacySurfaceStyleValue,
+	)
+	val entireUiSolidTransparencyValue by rememberIntPref(
+		VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY,
+		legacySolidTransparencyValue,
+	)
+	val entireUiGlassLightPassValue by rememberIntPref(
+		VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS,
+		legacyGlassLightPassValue,
+	)
+	val navBarStyleValue by rememberStringPref(
+		VisualEffectPreferences.KEY_NAV_BAR_STYLE,
+		legacySurfaceStyleValue,
+	)
+	val navBarSolidTransparencyValue by rememberIntPref(
+		VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY,
+		legacySolidTransparencyValue,
+	)
+	val navBarGlassLightPassValue by rememberIntPref(
+		VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS,
+		legacyGlassLightPassValue,
+	)
 	val surfaceStyleConfig = remember(
-		surfaceStyleValue,
-		solidTransparencyValue,
-		glassLightPassValue,
+		entireUiStyleValue,
+		entireUiSolidTransparencyValue,
+		entireUiGlassLightPassValue,
+		navBarStyleValue,
+		navBarSolidTransparencyValue,
+		navBarGlassLightPassValue,
 		surfaceApplyScopeValue,
 	) {
 		SurfaceStyleConfig(
-			style = SurfaceStyle.fromKey(surfaceStyleValue),
-			solidTransparency = solidTransparencyValue.coerceIn(0, 100),
-			glassLightPass = glassLightPassValue.coerceIn(0, 100),
+			entireUi = SurfaceProfile(
+				style = SurfaceStyle.fromKey(entireUiStyleValue),
+				solidTransparency = entireUiSolidTransparencyValue.coerceIn(0, 100),
+				glassLightPass = entireUiGlassLightPassValue.coerceIn(0, 100),
+			),
+			navBar = SurfaceProfile(
+				style = SurfaceStyle.fromKey(navBarStyleValue),
+				solidTransparency = navBarSolidTransparencyValue.coerceIn(0, 100),
+				glassLightPass = navBarGlassLightPassValue.coerceIn(0, 100),
+			),
 			applyScope = SurfaceApplyScope.fromKey(surfaceApplyScopeValue),
 		)
 	}

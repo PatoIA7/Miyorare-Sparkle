@@ -1,8 +1,17 @@
 package org.koitharu.kotatsu.core.ui
 
 import android.content.Context
+import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
+import android.graphics.ColorFilter
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.graphics.RectF
+import android.graphics.Shader
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -22,62 +31,99 @@ import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
 import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
+import org.koitharu.kotatsu.core.prefs.SurfaceProfile
 import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 
 /**
- * Shared snapshot of the user's Surface style preference, observed once at theme/host level.
+ * Shared snapshot of the user's independent Surface style profiles, observed once at theme/host level.
  */
 data class SurfaceStyleConfig(
-	val style: SurfaceStyle = SurfaceStyle.SOLID,
-	val solidTransparency: Int = VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
-	val glassLightPass: Int = VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+	val entireUi: SurfaceProfile = SurfaceProfile(),
+	val navBar: SurfaceProfile = SurfaceProfile(),
 	val applyScope: SurfaceApplyScope = SurfaceApplyScope.ENTIRE_UI,
 ) {
-	val isLiquidGlass: Boolean get() = style == SurfaceStyle.LIQUID_GLASS
+	// Convenience aliases pointing at the Entire UI profile for legacy callers.
+	val style: SurfaceStyle get() = entireUi.style
+	val solidTransparency: Int get() = entireUi.solidTransparency
+	val glassLightPass: Int get() = entireUi.glassLightPass
+	val isLiquidGlass: Boolean get() = entireUi.isLiquidGlass
 
-	fun appliesTo(isFloatingNavBar: Boolean): Boolean =
-		isFloatingNavBar || applyScope == SurfaceApplyScope.ENTIRE_UI
-
-	/**
-	 * Solid mode alpha: 1.0f at 0% transparency down to [minSolidAlpha] at 100%.
-	 */
-	fun solidAlpha(minSolidAlpha: Float = 0.55f): Float {
-		val t = solidTransparency.coerceIn(0, 100) / 100f
-		return (1f - t * (1f - minSolidAlpha)).coerceIn(minSolidAlpha, 1f)
-	}
+	/** Returns the independent profile governing the requested surface. */
+	fun profileFor(isFloatingNavBar: Boolean): SurfaceProfile =
+		if (isFloatingNavBar) navBar else entireUi
 
 	/**
-	 * Liquid Glass smoked tint alpha: scales smoothly from 0.86f at 0% light pass down to 0.38f at 100%.
+	 * Both profiles are now independent and always active for their respective target surfaces.
 	 */
-	fun glassTintAlpha(darkTheme: Boolean): Float {
-		val t = glassLightPass.coerceIn(0, 100) / 100f
-		return (0.86f - t * 0.48f).coerceIn(0.38f, 0.86f)
-	}
+	fun appliesTo(isFloatingNavBar: Boolean): Boolean = true
 
-	/**
-	 * Liquid Glass backdrop blur radius scaling smoothly with [glassLightPass] from 14.dp to 34.dp.
-	 */
-	fun glassBlurRadiusDp(): Dp {
-		val t = glassLightPass.coerceIn(0, 100) / 100f
-		return (14f + t * 20f).dp
-	}
+	fun solidAlpha(minSolidAlpha: Float = 0.55f, isFloatingNavBar: Boolean = false): Float =
+		profileFor(isFloatingNavBar).solidAlpha(minSolidAlpha)
+
+	fun glassTintAlpha(darkTheme: Boolean, isFloatingNavBar: Boolean = false): Float =
+		profileFor(isFloatingNavBar).glassTintAlpha(darkTheme)
+
+	fun glassBlurRadiusDp(isFloatingNavBar: Boolean = false): Dp =
+		profileFor(isFloatingNavBar).glassBlurRadiusFloatDp().dp
 
 	companion object {
 		val Default = SurfaceStyleConfig()
 
+		fun single(
+			style: SurfaceStyle = SurfaceStyle.SOLID,
+			solidTransparency: Int = VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
+			glassLightPass: Int = VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+			applyScope: SurfaceApplyScope = SurfaceApplyScope.ENTIRE_UI,
+		): SurfaceStyleConfig {
+			val p = SurfaceProfile(
+				style = style,
+				solidTransparency = solidTransparency.coerceIn(0, 100),
+				glassLightPass = glassLightPass.coerceIn(0, 100),
+			)
+			return SurfaceStyleConfig(entireUi = p, navBar = p, applyScope = applyScope)
+		}
+
 		fun fromPreferences(context: Context): SurfaceStyleConfig {
 			val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+			val legacyStyle = prefs.getString(VisualEffectPreferences.KEY_SURFACE_STYLE, null)
+			val legacySolid = prefs.getInt(
+				VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
+				VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
+			)
+			val legacyGlass = prefs.getInt(
+				VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
+				VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+			)
+			val entireUi = SurfaceProfile(
+				style = SurfaceStyle.fromKey(prefs.getString(VisualEffectPreferences.KEY_ENTIRE_UI_STYLE, null) ?: legacyStyle),
+				solidTransparency = if (prefs.contains(VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY)) {
+					prefs.getInt(VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY, VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY)
+				} else {
+					legacySolid
+				}.coerceIn(0, 100),
+				glassLightPass = if (prefs.contains(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS)) {
+					prefs.getInt(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS, VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS)
+				} else {
+					legacyGlass
+				}.coerceIn(0, 100),
+			)
+			val navBar = SurfaceProfile(
+				style = SurfaceStyle.fromKey(prefs.getString(VisualEffectPreferences.KEY_NAV_BAR_STYLE, null) ?: legacyStyle),
+				solidTransparency = if (prefs.contains(VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY)) {
+					prefs.getInt(VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY, VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY)
+				} else {
+					legacySolid
+				}.coerceIn(0, 100),
+				glassLightPass = if (prefs.contains(VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS)) {
+					prefs.getInt(VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS, VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS)
+				} else {
+					legacyGlass
+				}.coerceIn(0, 100),
+			)
 			return SurfaceStyleConfig(
-				style = SurfaceStyle.fromKey(prefs.getString(VisualEffectPreferences.KEY_SURFACE_STYLE, null)),
-				solidTransparency = prefs.getInt(
-					VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
-					VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
-				).coerceIn(0, 100),
-				glassLightPass = prefs.getInt(
-					VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
-					VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
-				).coerceIn(0, 100),
+				entireUi = entireUi,
+				navBar = navBar,
 				applyScope = SurfaceApplyScope.fromKey(
 					prefs.getString(VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE, null),
 				),
@@ -88,7 +134,7 @@ data class SurfaceStyleConfig(
 
 val LocalSurfaceStyleConfig = staticCompositionLocalOf { SurfaceStyleConfig.Default }
 
-/** Optional Haze source state provided by Compose screens with a live backdrop. */
+/** Optional Haze source state provided by Compose screens or MainActivity with a live backdrop. */
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 /**
@@ -100,6 +146,19 @@ fun smokedGlassBaseColor(
 	darkTheme: Boolean = baseColor.luminance() < 0.5f,
 ): Color = if (accent != Color.Unspecified) {
 	lerp(baseColor, accent, if (darkTheme) 0.12f else 0.08f)
+} else {
+	baseColor
+}
+
+/**
+ * Android View equivalent of [smokedGlassBaseColor].
+ */
+fun smokedGlassBaseColorInt(
+	baseColor: Int,
+	accentColor: Int = AndroidColor.TRANSPARENT,
+	darkTheme: Boolean = ColorUtils.calculateLuminance(baseColor) < 0.5,
+): Int = if (accentColor != AndroidColor.TRANSPARENT) {
+	ColorUtils.blendARGB(baseColor, ColorUtils.setAlphaComponent(accentColor, 255), if (darkTheme) 0.12f else 0.08f)
 } else {
 	baseColor
 }
@@ -132,7 +191,8 @@ fun Modifier.glassOnGlassSurface(
 	darkTheme: Boolean,
 	isFloatingNavBar: Boolean = false,
 ): Modifier {
-	if (!config.isLiquidGlass || !config.appliesTo(isFloatingNavBar)) return this
+	val profile = config.profileFor(isFloatingNavBar)
+	if (!profile.isLiquidGlass) return this
 	val fillColor = if (darkTheme) {
 		Color.White.copy(alpha = 0.11f)
 	} else {
@@ -150,8 +210,8 @@ fun Modifier.glassOnGlassSurface(
 }
 
 /**
- * Applies the selected [SurfaceStyleConfig] finish to a Compose surface modifier.
- * When [isLiquidGlass] is true and a [hazeState] is provided, real-time Haze backdrop blur is
+ * Applies the selected [SurfaceStyleConfig] profile finish to a Compose surface modifier.
+ * When the target profile is Liquid Glass and a [hazeState] is provided, real-time Haze backdrop blur is
  * applied behind the smoked translucent adaptive tint and 1.dp directional bevel rim.
  * In Solid mode, no blur, no bevel rim, and no highlight are applied.
  */
@@ -165,11 +225,9 @@ fun Modifier.surfaceStyleFinish(
 	minSolidAlpha: Float = 0.55f,
 	hazeState: HazeState? = null,
 ): Modifier {
-	if (!config.appliesTo(isFloatingNavBar)) {
-		return this.background(baseColor, shape)
-	}
-	return if (config.isLiquidGlass) {
-		val tintAlpha = config.glassTintAlpha(darkTheme)
+	val profile = config.profileFor(isFloatingNavBar)
+	return if (profile.isLiquidGlass) {
+		val tintAlpha = profile.glassTintAlpha(darkTheme)
 		val smokedBase = smokedGlassBaseColor(baseColor = baseColor, accent = accent, darkTheme = darkTheme)
 		val blurModifier = if (hazeState != null) {
 			Modifier.hazeEffect(
@@ -177,7 +235,7 @@ fun Modifier.surfaceStyleFinish(
 				style = HazeStyle(
 					backgroundColor = smokedBase,
 					tint = HazeTint(smokedBase.copy(alpha = tintAlpha)),
-					blurRadius = config.glassBlurRadiusDp(),
+					blurRadius = profile.glassBlurRadiusFloatDp().dp,
 					noiseFactor = 0.03f,
 				),
 			)
@@ -193,13 +251,87 @@ fun Modifier.surfaceStyleFinish(
 				shape = shape,
 			)
 	} else {
-		this.background(baseColor.copy(alpha = config.solidAlpha(minSolidAlpha)), shape)
+		this.background(baseColor.copy(alpha = profile.solidAlpha(minSolidAlpha)), shape)
 	}
 }
 
 /**
- * Creates a matching Android View [GradientDrawable] for top tabs / category rail surfaces
- * when [SurfaceApplyScope.ENTIRE_UI] is active.
+ * Custom Android View [Drawable] that renders ColorOS 17 smoked translucent glass
+ * with a true diagonal white specular bevel rim (0.28f -> 0.06f -> 0.14f in dark mode).
+ */
+class LiquidGlassSurfaceDrawable(
+	private val fillColor: Int,
+	private val cornerRadiusPx: Float,
+	private val strokeWidthPx: Float,
+	private val darkTheme: Boolean,
+) : Drawable() {
+
+	private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+		style = Paint.Style.FILL
+		color = fillColor
+	}
+	private val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+		style = Paint.Style.STROKE
+		strokeWidth = strokeWidthPx.coerceAtLeast(1f)
+	}
+	private val rect = RectF()
+	private var lastWidth = -1
+	private var lastHeight = -1
+
+	override fun draw(canvas: Canvas) {
+		val b = bounds
+		if (b.isEmpty) return
+		val halfStroke = rimPaint.strokeWidth / 2f
+		rect.set(
+			b.left + halfStroke,
+			b.top + halfStroke,
+			b.right - halfStroke,
+			b.bottom - halfStroke,
+		)
+		val r = cornerRadiusPx.coerceAtMost(minOf(rect.width(), rect.height()) / 2f)
+		canvas.drawRoundRect(rect, r, r, fillPaint)
+		if (b.width() != lastWidth || b.height() != lastHeight) {
+			lastWidth = b.width()
+			lastHeight = b.height()
+			val topLeftAlpha = if (darkTheme) 72 else 153     // ~0.28f / ~0.60f
+			val centerAlpha = if (darkTheme) 15 else 31       // ~0.06f / ~0.12f
+			val bottomRightAlpha = if (darkTheme) 36 else 64  // ~0.14f / ~0.25f
+			rimPaint.shader = LinearGradient(
+				b.left.toFloat(),
+				b.top.toFloat(),
+				b.right.toFloat(),
+				b.bottom.toFloat(),
+				intArrayOf(
+					ColorUtils.setAlphaComponent(AndroidColor.WHITE, topLeftAlpha),
+					ColorUtils.setAlphaComponent(AndroidColor.WHITE, centerAlpha),
+					ColorUtils.setAlphaComponent(AndroidColor.WHITE, bottomRightAlpha),
+				),
+				floatArrayOf(0f, 0.5f, 1f),
+				Shader.TileMode.CLAMP,
+			)
+		}
+		canvas.drawRoundRect(rect, r, r, rimPaint)
+	}
+
+	override fun setAlpha(alpha: Int) {
+		fillPaint.alpha = alpha
+		rimPaint.alpha = alpha
+		invalidateSelf()
+	}
+
+	override fun setColorFilter(colorFilter: ColorFilter?) {
+		fillPaint.colorFilter = colorFilter
+		rimPaint.colorFilter = colorFilter
+		invalidateSelf()
+	}
+
+	@Deprecated("Deprecated in Java")
+	override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
+}
+
+/**
+ * Creates a matching Android View [Drawable] for cards, search bars, sticky headers, bottom sheets,
+ * and popup menus using the independent **Entire UI** profile.
  */
 fun SurfaceStyleConfig.createSurfaceDrawable(
 	baseColor: Int,
@@ -207,24 +339,42 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 	darkTheme: Boolean,
 	strokeWidthPx: Int = 1,
 	accentColor: Int = AndroidColor.TRANSPARENT,
-): GradientDrawable = GradientDrawable().apply {
-	cornerRadius = cornerRadiusPx
-	if (!appliesTo(isFloatingNavBar = false)) {
-		setColor(baseColor)
-		return@apply
-	}
-	if (isLiquidGlass) {
-		val alphaInt = (glassTintAlpha(darkTheme) * 255f).toInt().coerceIn(40, 235)
-		setColor(ColorUtils.setAlphaComponent(baseColor, alphaInt))
-		val rimColor = if (accentColor != AndroidColor.TRANSPARENT) {
-			ColorUtils.blendARGB(AndroidColor.WHITE, accentColor, 0.35f)
-		} else {
-			AndroidColor.WHITE
-		}
-		val rimAlpha = if (darkTheme) 72 else 145
-		setStroke(strokeWidthPx.coerceAtLeast(1), ColorUtils.setAlphaComponent(rimColor, rimAlpha))
+): Drawable {
+	val profile = entireUi
+	return if (profile.isLiquidGlass) {
+		val smokedBase = smokedGlassBaseColorInt(baseColor, accentColor, darkTheme)
+		val alphaInt = (profile.glassTintAlpha(darkTheme) * 255f).toInt().coerceIn(40, 235)
+		LiquidGlassSurfaceDrawable(
+			fillColor = ColorUtils.setAlphaComponent(smokedBase, alphaInt),
+			cornerRadiusPx = cornerRadiusPx,
+			strokeWidthPx = strokeWidthPx.coerceAtLeast(1).toFloat(),
+			darkTheme = darkTheme,
+		)
 	} else {
-		val alphaInt = (solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
-		setColor(ColorUtils.setAlphaComponent(baseColor, alphaInt))
+		GradientDrawable().apply {
+			cornerRadius = cornerRadiusPx
+			val alphaInt = (profile.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
+			setColor(ColorUtils.setAlphaComponent(baseColor, alphaInt))
+		}
 	}
+}
+
+/**
+ * Applies the independent **Entire UI** surface finish directly to any Android View container.
+ */
+fun View.applyEntireUiSurfaceStyle(
+	baseColor: Int,
+	cornerRadiusDp: Float,
+	darkTheme: Boolean,
+	accentColor: Int = AndroidColor.TRANSPARENT,
+	config: SurfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context),
+) {
+	val density = resources.displayMetrics.density
+	background = config.createSurfaceDrawable(
+		baseColor = baseColor,
+		cornerRadiusPx = cornerRadiusDp * density,
+		darkTheme = darkTheme,
+		strokeWidthPx = density.toInt().coerceAtLeast(1),
+		accentColor = accentColor,
+	)
 }

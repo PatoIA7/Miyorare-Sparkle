@@ -2,21 +2,28 @@ package org.koitharu.kotatsu.core.ui.widgets
 
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
-import android.graphics.Canvas
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import androidx.annotation.IdRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -27,11 +34,16 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.unit.dp
+import androidx.preference.PreferenceManager
+import dev.chrisbanes.haze.HazeState
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.NavItem
 import org.koitharu.kotatsu.core.prefs.NavigationMotion
+import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
+import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.MiyorareFavouritesVisualSpec
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.util.ext.findActivity
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
@@ -70,6 +82,31 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	private val continueOnLeftState = MutableStateFlow(false)
 	private val legacyNavigationState = MutableStateFlow(false)
 	private val solidBackgroundState = MutableStateFlow(false)
+	private var sharedHazeState: HazeState = HazeState()
+	private var backdropSourceView: View? = null
+	private var backdropBitmap: Bitmap? = null
+	private val backdropImageState = mutableStateOf<ImageBitmap?>(null)
+	private val backdropFrameState = mutableIntStateOf(0)
+	private var isCapturingBackdrop = false
+	private var lastCaptureTimeMs = 0L
+	private val sourceLocation = IntArray(2)
+	private val barLocation = IntArray(2)
+	private val prefs by lazy { PreferenceManager.getDefaultSharedPreferences(context) }
+	private var isNavLiquidGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isLiquidGlass
+	private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+		if (key == VisualEffectPreferences.KEY_NAV_BAR_STYLE || key == VisualEffectPreferences.KEY_SURFACE_STYLE) {
+			isNavLiquidGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isLiquidGlass
+			if (!isNavLiquidGlass) {
+				backdropImageState.value = null
+			} else {
+				captureBackdropIfNeeded(force = true)
+			}
+		}
+	}
+	private val preDrawListener = ViewTreeObserver.OnPreDrawListener {
+		captureBackdropIfNeeded(force = false)
+		true
+	}
 	private var continueClickListener: (() -> Unit)? = null
 	private var continueLongClickListener: (() -> Unit)? = null
 	private var itemLongClickListener: ((Int) -> Unit)? = null
@@ -106,87 +143,93 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 			// MiyorareTheme bakes in both the gflex variable font typography and the
 			// activity's color scheme — gives both nav styles the same active theme colours.
 			org.koitharu.kotatsu.settings.compose.MiyorareTheme {
-				val items by composeItemsState.collectAsState()
-				val selectedId by selectedIdState.collectAsState()
-				val previewId by previewIdState.collectAsState()
-				val indicatorMoving by movingIndicator.collectAsState()
-				val labeled by labeledState.collectAsState()
-				val navColors by navColorsState.collectAsState()
-				val showContinue by continueVisibleState.collectAsState()
-				val continueOnLeft by continueOnLeftState.collectAsState()
-				val useLegacy by legacyNavigationState.collectAsState()
-				val solidBackground by solidBackgroundState.collectAsState()
-				// Normal navigation keeps the approved Favourites glass/geometry on every destination.
-				// selectedId still moves the active indicator; only the container style remains stable.
-				val emphasizeFavourites = !privateFavouritesHost
-				// Draw the enhanced material behind icons in the existing Surface, not as an opaque overlay.
-				val motionDecoration = Modifier.onGloballyPositioned { coordinates ->
-					val position = coordinates.positionInWindow()
-					tabDrag.setMotionViewport(Rect(position.x, position.y,
-						position.x + coordinates.size.width, position.y + coordinates.size.height))
-				}.drawBehind {
-					motionFrame.intValue // invalidate just drawing, not layout/composition
-					drawIntoCanvas { tabDrag.drawInMotionViewport(it.nativeCanvas) }
-				}
-				Box(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(
-							horizontal = if (emphasizeFavourites) {
-								MiyorareFavouritesVisualSpec.BOTTOM_NAV_HORIZONTAL_MARGIN_DP.dp
-							} else {
-								12.dp
-							},
-							vertical = if (emphasizeFavourites) {
-								MiyorareFavouritesVisualSpec.BOTTOM_NAV_VERTICAL_MARGIN_DP.dp
-							} else {
-								8.dp
-							},
-						),
-					contentAlignment = Alignment.Center,
-				) {
-					if (useLegacy) {
-						LegacyGlowNavBar(
-							items = items,
-							selectedId = selectedId,
-							showLabels = labeled,
-							colors = navColors,
-							onItemSelected = ::selectFromUser,
-							onItemReselected = { id ->
-								menu.findItem(id)?.let { reselectedListener?.invoke(it) }
-							},
-							onItemLongClick = ::dispatchItemLongClick,
-							modifier = Modifier.fillMaxWidth(),
-							emphasizeFavourites = emphasizeFavourites,
-							solidBackground = solidBackground,
-							previewId = previewId,
-							indicatorMoving = indicatorMoving,
-							motionDecoration = motionDecoration,
-							onTabBounds = { id, bounds -> if (useLegacyNavigation) tabBounds[id] = bounds },
-						)
-					} else {
-						FloatingNavBar(
-							items = items,
-							selectedId = selectedId,
-							showLabels = labeled,
-							colors = navColors,
-							onItemSelected = ::selectFromUser,
-							onItemReselected = { id ->
-								menu.findItem(id)?.let { reselectedListener?.invoke(it) }
-							},
-							onItemLongClick = ::dispatchItemLongClick,
-							modifier = Modifier.wrapContentWidth(),
-							showContinue = showContinue,
-							continueOnLeft = continueOnLeft,
-							emphasizeFavourites = emphasizeFavourites,
-							solidBackground = solidBackground,
-							onContinueClick = { continueClickListener?.invoke() },
-							onContinueLongClick = { continueLongClickListener?.invoke() },
-							previewId = previewId,
-							indicatorMoving = indicatorMoving,
-							motionDecoration = motionDecoration,
-							onTabBounds = { id, bounds -> if (!useLegacyNavigation) tabBounds[id] = bounds },
-						)
+				CompositionLocalProvider(LocalHazeState provides sharedHazeState) {
+					val items by composeItemsState.collectAsState()
+					val selectedId by selectedIdState.collectAsState()
+					val previewId by previewIdState.collectAsState()
+					val indicatorMoving by movingIndicator.collectAsState()
+					val labeled by labeledState.collectAsState()
+					val navColors by navColorsState.collectAsState()
+					val showContinue by continueVisibleState.collectAsState()
+					val continueOnLeft by continueOnLeftState.collectAsState()
+					val useLegacy by legacyNavigationState.collectAsState()
+					val solidBackground by solidBackgroundState.collectAsState()
+					val backdropImage = backdropImageState.value
+					val backdropFrame = backdropFrameState.intValue
+					// Normal navigation keeps the approved Favourites glass/geometry on every destination.
+					// selectedId still moves the active indicator; only the container style remains stable.
+					val emphasizeFavourites = !privateFavouritesHost
+					// Draw the enhanced material behind icons in the existing Surface, not as an opaque overlay.
+					val motionDecoration = Modifier.onGloballyPositioned { coordinates ->
+						val position = coordinates.positionInWindow()
+						tabDrag.setMotionViewport(Rect(position.x, position.y,
+							position.x + coordinates.size.width, position.y + coordinates.size.height))
+					}.drawBehind {
+						motionFrame.intValue // invalidate just drawing, not layout/composition
+						drawIntoCanvas { tabDrag.drawInMotionViewport(it.nativeCanvas) }
+					}
+					Box(
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(
+								horizontal = if (emphasizeFavourites) {
+									MiyorareFavouritesVisualSpec.BOTTOM_NAV_HORIZONTAL_MARGIN_DP.dp
+								} else {
+									12.dp
+								},
+								vertical = if (emphasizeFavourites) {
+									MiyorareFavouritesVisualSpec.BOTTOM_NAV_VERTICAL_MARGIN_DP.dp
+								} else {
+									8.dp
+								},
+							),
+						contentAlignment = Alignment.Center,
+					) {
+						if (useLegacy) {
+							LegacyGlowNavBar(
+								items = items,
+								selectedId = selectedId,
+								showLabels = labeled,
+								colors = navColors,
+								onItemSelected = ::selectFromUser,
+								onItemReselected = { id ->
+									menu.findItem(id)?.let { reselectedListener?.invoke(it) }
+								},
+								onItemLongClick = ::dispatchItemLongClick,
+								modifier = Modifier.fillMaxWidth(),
+								emphasizeFavourites = emphasizeFavourites,
+								solidBackground = solidBackground,
+								previewId = previewId,
+								indicatorMoving = indicatorMoving,
+								motionDecoration = motionDecoration,
+								onTabBounds = { id, bounds -> if (useLegacyNavigation) tabBounds[id] = bounds },
+							)
+						} else {
+							FloatingNavBar(
+								items = items,
+								selectedId = selectedId,
+								showLabels = labeled,
+								colors = navColors,
+								onItemSelected = ::selectFromUser,
+								onItemReselected = { id ->
+									menu.findItem(id)?.let { reselectedListener?.invoke(it) }
+								},
+								onItemLongClick = ::dispatchItemLongClick,
+								modifier = Modifier.wrapContentWidth(),
+								showContinue = showContinue,
+								continueOnLeft = continueOnLeft,
+								emphasizeFavourites = emphasizeFavourites,
+								solidBackground = solidBackground,
+								onContinueClick = { continueClickListener?.invoke() },
+								onContinueLongClick = { continueLongClickListener?.invoke() },
+								previewId = previewId,
+								indicatorMoving = indicatorMoving,
+								motionDecoration = motionDecoration,
+								backdropBitmap = backdropImage,
+								backdropFrame = backdropFrame,
+								onTabBounds = { id, bounds -> if (!useLegacyNavigation) tabBounds[id] = bounds },
+							)
+						}
 					}
 				}
 			}
@@ -331,7 +374,65 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 
 	internal fun cancelTabDrag() = tabDrag.cancel()
 
+	fun setHazeState(hazeState: HazeState) {
+		sharedHazeState = hazeState
+	}
+
+	fun setBackdropSource(sourceView: View?) {
+		if (backdropSourceView === sourceView) return
+		backdropSourceView?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(preDrawListener)
+		backdropSourceView = sourceView
+		if (isAttachedToWindow && sourceView != null) {
+			sourceView.viewTreeObserver.addOnPreDrawListener(preDrawListener)
+			captureBackdropIfNeeded(force = true)
+		}
+	}
+
+	private fun captureBackdropIfNeeded(force: Boolean) {
+		if (isCapturingBackdrop || !isNavLiquidGlass || solidBackgroundState.value || !isShown) return
+		val source = backdropSourceView ?: return
+		if (source.width <= 0 || source.height <= 0 || width <= 0 || height <= 0) return
+		val now = android.os.SystemClock.uptimeMillis()
+		if (!force && now - lastCaptureTimeMs < 32L) return
+		lastCaptureTimeMs = now
+		isCapturingBackdrop = true
+		try {
+			val scale = 0.16f
+			val targetW = (width * scale).toInt().coerceAtLeast(16)
+			val targetH = (height * scale).toInt().coerceAtLeast(16)
+			val bmp = backdropBitmap?.takeIf { it.width == targetW && it.height == targetH && !it.isRecycled }
+				?: Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888).also {
+					backdropBitmap = it
+					backdropImageState.value = it.asImageBitmap()
+				}
+			source.getLocationInWindow(sourceLocation)
+			getLocationInWindow(barLocation)
+			val dx = (sourceLocation[0] - barLocation[0]).toFloat()
+			val dy = (sourceLocation[1] - barLocation[1]).toFloat()
+			bmp.eraseColor(Color.TRANSPARENT)
+			val canvas = Canvas(bmp)
+			canvas.scale(scale, scale)
+			canvas.translate(dx, dy)
+			source.draw(canvas)
+			backdropFrameState.intValue++
+		} catch (_: Throwable) {
+			// Guard against transient hardware canvas draw exceptions during transitions.
+		} finally {
+			isCapturingBackdrop = false
+		}
+	}
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		prefs.registerOnSharedPreferenceChangeListener(prefListener)
+		isNavLiquidGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isLiquidGlass
+		backdropSourceView?.viewTreeObserver?.takeIf { it.isAlive }?.addOnPreDrawListener(preDrawListener)
+		captureBackdropIfNeeded(force = true)
+	}
+
 	override fun onDetachedFromWindow() {
+		prefs.unregisterOnSharedPreferenceChangeListener(prefListener)
+		backdropSourceView?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(preDrawListener)
 		tabDrag.reset()
 		super.onDetachedFromWindow()
 	}

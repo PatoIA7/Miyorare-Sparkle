@@ -385,18 +385,33 @@ private fun ThemePage(
     var theme by rememberStringPref(AppSettings.KEY_THEME, "-1")
     var amoled by rememberBooleanPref(AppSettings.KEY_THEME_AMOLED, false)
     var visualEffects by rememberStringPref(VisualEffectPreferences.KEY_LEVEL, VisualEffectLevel.BALANCED.name)
-    var surfaceStyleKey by rememberStringPref(VisualEffectPreferences.KEY_SURFACE_STYLE, SurfaceStyle.SOLID.key)
-    var solidTransparency by rememberIntPref(
-        VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
-        VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
-    )
-    var glassLightPass by rememberIntPref(
-        VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
-        VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
-    )
     var surfaceApplyScopeKey by rememberStringPref(
         VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
         SurfaceApplyScope.ENTIRE_UI.key,
+    )
+    var entireUiStyleKey by rememberStringPref(
+        VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
+        SurfaceStyle.SOLID.key,
+    )
+    var entireUiSolidTransparency by rememberIntPref(
+        VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY,
+        VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
+    )
+    var entireUiGlassLightPass by rememberIntPref(
+        VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS,
+        VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+    )
+    var navBarStyleKey by rememberStringPref(
+        VisualEffectPreferences.KEY_NAV_BAR_STYLE,
+        SurfaceStyle.SOLID.key,
+    )
+    var navBarSolidTransparency by rememberIntPref(
+        VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY,
+        VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
+    )
+    var navBarGlassLightPass by rememberIntPref(
+        VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS,
+        VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
     )
     var designStyle by rememberStringPref(MiyorareAppearance.KEY_DESIGN_STYLE, MiyorareDesignStyle.CLASSIC.name)
     var iconStyle by rememberStringPref(MiyorareAppearance.KEY_SETTINGS_ICON_STYLE, MiyorareSettingsIconStyle.FOLLOW_THEME.name)
@@ -579,14 +594,20 @@ private fun ThemePage(
                 shape = shape,
             )
             R.string.surface_style_title -> SurfaceStyleSection(
-                surfaceStyle = SurfaceStyle.fromKey(surfaceStyleKey),
-                onSurfaceStyleChange = { surfaceStyleKey = it.key },
-                solidTransparency = solidTransparency,
-                onSolidTransparencyChange = { solidTransparency = it },
-                glassLightPass = glassLightPass,
-                onGlassLightPassChange = { glassLightPass = it },
                 applyScope = SurfaceApplyScope.fromKey(surfaceApplyScopeKey),
                 onApplyScopeChange = { surfaceApplyScopeKey = it.key },
+                entireUiStyle = SurfaceStyle.fromKey(entireUiStyleKey),
+                onEntireUiStyleChange = { entireUiStyleKey = it.key },
+                entireUiSolidTransparency = entireUiSolidTransparency,
+                onEntireUiSolidTransparencyChange = { entireUiSolidTransparency = it },
+                entireUiGlassLightPass = entireUiGlassLightPass,
+                onEntireUiGlassLightPassChange = { entireUiGlassLightPass = it },
+                navBarStyle = SurfaceStyle.fromKey(navBarStyleKey),
+                onNavBarStyleChange = { navBarStyleKey = it.key },
+                navBarSolidTransparency = navBarSolidTransparency,
+                onNavBarSolidTransparencyChange = { navBarSolidTransparency = it },
+                navBarGlassLightPass = navBarGlassLightPass,
+                onNavBarGlassLightPassChange = { navBarGlassLightPass = it },
                 darkTheme = activeDark,
                 amoled = amoled,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),

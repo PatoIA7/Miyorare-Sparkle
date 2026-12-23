@@ -50,6 +50,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +58,7 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
+import org.koitharu.kotatsu.core.prefs.SurfaceProfile
 import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
@@ -71,40 +73,68 @@ import kotlin.math.roundToInt
  */
 @Composable
 fun SurfaceStyleSection(
-    surfaceStyle: SurfaceStyle,
-    onSurfaceStyleChange: (SurfaceStyle) -> Unit,
-    solidTransparency: Int,
-    onSolidTransparencyChange: (Int) -> Unit,
-    glassLightPass: Int,
-    onGlassLightPassChange: (Int) -> Unit,
     applyScope: SurfaceApplyScope,
     onApplyScopeChange: (SurfaceApplyScope) -> Unit,
+    entireUiStyle: SurfaceStyle,
+    onEntireUiStyleChange: (SurfaceStyle) -> Unit,
+    entireUiSolidTransparency: Int,
+    onEntireUiSolidTransparencyChange: (Int) -> Unit,
+    entireUiGlassLightPass: Int,
+    onEntireUiGlassLightPassChange: (Int) -> Unit,
+    navBarStyle: SurfaceStyle,
+    onNavBarStyleChange: (SurfaceStyle) -> Unit,
+    navBarSolidTransparency: Int,
+    onNavBarSolidTransparencyChange: (Int) -> Unit,
+    navBarGlassLightPass: Int,
+    onNavBarGlassLightPassChange: (Int) -> Unit,
     darkTheme: Boolean,
     amoled: Boolean,
     shape: Shape = RoundedCornerShape(24.dp),
     modifier: Modifier = Modifier,
 ) {
+    val entireUiProfile = remember(entireUiStyle, entireUiSolidTransparency, entireUiGlassLightPass) {
+        SurfaceProfile(
+            style = entireUiStyle,
+            solidTransparency = entireUiSolidTransparency.coerceIn(0, 100),
+            glassLightPass = entireUiGlassLightPass.coerceIn(0, 100),
+        )
+    }
+    val navBarProfile = remember(navBarStyle, navBarSolidTransparency, navBarGlassLightPass) {
+        SurfaceProfile(
+            style = navBarStyle,
+            solidTransparency = navBarSolidTransparency.coerceIn(0, 100),
+            glassLightPass = navBarGlassLightPass.coerceIn(0, 100),
+        )
+    }
+    val config = remember(entireUiProfile, navBarProfile, applyScope) {
+        SurfaceStyleConfig(
+            entireUi = entireUiProfile,
+            navBar = navBarProfile,
+            applyScope = applyScope,
+        )
+    }
+    val editingNavBar = applyScope == SurfaceApplyScope.FLOATING_ONLY
+
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         SurfaceStyleControlCard(
-            surfaceStyle = surfaceStyle,
-            onSurfaceStyleChange = onSurfaceStyleChange,
-            solidTransparency = solidTransparency,
-            onSolidTransparencyChange = onSolidTransparencyChange,
-            glassLightPass = glassLightPass,
-            onGlassLightPassChange = onGlassLightPassChange,
+            config = config,
+            surfaceStyle = if (editingNavBar) navBarStyle else entireUiStyle,
+            onSurfaceStyleChange = if (editingNavBar) onNavBarStyleChange else onEntireUiStyleChange,
+            solidTransparency = if (editingNavBar) navBarSolidTransparency else entireUiSolidTransparency,
+            onSolidTransparencyChange = if (editingNavBar) onNavBarSolidTransparencyChange else onEntireUiSolidTransparencyChange,
+            glassLightPass = if (editingNavBar) navBarGlassLightPass else entireUiGlassLightPass,
+            onGlassLightPassChange = if (editingNavBar) onNavBarGlassLightPassChange else onEntireUiGlassLightPassChange,
             applyScope = applyScope,
             onApplyScopeChange = onApplyScopeChange,
+            darkTheme = darkTheme,
             amoled = amoled,
             shape = shape,
         )
         SurfaceStyleLivePreviewCard(
-            surfaceStyle = surfaceStyle,
-            solidTransparency = solidTransparency,
-            glassLightPass = glassLightPass,
-            applyScope = applyScope,
+            config = config,
             darkTheme = darkTheme,
             amoled = amoled,
             shape = shape,
@@ -114,6 +144,7 @@ fun SurfaceStyleSection(
 
 @Composable
 private fun SurfaceStyleControlCard(
+    config: SurfaceStyleConfig,
     surfaceStyle: SurfaceStyle,
     onSurfaceStyleChange: (SurfaceStyle) -> Unit,
     solidTransparency: Int,
@@ -122,6 +153,7 @@ private fun SurfaceStyleControlCard(
     onGlassLightPassChange: (Int) -> Unit,
     applyScope: SurfaceApplyScope,
     onApplyScopeChange: (SurfaceApplyScope) -> Unit,
+    darkTheme: Boolean,
     amoled: Boolean,
     shape: Shape,
 ) {
@@ -145,9 +177,19 @@ private fun SurfaceStyleControlCard(
     }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .surfaceStyleFinish(
+                config = config,
+                baseColor = cardColor,
+                shape = shape,
+                darkTheme = darkTheme,
+                accent = accent,
+                isFloatingNavBar = false,
+            ),
         shape = shape,
-        color = cardColor,
+        color = Color.Transparent,
     ) {
         Column(
             modifier = Modifier
@@ -269,7 +311,7 @@ private fun SurfaceStyleControlCard(
                     accentContent = accentContent,
                     trackBg = trackBg,
                     showCheckmark = false,
-                    height = 38.dp,
+                    height = 44.dp,
                 )
             }
         }
@@ -368,9 +410,12 @@ private fun SegmentedPillOption(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                fontSize = 13.sp,
+                lineHeight = 15.sp,
             ),
             color = contentColor,
-            maxLines = 1,
+            textAlign = TextAlign.Center,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -448,10 +493,7 @@ private fun VolumePillSlider(
 
 @Composable
 private fun SurfaceStyleLivePreviewCard(
-    surfaceStyle: SurfaceStyle,
-    solidTransparency: Int,
-    glassLightPass: Int,
-    applyScope: SurfaceApplyScope,
+    config: SurfaceStyleConfig,
     darkTheme: Boolean,
     amoled: Boolean,
     shape: Shape,
@@ -461,18 +503,17 @@ private fun SurfaceStyleLivePreviewCard(
     val accent = colorScheme.primary
     val accentContent = if (accent.luminance() > 0.55f) Color(0xFF101014) else Color.White
 
-    val config = remember(surfaceStyle, solidTransparency, glassLightPass, applyScope) {
-        SurfaceStyleConfig(
-            style = surfaceStyle,
-            solidTransparency = solidTransparency,
-            glassLightPass = glassLightPass,
-            applyScope = applyScope,
-        )
+    val activeProfile = if (config.applyScope == SurfaceApplyScope.FLOATING_ONLY) {
+        config.navBar
+    } else {
+        config.entireUi
     }
-
-    val isLiquidGlass = config.isLiquidGlass
-    val activePercent = if (isLiquidGlass) glassLightPass else solidTransparency
-    val statusText = if (isLiquidGlass) {
+    val activePercent = if (activeProfile.isLiquidGlass) {
+        activeProfile.glassLightPass
+    } else {
+        activeProfile.solidTransparency
+    }
+    val statusText = if (activeProfile.isLiquidGlass) {
         "${stringResource(R.string.surface_style_liquid_glass)} · $activePercent%"
     } else {
         "${stringResource(R.string.surface_style_solid)} · $activePercent%"

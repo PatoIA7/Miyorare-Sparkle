@@ -49,10 +49,13 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import org.koitharu.kotatsu.core.prefs.MiyorareSettingsIconStyle
+import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.MiyorareVisualPalette
 import org.koitharu.kotatsu.core.ui.miyorareIconSurface
 import org.koitharu.kotatsu.core.ui.miyorareSurface
+import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
 import org.koitharu.kotatsu.main.ui.nav.rememberAnyDrawablePainter
@@ -109,16 +112,46 @@ fun SettingsItem(
 		MaterialTheme.colorScheme.onPrimaryContainer,
 		highlight.value,
 	)
+	val surfaceStyleConfig = LocalSurfaceStyleConfig.current
+	val hazeState = LocalHazeState.current
+	val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+	val baseCardColor = lerp(
+		MaterialTheme.colorScheme.surfaceContainer,
+		MaterialTheme.colorScheme.primaryContainer,
+		highlight.value,
+	)
 	val surfaceModifier = modifier
 		.onGloballyPositioned { rowWindowY.floatValue = it.positionInWindow().y }
 		.let {
 			if (modern && surfaceOverride != null) {
 				surfaceOverride(it, shape, highlight.value)
-			} else if (modern) {
-				it.miyorareSurface(
-					palette = visualPalette,
+			} else if (surfaceStyleConfig.entireUi.isLiquidGlass) {
+				it.clip(shape).surfaceStyleFinish(
+					config = surfaceStyleConfig,
+					baseColor = baseCardColor,
 					shape = shape,
-					selectedFraction = highlight.value,
+					darkTheme = darkTheme,
+					accent = MaterialTheme.colorScheme.primary,
+					isFloatingNavBar = false,
+					hazeState = hazeState,
+				)
+			} else if (modern) {
+				it.clip(shape).surfaceStyleFinish(
+					config = surfaceStyleConfig,
+					baseColor = baseCardColor,
+					shape = shape,
+					darkTheme = darkTheme,
+					accent = MaterialTheme.colorScheme.primary,
+					isFloatingNavBar = false,
+				)
+			} else if (surfaceStyleConfig.entireUi.solidTransparency > 0) {
+				it.clip(shape).surfaceStyleFinish(
+					config = surfaceStyleConfig,
+					baseColor = baseCardColor,
+					shape = shape,
+					darkTheme = darkTheme,
+					accent = MaterialTheme.colorScheme.primary,
+					isFloatingNavBar = false,
 				)
 			} else {
 				it
@@ -127,7 +160,11 @@ fun SettingsItem(
 	Surface(
 		modifier = surfaceModifier,
 		shape = shape,
-		color = if (modern) Color.Transparent else containerColor,
+		color = if (modern || surfaceStyleConfig.entireUi.isLiquidGlass || surfaceStyleConfig.entireUi.solidTransparency > 0) {
+			Color.Transparent
+		} else {
+			containerColor
+		},
 		contentColor = contentColor,
 	) {
 		Row(

@@ -96,6 +96,29 @@ internal fun favouritesControlForeground(fill: Int): Int =
 	}
 
 /**
+ * Shared View helper that applies the independent **Entire UI** surface profile
+ * (ColorOS 17 smoked translucent glass + diagonal white specular bevel rim in Liquid Glass,
+ * or clean alpha-adjusted solid fill in Solid) to any XML card, search bar, sticky header,
+ * bottom sheet, or popup menu across the app.
+ */
+fun android.view.View.applyMiyorareEntireUiSurface(
+	baseColor: Int,
+	cornerRadiusDp: Float = 20f,
+	accentColor: Int = Color.TRANSPARENT,
+	config: SurfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context),
+) {
+	val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+		Configuration.UI_MODE_NIGHT_YES
+	applyEntireUiSurfaceStyle(
+		baseColor = baseColor,
+		cornerRadiusDp = cornerRadiusDp,
+		darkTheme = darkTheme,
+		accentColor = accentColor,
+		config = config,
+	)
+}
+
+/**
  * Hilt-backed View entry point. FOLLOW_NORMAL stays on the exact Normal palette path. Explicit
  * Private themes resolve their own authored visual spec and force a dark Private foundation.
  */
