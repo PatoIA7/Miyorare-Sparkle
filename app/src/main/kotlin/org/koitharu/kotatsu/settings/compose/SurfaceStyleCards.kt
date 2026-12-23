@@ -563,7 +563,7 @@ private fun SurfaceStyleLivePreviewCard(
                                         contentAlignment = Alignment.Center,
                                     ) {
                                         Icon(
-                                            painter = painterResource(R.drawable.ic_book),
+                                            painter = painterResource(R.drawable.ic_novel_book),
                                             contentDescription = null,
                                             tint = if (darkTheme) Color.White else accent,
                                             modifier = Modifier.size(15.dp),
@@ -665,7 +665,7 @@ private fun SurfaceStyleLivePreviewCard(
                             modifier = Modifier.size(18.dp),
                         )
                         Icon(
-                            painter = painterResource(R.drawable.ic_explore),
+                            painter = painterResource(R.drawable.ic_explore_normal),
                             contentDescription = null,
                             tint = cardTextSecondary,
                             modifier = Modifier
