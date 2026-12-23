@@ -29,10 +29,12 @@ fun MaterialButtonToggleGroup.applyMangaNovelTogglePalette(palette: MiyorareView
 		intArrayOf(-android.R.attr.state_enabled),
 		intArrayOf(),
 	)
+	val selectedFill = palette.primary
+	val selectedForeground = dynamicContentColorInt(selectedFill)
 	val fills = ColorStateList(
 		states,
 		intArrayOf(
-			ColorUtils.blendARGB(palette.surfaceContainer, palette.primaryContainer, 0.68f),
+			selectedFill,
 			Color.TRANSPARENT,
 			Color.TRANSPARENT,
 		),
@@ -40,9 +42,9 @@ fun MaterialButtonToggleGroup.applyMangaNovelTogglePalette(palette: MiyorareView
 	val texts = ColorStateList(
 		states,
 		intArrayOf(
-			palette.onPrimaryContainer,
+			selectedForeground,
 			ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 112),
-			palette.onSurfaceVariant,
+			if (darkMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
 		),
 	)
 	val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 36))
@@ -50,6 +52,7 @@ fun MaterialButtonToggleGroup.applyMangaNovelTogglePalette(palette: MiyorareView
 		findViewById<MaterialButton>(id)?.apply {
 			backgroundTintList = fills
 			setTextColor(texts)
+			iconTint = texts
 			rippleColor = ripple
 		}
 	}

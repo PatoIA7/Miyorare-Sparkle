@@ -16,6 +16,7 @@ import com.google.android.material.tabs.TabLayout
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.MiyorareNeonGlassColors
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
+import org.koitharu.kotatsu.core.ui.dynamicContentColorInt
 import org.koitharu.kotatsu.core.ui.explicitPrivateViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.neonGlass
@@ -71,8 +72,8 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 		styleContentFilter(
 			findViewById(R.id.toggle_content_filter),
 			neutralFill = neutralFill,
-			selectedFill = ColorUtils.blendARGB(neutralFill, palette.primary, 0.22f),
-			activeText = palette.primary,
+			selectedFill = palette.primary,
+			activeText = dynamicContentColorInt(palette.primary),
 			inactiveText = neutralMuted,
 			radius = radius.roundToInt(),
 		)
@@ -153,6 +154,7 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 			(group.getChildAt(index) as? MaterialButton)?.apply {
 				backgroundTintList = backgrounds
 				setTextColor(textColors)
+				iconTint = textColors
 				strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
 				this.strokeWidth = 0
 				cornerRadius = radius

@@ -858,7 +858,8 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		}
 		binding.layoutCategoryHeader.setPadding(0, dp(2f), 0, dp(2f))
 		binding.tabs.setSelectedTabIndicatorColor(Color.TRANSPARENT)
-		binding.tabs.setTabTextColors(onSurfaceVariant, primary)
+		val selectedTabFill = ColorUtils.blendARGB(surface, primaryContainer, 0.52f)
+		binding.tabs.setTabTextColors(onSurfaceVariant, org.koitharu.kotatsu.core.ui.dynamicContentColorInt(selectedTabFill))
 		binding.tabs.setTabRippleColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(primary, 24)))
 
 		binding.toggleContentType.setPadding(dp(1f), dp(1f), dp(1f), dp(1f))
@@ -885,10 +886,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			),
 		).apply {
 			cornerRadius = groupRadius
-			setStroke(
-				dp(0.75f).coerceAtLeast(1),
-				ColorUtils.setAlphaComponent(outlineColor, (level.outlineAlpha * 0.36f).roundToInt()),
-			)
+			setStroke(0, Color.TRANSPARENT)
 		}
 
 		val buttonStates = arrayOf(
@@ -896,7 +894,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			intArrayOf(-android.R.attr.state_enabled),
 			intArrayOf(),
 		)
-		val selectedFill = ColorUtils.blendARGB(surfaceContainer, primaryContainer, 0.68f)
+		val selectedFill = primary
 		val disabledFill = ColorUtils.blendARGB(surfaceContainer, onSurfaceVariant, 0.06f)
 		val buttonBackgrounds = ColorStateList(
 			buttonStates,
@@ -905,42 +903,30 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		val buttonTextColors = ColorStateList(
 			buttonStates,
 			intArrayOf(
-				onPrimaryContainer,
+				org.koitharu.kotatsu.core.ui.dynamicContentColorInt(selectedFill),
 				ColorUtils.setAlphaComponent(onSurfaceVariant, 112),
 				onSurfaceVariant,
 			),
-		)
-		val selectedStroke = ColorUtils.setAlphaComponent(
-			primary,
-			(MiyorareVisualTokens.BORDER_ALPHA_BALANCED * 0.72f * 255f).roundToInt().coerceIn(0, 255),
-		)
-		val idleStroke = ColorUtils.setAlphaComponent(
-			outlineColor,
-			(MiyorareVisualTokens.BORDER_ALPHA_LIGHT * 0.45f * 255f).roundToInt().coerceIn(0, 255),
-		)
-		val buttonStrokeColors = ColorStateList(
-			buttonStates,
-			intArrayOf(selectedStroke, ColorUtils.setAlphaComponent(onSurfaceVariant, 32), idleStroke),
 		)
 		val controlRadius = dp(MiyorareVisualTokens.RADIUS_CONTROL_DP)
 		for (button in arrayOf(binding.buttonContentManga, binding.buttonContentNovel)) {
 			button.backgroundTintList = buttonBackgrounds
 			button.setTextColor(buttonTextColors)
+			button.iconTint = buttonTextColors
 			button.cornerRadius = controlRadius
-			button.strokeColor = buttonStrokeColors
-			button.strokeWidth = dp(0.5f).coerceAtLeast(1)
+			button.strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+			button.strokeWidth = 0
 			button.minimumHeight = dp(32f)
 		}
 
+		val pickerBg = ColorUtils.blendARGB(surfaceContainer, primary, strength * 0.26f)
+		val pickerFg = org.koitharu.kotatsu.core.ui.dynamicContentColorInt(pickerBg)
 		binding.buttonCategoryPicker.cornerRadius = controlRadius
-		binding.buttonCategoryPicker.strokeWidth = dp(0.75f).coerceAtLeast(1)
-		binding.buttonCategoryPicker.strokeColor = ColorStateList.valueOf(
-			ColorUtils.setAlphaComponent(outlineColor, (level.outlineAlpha * 0.60f).roundToInt().coerceAtLeast(32)),
-		)
-		binding.buttonCategoryPicker.backgroundTintList = ColorStateList.valueOf(
-			ColorUtils.blendARGB(surfaceContainer, primary, strength * 0.26f),
-		)
-		binding.buttonCategoryPicker.iconTint = ColorStateList.valueOf(primary)
+		binding.buttonCategoryPicker.strokeWidth = 0
+		binding.buttonCategoryPicker.strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+		binding.buttonCategoryPicker.backgroundTintList = ColorStateList.valueOf(pickerBg)
+		binding.buttonCategoryPicker.setTextColor(pickerFg)
+		binding.buttonCategoryPicker.iconTint = ColorStateList.valueOf(pickerFg)
 	}
 
 	private fun updateCategoryPickerLabel(

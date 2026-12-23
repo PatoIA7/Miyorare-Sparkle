@@ -165,7 +165,7 @@ private fun SegmentedRow(
 				MaterialTheme.colorScheme.surfaceVariant.copy(alpha = alpha)
 			}
 			val targetForeground = if (isSelected) {
-				MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha)
+				org.koitharu.kotatsu.core.ui.dynamicContentColorFor(MaterialTheme.colorScheme.primary).copy(alpha = alpha)
 			} else {
 				MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha)
 			}
@@ -263,7 +263,7 @@ private fun StackedSegmentedOptions(
 				shape = shape,
 				color = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = alpha)
 				else MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = alpha),
-				contentColor = if (selected) MaterialTheme.colorScheme.onPrimary.copy(alpha = alpha)
+				contentColor = if (selected) org.koitharu.kotatsu.core.ui.dynamicContentColorFor(MaterialTheme.colorScheme.primary).copy(alpha = alpha)
 				else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha),
 			) {
 				Box(contentAlignment = Alignment.Center) {

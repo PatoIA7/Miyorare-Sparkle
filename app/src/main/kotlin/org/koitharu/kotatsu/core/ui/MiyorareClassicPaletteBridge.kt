@@ -115,7 +115,7 @@ internal inline fun classicSemanticColorScheme(
 		outline = Color(0xFF3A3A3A),
 		outlineVariant = Color(0xFF2A2A2A),
 		secondaryContainer = Color(0xFF1A1A1A),
-		onSecondaryContainer = Color(0xFFE6E6E6),
+		onSecondaryContainer = dynamicContentColorFor(Color(0xFF1A1A1A)),
 	)
 }
 

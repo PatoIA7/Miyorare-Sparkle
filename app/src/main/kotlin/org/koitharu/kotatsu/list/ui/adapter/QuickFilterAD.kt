@@ -22,6 +22,7 @@ import org.koitharu.kotatsu.core.prefs.MiyorareDesignStyle
 import org.koitharu.kotatsu.core.ui.MiyorareFavouritesVisualSpec
 import org.koitharu.kotatsu.core.ui.MiyorareNeonGlassColors
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
+import org.koitharu.kotatsu.core.ui.dynamicContentColorInt
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.neonGlass
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
@@ -135,20 +136,15 @@ private fun ChipsView.applyMiyorareFavouritesQuickFilterStyle(
 	children.forEachIndexed { index, child ->
 		val chip = child as? Chip ?: return@forEachIndexed
 		val selected = chip.isChecked
-		val container = if (darkTheme) {
-			val base = Color.parseColor("#1A1A1A")
-			if (selected) ColorUtils.blendARGB(base, primary, 0.22f) else base
-		} else if (selected) {
-			ColorUtils.blendARGB(surfaceHigh, primary, 0.16f)
-		} else {
-			surface
+		val container = when {
+			selected -> primary
+			darkTheme -> Color.parseColor("#1A1A1A")
+			else -> surface
 		}
-		val contentColor = if (darkTheme) {
-			if (selected) primary else Color.parseColor("#E6E6E6")
-		} else if (selected) {
-			ColorUtils.blendARGB(onSurface, primary, 0.26f)
-		} else {
-			onSurfaceVariant
+		val contentColor = when {
+			selected -> dynamicContentColorInt(container)
+			darkTheme -> Color.parseColor("#E6E6E6")
+			else -> onSurfaceVariant
 		}
 
 		chip.chipMinHeight = controlHeight

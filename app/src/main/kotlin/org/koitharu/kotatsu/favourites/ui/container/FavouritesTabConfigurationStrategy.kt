@@ -38,6 +38,7 @@ import org.koitharu.kotatsu.core.prefs.MiyorareAppearance
 import org.koitharu.kotatsu.core.prefs.MiyorareDesignStyle
 import org.koitharu.kotatsu.core.ui.MiyorareFavouritesVisualSpec
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
+import org.koitharu.kotatsu.core.ui.dynamicContentColorInt
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.neonGlass
 import org.koitharu.kotatsu.core.ui.normalFavouritesSelectedFill
@@ -235,8 +236,7 @@ internal class FavouritesTabConfigurationStrategy(
 		val palette = context.miyorareViewPaletteFromPreferences()
 		val glass = palette?.neonGlass()
 		val primary = context.getThemeColor(appcompatR.attr.colorPrimary, Color.WHITE)
-		val selectedFillColor = palette?.normalFavouritesSelectedFill()
-			?: ColorUtils.setAlphaComponent(primary, 48)
+		val selectedFillColor = palette?.primary ?: primary
 		val selectedOverlay = MaterialShapeDrawable(
 			ShapeAppearanceModel.builder()
 				.setAllCornerSizes(MiyorareVisualTokens.RADIUS_SMALL_DP * density)
@@ -268,8 +268,11 @@ internal class FavouritesTabConfigurationStrategy(
 			DrawableCompat.wrap(drawable.mutate()).also {
 				val palette = if (modern && !privateFavourites) context.miyorareViewPaletteFromPreferences() else null
 				val tint = if (palette != null) {
-					if (style.iconRes == R.drawable.ic_heart_outline) palette.normalFavouritesControlAccent() else Color.WHITE
-				} else context.getThemeColor(style.accentAttr, Color.GRAY)
+					dynamicContentColorInt(palette.primary)
+				} else {
+					val accent = context.getThemeColor(style.accentAttr, Color.GRAY)
+					if (modern) dynamicContentColorInt(accent) else accent
+				}
 				DrawableCompat.setTint(it, tint)
 				val size = ((if (modern) 13f else 16f) * context.resources.displayMetrics.density).roundToInt()
 				it.setBounds(0, 0, size, size)
@@ -408,14 +411,15 @@ private fun createInlineFavouriteCountTitle(baseTitle: CharSequence, count: Int,
 		append(' ')
 		val start = length
 		append(countText)
+		val countBg = ColorUtils.blendARGB(surface, primary, 0.13f)
 		setSpan(
 			FavouriteCountPillSpan(
 				textSizePx = textSizePx,
 				horizontalPaddingPx = 3.75f * density,
 				heightPx = 15f * density,
 				cornerRadiusPx = 7.5f * density,
-				backgroundColor = ColorUtils.blendARGB(surface, primary, 0.13f),
-				textColor = ColorUtils.blendARGB(onSurface, primary, 0.12f),
+				backgroundColor = countBg,
+				textColor = dynamicContentColorInt(countBg),
 			),
 			start,
 			length,

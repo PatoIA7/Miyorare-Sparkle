@@ -37,6 +37,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.MiyorareViewPalette
 import org.koitharu.kotatsu.core.ui.controlRipple
 import org.koitharu.kotatsu.core.ui.controlTint
+import org.koitharu.kotatsu.core.ui.dynamicContentColorInt
 import org.koitharu.kotatsu.core.ui.image.ChipIconTarget
 import org.koitharu.kotatsu.core.util.ext.enqueueWith
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
@@ -319,17 +320,19 @@ class ChipsView @JvmOverloads constructor(
 				rippleColor = defaultRippleColor
 			}
 			if (palette != null && accent == null && model?.tint == 0) {
-				chipBackgroundColor = palette.controlTint(Color.TRANSPARENT, palette.primaryContainer, 31)
-				val foreground = palette.controlTint(palette.onSurfaceVariant, palette.onPrimaryContainer)
+				val activeFill = palette.primary
+				val activeFg = dynamicContentColorInt(activeFill)
+				chipBackgroundColor = palette.controlTint(Color.TRANSPARENT, activeFill, 31)
+				val foreground = palette.controlTint(palette.onSurfaceVariant, activeFg)
 				setTextColor(foreground)
 				checkedIconTint = foreground
 				closeIconTint = foreground
-				chipStrokeColor = palette.controlTint(palette.outlineVariant, palette.primary)
+				chipStrokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
 				rippleColor = palette.controlRipple()
 			} else if (accent != null && isChecked) {
 				val container = context.getThemeColor(materialR.attr.colorSurfaceContainerHighest, Color.GRAY)
 				val muted = ColorUtils.blendARGB(container, accent, CHIP_ACCENT_BLEND)
-				val onMuted = context.getThemeColor(materialR.attr.colorOnSurface, Color.BLACK)
+				val onMuted = dynamicContentColorInt(muted)
 				chipBackgroundColor = ColorStateList.valueOf(muted)
 				setTextColor(onMuted)
 				checkedIconTint = ColorStateList.valueOf(onMuted)

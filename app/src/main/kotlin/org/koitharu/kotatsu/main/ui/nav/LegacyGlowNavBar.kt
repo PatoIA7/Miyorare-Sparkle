@@ -80,11 +80,7 @@ fun LegacyGlowNavBar(
 
 	val accent = MaterialTheme.colorScheme.primary
 	val lightMode = MaterialTheme.colorScheme.background.luminance() >= 0.5f
-	val preservesBlackIdentity = emphasizeFavourites &&
-		colors.container == Color.Black.toArgb() &&
-		colors.selectedContainer == Color.Black.toArgb() &&
-		colors.selectedContent == Color.White.toArgb()
-	val luminousAccent = if (preservesBlackIdentity) Color.Black else if (emphasizeFavourites) {
+	val luminousAccent = if (emphasizeFavourites) {
 		Color(
 			normalFavouritesLuminousAccent(
 				accent.toArgb(),
@@ -180,24 +176,9 @@ private fun LegacyGlowNavItem(
 	} else {
 		if (showLabel) 58.dp else 48.dp
 	}
-	val preservesBlackIdentity = emphasizeFavourites &&
-		colors.container == Color.Black.toArgb() &&
-		colors.selectedContainer == Color.Black.toArgb() &&
-		colors.selectedContent == Color.White.toArgb()
-	val selectedContainer = if (preservesBlackIdentity) {
-		Color(0xFF242424)
-	} else {
-		Color(
-			ColorUtils.blendARGB(
-				if (lightMode) Color(0xFFF2F2F2).toArgb() else Color(0xFF141414).toArgb(),
-				accent.toArgb(),
-				if (lightMode) 0.16f else 0.22f,
-			),
-		)
-	}
+	val selectedContainer = accent
 	val content = when {
-		preservesBlackIdentity -> Color.White
-		selected -> accent
+		selected -> if (selectedContainer.luminance() < 0.5f) Color.White else Color(0xFF111111)
 		else -> if (lightMode) Color(0xFF6B6B6B) else Color(0xFF9E9E9E)
 	}
 

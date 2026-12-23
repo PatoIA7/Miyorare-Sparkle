@@ -220,8 +220,8 @@ fun CatalogFilterRow(filter: CatalogFilter, onFilter: (CatalogFilter) -> Unit, m
 						else -> Color.Transparent
 					},
 					contentColor = when {
-						palette.isModern && isSelected -> palette.onButton
-						isSelected -> MaterialTheme.colorScheme.onPrimaryContainer
+						palette.isModern && isSelected -> org.koitharu.kotatsu.core.ui.dynamicContentColorFor(palette.accentGradientStart)
+						isSelected -> org.koitharu.kotatsu.core.ui.dynamicContentColorFor(MaterialTheme.colorScheme.primaryContainer)
 						else -> MaterialTheme.colorScheme.onSurfaceVariant
 					},
 				) {

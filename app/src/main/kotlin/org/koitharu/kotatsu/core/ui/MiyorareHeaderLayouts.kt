@@ -406,18 +406,12 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				intArrayOf(-android.R.attr.state_enabled),
 				intArrayOf(),
 			)
+			val selectedFill = palette.primary
+			val selectedForeground = dynamicContentColorInt(selectedFill)
 			val fills = ColorStateList(
 				states,
 				intArrayOf(
-					if (privateFavourites) {
-						ColorUtils.blendARGB(palette.primaryContainer, palette.primary, 0.16f)
-					} else {
-						ColorUtils.blendARGB(
-							if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer,
-							palette.primary,
-							0.24f,
-						)
-					},
+					selectedFill,
 					ColorUtils.setAlphaComponent(palette.surfaceContainerHigh, 150),
 					Color.TRANSPARENT,
 				),
@@ -425,7 +419,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			val text = ColorStateList(
 				states,
 				intArrayOf(
-					if (privateFavourites) palette.onPrimaryContainer else palette.primary,
+					selectedForeground,
 					ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 110),
 					if (isNightMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
 				),
@@ -448,10 +442,18 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		}
 
 		findViewById<TabLayout>(R.id.tabs)?.apply {
+			val selectedTabFill = if (privateFavourites) {
+				val surface = palette.surface
+				val container = palette.primaryContainer
+				ColorUtils.blendARGB(surface, container, 0.52f)
+			} else {
+				palette.primary
+			}
+			val selectedTabFg = dynamicContentColorInt(selectedTabFill)
 			setSelectedTabIndicatorColor(Color.TRANSPARENT)
 			setTabTextColors(
 				if (isNightMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
-				palette.primary,
+				selectedTabFg,
 			)
 			setTabRippleColor(
 				ColorStateList.valueOf(
@@ -485,11 +487,11 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			)
 		}
 		findViewById<MaterialButton>(R.id.button_category_picker)?.apply {
-			backgroundTintList = ColorStateList.valueOf(
-				if (privateFavourites) palette.primaryContainer else Color.TRANSPARENT,
-			)
-			setTextColor(if (privateFavourites) palette.onPrimaryContainer else glass!!.content)
-			iconTint = ColorStateList.valueOf(if (privateFavourites) palette.primary else glass!!.selectedBorder)
+			val pickerBg = if (privateFavourites) palette.primaryContainer else Color.TRANSPARENT
+			backgroundTintList = ColorStateList.valueOf(pickerBg)
+			val pickerFg = if (privateFavourites) dynamicContentColorInt(pickerBg) else glass!!.content
+			setTextColor(pickerFg)
+			iconTint = ColorStateList.valueOf(if (privateFavourites) pickerFg else glass!!.selectedBorder)
 			cornerRadius = controlRadius
 			this.strokeWidth = 0
 			foreground = null

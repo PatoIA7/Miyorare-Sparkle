@@ -432,6 +432,10 @@ internal fun dynamicContentColorFor(background: Color): Color {
 	return if (background.luminance() < 0.5f) Color.White else Color(0xFF111111)
 }
 
+internal fun dynamicContentColorInt(@androidx.annotation.ColorInt background: Int): Int {
+	return if (Color(background).luminance() < 0.5f) android.graphics.Color.WHITE else 0xFF111111.toInt()
+}
+
 private fun bestContentColor(background: Color): Color = dynamicContentColorFor(background)
 
 private fun contrastRatio(first: Color, second: Color): Float {

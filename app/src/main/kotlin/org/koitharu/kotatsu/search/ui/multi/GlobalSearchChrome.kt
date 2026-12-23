@@ -63,7 +63,7 @@ internal class GlobalSearchChrome(private val view: View) {
 	fun statusColor(status: SearchSourceStatus) = when (status) {
 		SearchSourceStatus.LOADING -> muted
 		SearchSourceStatus.ERROR -> error
-		SearchSourceStatus.COMPLETE -> onSelected
+		SearchSourceStatus.COMPLETE -> org.koitharu.kotatsu.core.ui.dynamicContentColorInt(selected)
 	}
 
 	fun statusBackground(status: SearchSourceStatus) = shape(
@@ -83,8 +83,9 @@ internal class GlobalSearchChrome(private val view: View) {
 			intArrayOf(android.R.attr.state_checked),
 			intArrayOf(),
 		)
-		val fills = ColorStateList(states, intArrayOf(card, selected, card))
-		val content = ColorStateList(states, intArrayOf(ColorUtils.setAlphaComponent(onSurface, 97), onSelected, muted))
+		val activeFg = org.koitharu.kotatsu.core.ui.dynamicContentColorInt(primary)
+		val fills = ColorStateList(states, intArrayOf(card, primary, card))
+		val content = ColorStateList(states, intArrayOf(ColorUtils.setAlphaComponent(onSurface, 97), activeFg, muted))
 		val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(primary, 36))
 		for (button in group.children.filterIsInstance<MaterialButton>()) {
 			button.backgroundTintList = fills
@@ -120,11 +121,12 @@ internal class GlobalSearchChrome(private val view: View) {
 
 	fun styleChip(chip: Chip, emphasized: Boolean = false) {
 		val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
-		chip.chipBackgroundColor = ColorStateList(states, intArrayOf(selected, card))
+		val activeFg = org.koitharu.kotatsu.core.ui.dynamicContentColorInt(primary)
+		chip.chipBackgroundColor = ColorStateList(states, intArrayOf(primary, card))
 		chip.chipStrokeWidth = 0f
 		chip.chipStrokeColor = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
-		chip.setTextColor(ColorStateList(states, intArrayOf(onSelected, if (emphasized) primary else onSurface)))
-		chip.chipIconTint = ColorStateList(states, intArrayOf(onSelected, primary))
+		chip.setTextColor(ColorStateList(states, intArrayOf(activeFg, if (emphasized) primary else onSurface)))
+		chip.chipIconTint = ColorStateList(states, intArrayOf(activeFg, primary))
 		chip.shapeAppearanceModel = chip.shapeAppearanceModel.toBuilder()
 			.setAllCornerSizes(MiyorareVisualTokens.RADIUS_CONTROL_DP * density)
 			.build()
