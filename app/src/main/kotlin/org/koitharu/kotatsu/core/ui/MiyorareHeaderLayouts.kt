@@ -490,10 +490,20 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			}
 		}
 
-		// Clean solid neutral charcoal rail with zero outline border.
-		findViewById<View>(R.id.category_navigation_row)?.background = GradientDrawable().apply {
-			cornerRadius = surfaceRadius
-			setColor(if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer)
+		// Category rail respects Surface style when Entire UI is active; stays opaque in Navigation bar only mode.
+		findViewById<View>(R.id.category_navigation_row)?.background = if (privateFavourites) {
+			GradientDrawable().apply {
+				cornerRadius = surfaceRadius
+				setColor(if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer)
+			}
+		} else {
+			surfaceStyleConfig.createSurfaceDrawable(
+				baseColor = if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer,
+				cornerRadiusPx = surfaceRadius,
+				darkTheme = isNightMode,
+				strokeWidthPx = strokePx,
+				accentColor = palette.primary,
+			)
 		}
 		findViewById<android.widget.TextView>(R.id.button_category_set)?.apply {
 			val content = if (privateFavourites) palette.onSurfaceVariant else Color.WHITE

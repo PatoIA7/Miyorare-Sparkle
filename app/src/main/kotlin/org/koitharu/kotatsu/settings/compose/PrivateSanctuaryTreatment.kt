@@ -76,8 +76,9 @@ internal fun rememberPrivateSanctuary(snapshot: PrivateSettingsThemeSnapshot?): 
 	}
 	val fontScale = LocalDensity.current.fontScale
 	val error = MaterialTheme.colorScheme.error
-	return remember(spec, ornament, landscape, fontScale, current.effects, error) {
-		PrivateSanctuaryTreatment(spec, ornament, landscape, fontScale, current.effects, error)
+	val surfaceStyle = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+	return remember(spec, ornament, landscape, fontScale, current.effects, error, surfaceStyle) {
+		PrivateSanctuaryTreatment(spec, ornament, landscape, fontScale, current.effects, error, surfaceStyle)
 	}
 }
 
@@ -88,6 +89,8 @@ internal class PrivateSanctuaryTreatment(
 	private val fontScale: Float,
 	private val effects: VisualEffectLevel,
 	private val error: Color,
+	private val surfaceStyle: org.koitharu.kotatsu.core.ui.SurfaceStyleConfig =
+		org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.Default,
 ) {
 	private val primary = Color(spec.primary)
 	private val base = Color(spec.surface)
@@ -111,12 +114,27 @@ internal class PrivateSanctuaryTreatment(
 		val end = lerp(background, base, 0.55f)
 		val selected = highlight.coerceIn(0f, 1f)
 		val selectedSurface = lerp(high, primary, 0.23f)
-		val fill = Brush.linearGradient(listOf(lerp(start, selectedSurface, selected), lerp(base, selectedSurface, selected * 0.65f), end))
-		val outline = Brush.linearGradient(
-			listOf(edge.copy(alpha = (if (signature) 0.86f else 0.62f) * strength),
-				edge.copy(alpha = (0.24f + selected * 0.45f) * strength),
-				edge.copy(alpha = (if (signature) 0.72f else 0.38f) * strength)),
+		val fillAlpha = when {
+			!surfaceStyle.appliesTo(isFloatingNavBar = false) -> 1f
+			surfaceStyle.isLiquidGlass -> surfaceStyle.glassTintAlpha(darkTheme = true)
+			else -> surfaceStyle.solidAlpha(minSolidAlpha = 0.55f)
+		}
+		val fill = Brush.linearGradient(
+			listOf(
+				lerp(start, selectedSurface, selected).copy(alpha = fillAlpha),
+				lerp(base, selectedSurface, selected * 0.65f).copy(alpha = fillAlpha),
+				end.copy(alpha = fillAlpha),
+			),
 		)
+		val outline = if (surfaceStyle.appliesTo(isFloatingNavBar = false) && surfaceStyle.isLiquidGlass) {
+			org.koitharu.kotatsu.core.ui.liquidGlassRimBrush(darkTheme = true, accent = edge)
+		} else {
+			Brush.linearGradient(
+				listOf(edge.copy(alpha = (if (signature) 0.86f else 0.62f) * strength),
+					edge.copy(alpha = (0.24f + selected * 0.45f) * strength),
+					edge.copy(alpha = (if (signature) 0.72f else 0.38f) * strength)),
+			)
+		}
 		modifier.clip(shape).drawWithCache {
 			val rtl = layoutDirection == LayoutDirection.Rtl
 			val decorative = size.width >= 300.dp.toPx() && fontScale < 1.3f

@@ -31,12 +31,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -51,16 +53,20 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
 import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import kotlin.math.roundToInt
 
 /**
  * Replaces the legacy Visual effects dropdown with two rounded Material cards:
- * 1) Surface style controls (Solid vs Liquid Glass, volume-style pill slider + reset, Apply to toggle)
- * 2) Live preview (artwork backdrop with notification card and mini FloatingNavBar)
+ * 1) Surface style controls (Solid vs Liquid Glass, thick volume-style pill slider + reset, Apply to toggle)
+ * 2) Live preview (artwork backdrop with real Favourites top tabs/filter bar and mini FloatingNavBar)
  */
 @Composable
 fun SurfaceStyleSection(
@@ -97,6 +103,7 @@ fun SurfaceStyleSection(
             surfaceStyle = surfaceStyle,
             solidTransparency = solidTransparency,
             glassLightPass = glassLightPass,
+            applyScope = applyScope,
             darkTheme = darkTheme,
             amoled = amoled,
             shape = shape,
@@ -368,6 +375,10 @@ private fun SegmentedPillOption(
     }
 }
 
+/**
+ * Thick volume-style pill slider (44.dp height, CircleShape, NO protruding circle thumb).
+ * Uses [rememberUpdatedState] so gesture callbacks always invoke the active mode's setter.
+ */
 @Composable
 private fun VolumePillSlider(
     value: Int,
@@ -377,39 +388,46 @@ private fun VolumePillSlider(
     modifier: Modifier = Modifier,
 ) {
     val clamped = value.coerceIn(0, 100)
+    val currentOnValueChange by rememberUpdatedState(onValueChange)
+    var isDragging by remember { mutableStateOf(false) }
     var dragFraction by remember { mutableFloatStateOf(clamped / 100f) }
-    val displayFraction by animateFloatAsState(
+
+    val animatedFraction by animateFloatAsState(
         targetValue = clamped / 100f,
-        animationSpec = tween(90),
+        animationSpec = tween(durationMillis = 80),
         label = "volumeFraction",
     )
+    val displayFraction = if (isDragging) dragFraction else animatedFraction
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(44.dp)
             .clip(CircleShape)
             .background(trackColor)
             .pointerInput(Unit) {
                 detectTapGestures { offset ->
-                    val fraction = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                    val fraction = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
                     dragFraction = fraction
-                    onValueChange((fraction * 100f).roundToInt().coerceIn(0, 100))
+                    currentOnValueChange((fraction * 100f).roundToInt().coerceIn(0, 100))
                 }
             }
             .pointerInput(Unit) {
                 detectHorizontalDragGestures(
                     onDragStart = { offset ->
-                        val fraction = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        isDragging = true
+                        val fraction = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
                         dragFraction = fraction
-                        onValueChange((fraction * 100f).roundToInt().coerceIn(0, 100))
+                        currentOnValueChange((fraction * 100f).roundToInt().coerceIn(0, 100))
                     },
                     onHorizontalDrag = { change, _ ->
                         change.consume()
-                        val fraction = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                        val fraction = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
                         dragFraction = fraction
-                        onValueChange((fraction * 100f).roundToInt().coerceIn(0, 100))
+                        currentOnValueChange((fraction * 100f).roundToInt().coerceIn(0, 100))
                     },
+                    onDragEnd = { isDragging = false },
+                    onDragCancel = { isDragging = false },
                 )
             },
         contentAlignment = Alignment.CenterStart,
@@ -432,6 +450,7 @@ private fun SurfaceStyleLivePreviewCard(
     surfaceStyle: SurfaceStyle,
     solidTransparency: Int,
     glassLightPass: Int,
+    applyScope: SurfaceApplyScope,
     darkTheme: Boolean,
     amoled: Boolean,
     shape: Shape,
@@ -441,7 +460,16 @@ private fun SurfaceStyleLivePreviewCard(
     val accent = colorScheme.primary
     val accentContent = if (accent.luminance() > 0.55f) Color(0xFF101014) else Color.White
 
-    val isLiquidGlass = surfaceStyle == SurfaceStyle.LIQUID_GLASS
+    val config = remember(surfaceStyle, solidTransparency, glassLightPass, applyScope) {
+        SurfaceStyleConfig(
+            style = surfaceStyle,
+            solidTransparency = solidTransparency,
+            glassLightPass = glassLightPass,
+            applyScope = applyScope,
+        )
+    }
+
+    val isLiquidGlass = config.isLiquidGlass
     val activePercent = if (isLiquidGlass) glassLightPass else solidTransparency
     val statusText = if (isLiquidGlass) {
         "${stringResource(R.string.surface_style_liquid_glass)} · $activePercent%"
@@ -449,32 +477,23 @@ private fun SurfaceStyleLivePreviewCard(
         "${stringResource(R.string.surface_style_solid)} · $activePercent%"
     }
 
-    // Surface visual properties reacting live to mode, slider %, theme, and AMOLED
-    val surfaceBaseColor = if (darkTheme) {
-        if (amoled) Color(0xFF0C0C0F) else colorScheme.surfaceContainerHigh
+    // Real Favourites surface base colors
+    val railBaseColor = if (darkTheme) {
+        if (amoled) Color(0xFF141416) else Color(0xFF1A1A1A)
     } else {
-        colorScheme.surfaceContainerLowest
+        colorScheme.surfaceContainer
     }
-    val overlayAlpha = if (isLiquidGlass) {
-        (0.86f - (glassLightPass / 100f) * 0.58f).coerceIn(0.22f, 0.90f)
+    val navBaseColor = if (darkTheme) {
+        Color(0xFF141414)
     } else {
-        (1f - (solidTransparency / 100f) * 0.72f).coerceIn(0.25f, 1f)
+        Color(0xFFF2F2F2)
     }
-    val blurRadius = if (isLiquidGlass) {
-        (18f - (glassLightPass / 100f) * 10f).coerceIn(6f, 18.dp.value).dp
-    } else {
-        0.dp
-    }
-    val glassBorderBrush = Brush.verticalGradient(
-        colors = listOf(
-            Color.White.copy(alpha = if (darkTheme) 0.36f else 0.72f),
-            Color.White.copy(alpha = if (darkTheme) 0.08f else 0.25f),
-            accent.copy(alpha = 0.22f),
-        ),
-    )
+    val inactiveTextColor = if (darkTheme) Color(0xFFD0D0D4) else Color(0xFF42424A)
+    val inactiveIconColor = if (darkTheme) Color(0xFFAEAEB4) else Color(0xFF6B6B73)
+    val dividerColor = if (darkTheme) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.14f)
 
-    val cardTextPrimary = if (darkTheme) Color.White else Color(0xFF141418)
-    val cardTextSecondary = if (darkTheme) Color.White.copy(alpha = 0.78f) else Color(0xFF2F3038)
+    // Haze state for real-time per-surface backdrop blur behind Liquid Glass elements
+    val hazeState = remember { HazeState() }
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -505,123 +524,248 @@ private fun SurfaceStyleLivePreviewCard(
                 )
             }
 
-            // Artwork backdrop container
+            // Artwork backdrop container matching real Favourites controls
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(210.dp)
+                    .height(228.dp)
                     .clip(RoundedCornerShape(20.dp)),
             ) {
-                // Layered stylized night-city artwork backdrop (blurred behind Liquid Glass)
+                // Sharp, rich colorful city-lights artwork backdrop (source for Haze blur)
                 PreviewArtworkBackdrop(
                     accent = accent,
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (isLiquidGlass) Modifier.blur(blurRadius) else Modifier),
+                        .hazeSource(state = hazeState),
                 )
 
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(12.dp),
+                        .padding(horizontal = 10.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    // Mock Notification Card
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(surfaceBaseColor.copy(alpha = overlayAlpha))
-                            .then(
-                                if (isLiquidGlass) {
-                                    Modifier.border(
-                                        width = 1.dp,
-                                        brush = glassBorderBrush,
-                                        shape = RoundedCornerShape(18.dp),
-                                    )
-                                } else {
-                                    Modifier
-                                },
-                            )
-                            .padding(12.dp),
+                    // Top controls: real Favourites Row 1 (Manga / Novels) + Row 2 (Default | < | All favourites | Downloaded)
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Row 1: Manga | Novels segmented capsule
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(38.dp)
+                                .clip(CircleShape)
+                                .surfaceStyleFinish(
+                                    config = config,
+                                    baseColor = railBaseColor,
+                                    shape = CircleShape,
+                                    darkTheme = darkTheme,
+                                    accent = accent,
+                                    isFloatingNavBar = false,
+                                    minSolidAlpha = 0.50f,
+                                    hazeState = hazeState,
+                                )
+                                .padding(3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(accent),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.Center,
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(28.dp)
-                                            .clip(CircleShape)
-                                            .background(accent.copy(alpha = 0.25f)),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_novel_book),
-                                            contentDescription = null,
-                                            tint = if (darkTheme) Color.White else accent,
-                                            modifier = Modifier.size(15.dp),
-                                        )
-                                    }
-                                    Text(
-                                        text = stringResource(R.string.surface_style_preview_title),
-                                        style = MaterialTheme.typography.titleSmall.copy(
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        color = cardTextPrimary,
-                                    )
-                                }
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_book_page),
+                                    contentDescription = null,
+                                    tint = accentContent,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
                                 Text(
-                                    text = stringResource(R.string.surface_style_preview_time),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = cardTextSecondary.copy(alpha = 0.75f),
+                                    text = stringResource(R.string.content_type_manga),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
+                                    ),
+                                    color = accentContent,
+                                    maxLines = 1,
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_novel_book),
+                                    contentDescription = null,
+                                    tint = inactiveIconColor,
+                                    modifier = Modifier.size(14.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.content_type_novel),
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 12.sp,
+                                    ),
+                                    color = inactiveTextColor,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+
+                        // Row 2: Default v | < | ♡ All favourites | Downloaded filter capsule
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(36.dp)
+                                .clip(CircleShape)
+                                .surfaceStyleFinish(
+                                    config = config,
+                                    baseColor = railBaseColor,
+                                    shape = CircleShape,
+                                    darkTheme = darkTheme,
+                                    accent = accent,
+                                    isFloatingNavBar = false,
+                                    minSolidAlpha = 0.50f,
+                                    hazeState = hazeState,
+                                )
+                                .padding(horizontal = 6.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            // Default v
+                            Row(
+                                modifier = Modifier.padding(start = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_stacks),
+                                    contentDescription = null,
+                                    tint = inactiveTextColor,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Text(
+                                    text = "Default",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 10.sp,
+                                    ),
+                                    color = inactiveTextColor,
+                                    maxLines = 1,
+                                )
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_expand_more),
+                                    contentDescription = null,
+                                    tint = inactiveIconColor,
+                                    modifier = Modifier.size(12.dp),
                                 )
                             }
 
-                            Text(
-                                text = stringResource(R.string.surface_style_preview_message),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = cardTextSecondary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
+                            // < collapse chevron
+                            Icon(
+                                painter = painterResource(R.drawable.ic_expand_more),
+                                contentDescription = null,
+                                tint = inactiveTextColor,
+                                modifier = Modifier
+                                    .size(13.dp)
+                                    .rotate(90f),
                             )
 
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                PreviewActionChip(
-                                    label = stringResource(R.string.surface_style_preview_read),
-                                    darkTheme = darkTheme,
+                            // Hairline divider
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(18.dp)
+                                    .background(dividerColor),
+                            )
+
+                            // Active pill: ♡ All favourites
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(accent)
+                                    .padding(horizontal = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_heart_outline),
+                                    contentDescription = null,
+                                    tint = accentContent,
+                                    modifier = Modifier.size(11.dp),
                                 )
-                                PreviewActionChip(
-                                    label = stringResource(R.string.surface_style_preview_dismiss),
-                                    darkTheme = darkTheme,
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = stringResource(R.string.all_favourites),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 9.5.sp,
+                                    ),
+                                    color = accentContent,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+
+                            // Hairline divider
+                            Box(
+                                modifier = Modifier
+                                    .width(1.dp)
+                                    .height(18.dp)
+                                    .background(dividerColor),
+                            )
+
+                            // Downloaded
+                            Row(
+                                modifier = Modifier.padding(end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_download),
+                                    contentDescription = null,
+                                    tint = inactiveIconColor,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.downloaded),
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontWeight = FontWeight.Medium,
+                                        fontSize = 9.5.sp,
+                                    ),
+                                    color = inactiveTextColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
                     }
 
-                    // Mini FloatingNavBar
+                    // Bottom: Real FloatingNavBar miniature (always reacts in both scopes)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .height(50.dp)
                             .clip(CircleShape)
-                            .background(surfaceBaseColor.copy(alpha = overlayAlpha))
-                            .then(
-                                if (isLiquidGlass) {
-                                    Modifier.border(
-                                        width = 1.dp,
-                                        brush = glassBorderBrush,
-                                        shape = CircleShape,
-                                    )
-                                } else {
-                                    Modifier
-                                },
+                            .surfaceStyleFinish(
+                                config = config,
+                                baseColor = navBaseColor,
+                                shape = CircleShape,
+                                darkTheme = darkTheme,
+                                accent = accent,
+                                isFloatingNavBar = true,
+                                minSolidAlpha = 0.50f,
+                                hazeState = hazeState,
                             )
                             .padding(horizontal = 6.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -629,7 +773,7 @@ private fun SurfaceStyleLivePreviewCard(
                     ) {
                         Row(
                             modifier = Modifier
-                                .height(36.dp)
+                                .height(38.dp)
                                 .clip(CircleShape)
                                 .background(accent)
                                 .padding(horizontal = 14.dp),
@@ -655,49 +799,42 @@ private fun SurfaceStyleLivePreviewCard(
                         Icon(
                             painter = painterResource(R.drawable.ic_feed),
                             contentDescription = null,
-                            tint = cardTextSecondary,
+                            tint = inactiveIconColor,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Icon(
+                            painter = painterResource(R.drawable.ic_storage),
+                            contentDescription = null,
+                            tint = inactiveIconColor,
                             modifier = Modifier.size(18.dp),
                         )
                         Icon(
                             painter = painterResource(R.drawable.ic_history),
                             contentDescription = null,
-                            tint = cardTextSecondary,
+                            tint = inactiveIconColor,
                             modifier = Modifier.size(18.dp),
                         )
-                        Icon(
-                            painter = painterResource(R.drawable.ic_explore_normal),
-                            contentDescription = null,
-                            tint = cardTextSecondary,
-                            modifier = Modifier
-                                .padding(end = 8.dp)
-                                .size(18.dp),
-                        )
+                        Box(
+                            modifier = Modifier.padding(end = 6.dp),
+                            contentAlignment = Alignment.TopEnd,
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_explore_normal),
+                                contentDescription = null,
+                                tint = inactiveIconColor,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFF8A80)),
+                            )
+                        }
                     }
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PreviewActionChip(
-    label: String,
-    darkTheme: Boolean,
-) {
-    val bg = if (darkTheme) Color.White.copy(alpha = 0.14f) else Color.Black.copy(alpha = 0.08f)
-    val fg = if (darkTheme) Color.White else Color(0xFF141418)
-    Box(
-        modifier = Modifier
-            .clip(CircleShape)
-            .background(bg)
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = fg,
-        )
     }
 }
 
@@ -710,90 +847,103 @@ private fun PreviewArtworkBackdrop(
         val w = size.width
         val h = size.height
 
-        // Deep twilight sky gradient
+        // Deep vibrant twilight sky gradient
         drawRect(
             brush = Brush.verticalGradient(
                 colors = listOf(
-                    Color(0xFF161832),
-                    Color(0xFF28204B),
-                    Color(0xFF13152A),
+                    Color(0xFF141838),
+                    Color(0xFF2B1F54),
+                    Color(0xFF171330),
                 ),
             ),
         )
 
-        // Glowing ambient orbs (accent + neon magenta + cyan + warm amber)
+        // Rich glowing ambient city-lights orbs so backdrop blur is unmistakably visible
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(accent.copy(alpha = 0.55f), Color.Transparent),
-                center = Offset(w * 0.22f, h * 0.35f),
-                radius = w * 0.42f,
+                colors = listOf(accent.copy(alpha = 0.72f), Color.Transparent),
+                center = Offset(w * 0.18f, h * 0.25f),
+                radius = w * 0.44f,
             ),
-            center = Offset(w * 0.22f, h * 0.35f),
-            radius = w * 0.42f,
+            center = Offset(w * 0.18f, h * 0.25f),
+            radius = w * 0.44f,
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF42C7FF).copy(alpha = 0.45f), Color.Transparent),
-                center = Offset(w * 0.78f, h * 0.30f),
+                colors = listOf(Color(0xFF39D0FF).copy(alpha = 0.65f), Color.Transparent),
+                center = Offset(w * 0.80f, h * 0.24f),
+                radius = w * 0.40f,
+            ),
+            center = Offset(w * 0.80f, h * 0.24f),
+            radius = w * 0.40f,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFF5E8E).copy(alpha = 0.60f), Color.Transparent),
+                center = Offset(w * 0.52f, h * 0.50f),
+                radius = w * 0.36f,
+            ),
+            center = Offset(w * 0.52f, h * 0.50f),
+            radius = w * 0.36f,
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFF6B4A).copy(alpha = 0.68f), Color.Transparent),
+                center = Offset(w * 0.75f, h * 0.82f),
                 radius = w * 0.38f,
             ),
-            center = Offset(w * 0.78f, h * 0.30f),
+            center = Offset(w * 0.75f, h * 0.82f),
             radius = w * 0.38f,
         )
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFF6B4A).copy(alpha = 0.52f), Color.Transparent),
-                center = Offset(w * 0.70f, h * 0.80f),
-                radius = w * 0.38f,
+                colors = listOf(Color(0xFFFFCA58).copy(alpha = 0.64f), Color.Transparent),
+                center = Offset(w * 0.24f, h * 0.82f),
+                radius = w * 0.36f,
             ),
-            center = Offset(w * 0.70f, h * 0.80f),
-            radius = w * 0.38f,
-        )
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(Color(0xFFFFC15E).copy(alpha = 0.48f), Color.Transparent),
-                center = Offset(w * 0.25f, h * 0.82f),
-                radius = w * 0.32f,
-            ),
-            center = Offset(w * 0.25f, h * 0.82f),
-            radius = w * 0.32f,
+            center = Offset(w * 0.24f, h * 0.82f),
+            radius = w * 0.36f,
         )
 
-        // Stylized skyline blocks with warm neon windows
+        // Stylized skyline blocks with bright neon windows behind both top and bottom bars
         val barColors = listOf(
-            Color(0xFF0E1022),
-            Color(0xFF171A36),
-            Color(0xFF111328),
-            Color(0xFF1E1938),
+            Color(0xFF0E1024),
+            Color(0xFF1A1C3C),
+            Color(0xFF12142C),
+            Color(0xFF21183E),
         )
         val widths = listOf(0.11f, 0.09f, 0.13f, 0.08f, 0.12f, 0.10f, 0.14f, 0.11f, 0.12f)
-        val heights = listOf(0.45f, 0.62f, 0.38f, 0.55f, 0.48f, 0.70f, 0.42f, 0.58f, 0.46f)
+        val heights = listOf(0.48f, 0.66f, 0.42f, 0.58f, 0.52f, 0.74f, 0.45f, 0.62f, 0.50f)
         var x = 0f
         widths.forEachIndexed { idx, wf ->
             val bw = w * wf
             val bh = h * heights[idx]
             val top = h - bh
             drawRoundRect(
-                color = barColors[idx % barColors.size].copy(alpha = 0.78f),
+                color = barColors[idx % barColors.size].copy(alpha = 0.82f),
                 topLeft = Offset(x, top),
                 size = Size(bw * 0.92f, bh),
                 cornerRadius = CornerRadius(4f, 4f),
             )
-            // Small glowing accent strips
             val glowColor = when (idx % 3) {
-                0 -> Color(0xFFFFC15E).copy(alpha = 0.75f)
-                1 -> Color(0xFF42C7FF).copy(alpha = 0.75f)
-                else -> Color(0xFFFF5E8E).copy(alpha = 0.75f)
+                0 -> Color(0xFFFFCA58).copy(alpha = 0.88f)
+                1 -> Color(0xFF39D0FF).copy(alpha = 0.88f)
+                else -> Color(0xFFFF5E8E).copy(alpha = 0.88f)
             }
             drawRect(
                 color = glowColor,
-                topLeft = Offset(x + bw * 0.18f, top + bh * 0.22f),
-                size = Size(bw * 0.32f, 5f),
+                topLeft = Offset(x + bw * 0.16f, top + bh * 0.16f),
+                size = Size(bw * 0.36f, 5f),
             )
             drawRect(
-                color = Color.White.copy(alpha = 0.45f),
-                topLeft = Offset(x + bw * 0.18f, top + bh * 0.38f),
-                size = Size(bw * 0.48f, 4f),
+                color = Color.White.copy(alpha = 0.65f),
+                topLeft = Offset(x + bw * 0.16f, top + bh * 0.32f),
+                size = Size(bw * 0.50f, 4f),
+            )
+            drawRect(
+                color = glowColor.copy(alpha = 0.72f),
+                topLeft = Offset(x + bw * 0.20f, top + bh * 0.58f),
+                size = Size(bw * 0.40f, 5f),
             )
             x += bw
         }

@@ -1701,7 +1701,7 @@
     <string name="surface_style_light_pass">Light pass</string>
     <string name="surface_style_apply_to">Apply to</string>
     <string name="surface_style_scope_entire_ui">Entire UI</string>
-    <string name="surface_style_scope_floating_only">Floating only</string>
+    <string name="surface_style_scope_floating_only">Navigation bar only</string>
     <string name="surface_style_live_preview">Live preview</string>
     <string name="surface_style_preview_title">Miyorare Sparkle</string>
     <string name="surface_style_preview_time">Just now</string>

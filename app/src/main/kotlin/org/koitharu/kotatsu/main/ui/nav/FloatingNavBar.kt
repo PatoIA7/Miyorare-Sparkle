@@ -77,10 +77,14 @@ import androidx.preference.PreferenceManager
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.MiyorareAppearance
 import org.koitharu.kotatsu.core.prefs.MiyorareDesignStyle
+import org.koitharu.kotatsu.core.ui.LocalHazeState
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.MiyorareFavouritesVisualSpec
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
+import org.koitharu.kotatsu.core.ui.liquidGlassRimBrush
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.normalFavouritesLuminousAccent
+import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.getEnumValue
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
@@ -176,7 +180,25 @@ fun FloatingNavBar(
 	} else {
 		RoundedCornerShape(50)
 	}
-	val barOutline: BorderStroke? = null
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val hazeState = LocalHazeState.current
+	val applyBarStyle = !solidBackground && surfaceConfig.appliesTo(isFloatingNavBar = true)
+	val barBaseColor = Color(effectiveColors.container)
+	val barOutline: BorderStroke? = if (applyBarStyle && surfaceConfig.isLiquidGlass) {
+		BorderStroke(1.dp, liquidGlassRimBrush(darkTheme = !lightMode, accent = cs.primary))
+	} else {
+		null
+	}
+	val barContainerColor = if (applyBarStyle) {
+		if (surfaceConfig.isLiquidGlass) {
+			val tintAlpha = surfaceConfig.glassTintAlpha(darkTheme = !lightMode)
+			barBaseColor.copy(alpha = if (hazeState != null) tintAlpha * 0.45f else tintAlpha)
+		} else {
+			barBaseColor.copy(alpha = surfaceConfig.solidAlpha(minSolidAlpha = 0.55f))
+		}
+	} else {
+		barBaseColor
+	}
 	val normalFavouritesGlassBrush: Brush? = null
 	val haptic = rememberHapticEffect()
 	val continueAction: @Composable () -> Unit = {
@@ -202,6 +224,24 @@ fun FloatingNavBar(
 		}
 	}
 
+	val barSurfaceModifier = if (applyBarStyle && surfaceConfig.isLiquidGlass && hazeState != null) {
+		Modifier
+			.wrapContentWidth()
+			.clip(barShape)
+			.surfaceStyleFinish(
+				config = surfaceConfig,
+				baseColor = barBaseColor,
+				shape = barShape,
+				darkTheme = !lightMode,
+				accent = cs.primary,
+				isFloatingNavBar = true,
+				minSolidAlpha = 0.55f,
+				hazeState = hazeState,
+			)
+	} else {
+		Modifier.wrapContentWidth()
+	}
+
 	Row(
 		modifier = modifier.wrapContentWidth(),
 		horizontalArrangement = Arrangement.spacedBy(if (isMiyorareModern) 6.dp else 8.dp),
@@ -209,11 +249,11 @@ fun FloatingNavBar(
 	) {
 		if (continueOnLeft) continueAction()
 		NavigationMotionSurface(
-			modifier = Modifier.wrapContentWidth(),
+			modifier = barSurfaceModifier,
 			shape = barShape,
-			color = Color(effectiveColors.container),
+			color = if (applyBarStyle && surfaceConfig.isLiquidGlass && hazeState != null) Color.Transparent else barContainerColor,
 			contentColor = cs.onSurface,
-			border = barOutline,
+			border = if (applyBarStyle && surfaceConfig.isLiquidGlass && hazeState != null) null else barOutline,
 			glass = normalFavouritesGlassBrush,
 		) {
 			Row(

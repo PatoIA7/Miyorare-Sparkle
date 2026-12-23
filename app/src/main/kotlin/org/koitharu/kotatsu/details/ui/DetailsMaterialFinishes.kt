@@ -334,3 +334,24 @@ internal fun Modifier.refinedMaterialDecoration(m: MangaDetailsMaterial, role: D
 		else -> onDrawBehind {}
 	}
 }
+
+/**
+ * Optional Surface style overlay for details panels/cards when Entire UI scope is active.
+ */
+internal fun Modifier.detailsSurfaceStyleOverlay(
+	config: org.koitharu.kotatsu.core.ui.SurfaceStyleConfig,
+	baseColor: Color,
+	shape: androidx.compose.ui.graphics.Shape,
+	darkTheme: Boolean,
+	accent: Color = Color.Unspecified,
+): Modifier {
+	if (!config.appliesTo(isFloatingNavBar = false)) return this
+	return org.koitharu.kotatsu.core.ui.surfaceStyleFinish(
+		config = config,
+		baseColor = baseColor,
+		shape = shape,
+		darkTheme = darkTheme,
+		accent = accent,
+		isFloatingNavBar = false,
+	)
+}

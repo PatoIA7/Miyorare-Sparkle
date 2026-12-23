@@ -38,13 +38,17 @@ import org.koitharu.kotatsu.core.prefs.MiyorareSettingsIconStyle
 import org.koitharu.kotatsu.core.prefs.MiyorareModernPaletteSource
 import org.koitharu.kotatsu.core.prefs.MiyorareThemePreset
 import org.koitharu.kotatsu.core.prefs.PrivateFavouritesThemePreset
+import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
+import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.core.ui.BaseActivity
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.MiyorareCustomBackgroundStore
 import org.koitharu.kotatsu.core.ui.PrivateFavouritesVisualResolver
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.classicMiyorareVisualPalette
 import org.koitharu.kotatsu.core.ui.resolveMiyorareClassicDerivedColorScheme
 import org.koitharu.kotatsu.core.ui.resolveClassicPaletteForMode
@@ -254,6 +258,35 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 		VisualEffectPreferences.KEY_LEVEL,
 		VisualEffectLevel.BALANCED.name,
 	)
+	val surfaceStyleValue by rememberStringPref(
+		VisualEffectPreferences.KEY_SURFACE_STYLE,
+		SurfaceStyle.SOLID.key,
+	)
+	val solidTransparencyValue by rememberIntPref(
+		VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
+		VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
+	)
+	val glassLightPassValue by rememberIntPref(
+		VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
+		VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+	)
+	val surfaceApplyScopeValue by rememberStringPref(
+		VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
+		SurfaceApplyScope.ENTIRE_UI.key,
+	)
+	val surfaceStyleConfig = remember(
+		surfaceStyleValue,
+		solidTransparencyValue,
+		glassLightPassValue,
+		surfaceApplyScopeValue,
+	) {
+		SurfaceStyleConfig(
+			style = SurfaceStyle.fromKey(surfaceStyleValue),
+			solidTransparency = solidTransparencyValue.coerceIn(0, 100),
+			glassLightPass = glassLightPassValue.coerceIn(0, 100),
+			applyScope = SurfaceApplyScope.fromKey(surfaceApplyScopeValue),
+		)
+	}
 
 	val designStyle = MiyorareDesignStyle.entries.firstOrNull { it.name == designStyleValue }
 		?: MiyorareDesignStyle.CLASSIC
@@ -409,6 +442,7 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 	val shapes = if (designStyle == MiyorareDesignStyle.MODERN) miyorareShapes else classicShapes
 	CompositionLocalProvider(
 		LocalMiyorareVisualPalette provides visualPalette,
+		LocalSurfaceStyleConfig provides surfaceStyleConfig,
 		LocalSettingsIconStyle provides settingsIconStyle,
 		LocalPrivateSettingsThemeSnapshot provides if (privateHost) PrivateSettingsThemeSnapshot(privateTheme, modernColors != null, effectLevel) else null,
 	) {

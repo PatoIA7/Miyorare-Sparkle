@@ -59,8 +59,11 @@ enum class SurfaceApplyScope(
 	FLOATING_ONLY("floating_only", R.string.surface_style_scope_floating_only);
 
 	companion object {
-		fun fromKey(raw: String?): SurfaceApplyScope =
-			entries.firstOrNull { it.key == raw } ?: ENTIRE_UI
+		fun fromKey(raw: String?): SurfaceApplyScope = when (raw) {
+			"floating_only", "nav_bar_only" -> FLOATING_ONLY
+			"entire_ui" -> ENTIRE_UI
+			else -> ENTIRE_UI
+		}
 	}
 }
 
