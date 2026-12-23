@@ -84,6 +84,7 @@ import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
 import org.koitharu.kotatsu.core.ui.liquidGlassRimBrush
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.normalFavouritesLuminousAccent
+import org.koitharu.kotatsu.core.ui.smokedGlassBaseColor
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.getEnumValue
@@ -192,7 +193,12 @@ fun FloatingNavBar(
 	val barContainerColor = if (applyBarStyle) {
 		if (surfaceConfig.isLiquidGlass) {
 			val tintAlpha = surfaceConfig.glassTintAlpha(darkTheme = !lightMode)
-			barBaseColor.copy(alpha = if (hazeState != null) tintAlpha * 0.45f else tintAlpha)
+			val smokedBase = smokedGlassBaseColor(
+				baseColor = barBaseColor,
+				accent = cs.primary,
+				darkTheme = !lightMode,
+			)
+			smokedBase.copy(alpha = if (hazeState != null) tintAlpha * 0.45f else tintAlpha)
 		} else {
 			barBaseColor.copy(alpha = surfaceConfig.solidAlpha(minSolidAlpha = 0.55f))
 		}

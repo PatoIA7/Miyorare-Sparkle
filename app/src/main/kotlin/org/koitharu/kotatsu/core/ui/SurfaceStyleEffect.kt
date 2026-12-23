@@ -7,9 +7,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -46,23 +48,19 @@ data class SurfaceStyleConfig(
 	}
 
 	/**
-	 * Liquid Glass smoked tint alpha: denser at 0% light pass, clearer at 100%.
+	 * Liquid Glass smoked tint alpha: scales smoothly from 0.86f at 0% light pass down to 0.38f at 100%.
 	 */
 	fun glassTintAlpha(darkTheme: Boolean): Float {
 		val t = glassLightPass.coerceIn(0, 100) / 100f
-		return if (darkTheme) {
-			(0.84f - t * 0.54f).coerceIn(0.24f, 0.88f)
-		} else {
-			(0.86f - t * 0.52f).coerceIn(0.28f, 0.90f)
-		}
+		return (0.86f - t * 0.48f).coerceIn(0.38f, 0.86f)
 	}
 
 	/**
-	 * Liquid Glass backdrop blur radius scaling with [glassLightPass].
+	 * Liquid Glass backdrop blur radius scaling smoothly with [glassLightPass] from 14.dp to 34.dp.
 	 */
 	fun glassBlurRadiusDp(): Dp {
 		val t = glassLightPass.coerceIn(0, 100) / 100f
-		return (8f + t * 18f).dp
+		return (14f + t * 20f).dp
 	}
 
 	companion object {
@@ -94,29 +92,68 @@ val LocalSurfaceStyleConfig = staticCompositionLocalOf { SurfaceStyleConfig.Defa
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
 
 /**
- * Returns a subtle 1.dp top/bottom specular highlight border brush for Liquid Glass surfaces.
+ * Blends [baseColor] subtly with the active palette [accent] for the smoked translucent glass layer.
+ */
+fun smokedGlassBaseColor(
+	baseColor: Color,
+	accent: Color = Color.Unspecified,
+	darkTheme: Boolean = baseColor.luminance() < 0.5f,
+): Color = if (accent != Color.Unspecified) {
+	lerp(baseColor, accent, if (darkTheme) 0.12f else 0.08f)
+} else {
+	baseColor
+}
+
+/**
+ * ColorOS 17 Directional Bevel Rim: linear diagonal specular gradient from top-left to bottom-right.
  */
 fun liquidGlassRimBrush(darkTheme: Boolean, accent: Color = Color.Unspecified): Brush {
-	val topAlpha = if (darkTheme) 0.34f else 0.72f
-	val midAlpha = if (darkTheme) 0.06f else 0.18f
-	val bottomColor = if (accent != Color.Unspecified) {
-		accent.copy(alpha = if (darkTheme) 0.24f else 0.28f)
-	} else {
-		Color.White.copy(alpha = if (darkTheme) 0.18f else 0.42f)
-	}
-	return Brush.verticalGradient(
+	val topLeftAlpha = if (darkTheme) 0.28f else 0.60f
+	val centerAlpha = if (darkTheme) 0.06f else 0.12f
+	val bottomRightAlpha = if (darkTheme) 0.14f else 0.25f
+	return Brush.linearGradient(
 		colors = listOf(
-			Color.White.copy(alpha = topAlpha),
-			Color.White.copy(alpha = midAlpha),
-			bottomColor,
+			Color.White.copy(alpha = topLeftAlpha),
+			Color.White.copy(alpha = centerAlpha),
+			Color.White.copy(alpha = bottomRightAlpha),
+		),
+		start = Offset.Zero,
+		end = Offset.Infinite,
+	)
+}
+
+/**
+ * Applies the ColorOS 17 glass-on-glass elevated finish for nested/unselected chips, secondary tabs,
+ * and inner controls sitting on top of a Liquid Glass card. In Solid mode, returns [this] unchanged.
+ */
+fun Modifier.glassOnGlassSurface(
+	config: SurfaceStyleConfig,
+	shape: Shape,
+	darkTheme: Boolean,
+	isFloatingNavBar: Boolean = false,
+): Modifier {
+	if (!config.isLiquidGlass || !config.appliesTo(isFloatingNavBar)) return this
+	val fillColor = if (darkTheme) {
+		Color.White.copy(alpha = 0.11f)
+	} else {
+		Color.Black.copy(alpha = 0.06f)
+	}
+	val topEdgeBrush = Brush.verticalGradient(
+		colors = listOf(
+			Color.White.copy(alpha = 0.20f),
+			Color.Transparent,
 		),
 	)
+	return this
+		.background(fillColor, shape)
+		.border(width = 0.75.dp, brush = topEdgeBrush, shape = shape)
 }
 
 /**
  * Applies the selected [SurfaceStyleConfig] finish to a Compose surface modifier.
  * When [isLiquidGlass] is true and a [hazeState] is provided, real-time Haze backdrop blur is
- * applied behind the smoked translucent tint and 1.dp specular highlight border.
+ * applied behind the smoked translucent adaptive tint and 1.dp directional bevel rim.
+ * In Solid mode, no blur, no bevel rim, and no highlight are applied.
  */
 fun Modifier.surfaceStyleFinish(
 	config: SurfaceStyleConfig,
@@ -133,14 +170,15 @@ fun Modifier.surfaceStyleFinish(
 	}
 	return if (config.isLiquidGlass) {
 		val tintAlpha = config.glassTintAlpha(darkTheme)
+		val smokedBase = smokedGlassBaseColor(baseColor = baseColor, accent = accent, darkTheme = darkTheme)
 		val blurModifier = if (hazeState != null) {
 			Modifier.hazeEffect(
 				state = hazeState,
 				style = HazeStyle(
-					backgroundColor = baseColor,
-					tint = HazeTint(baseColor.copy(alpha = tintAlpha)),
+					backgroundColor = smokedBase,
+					tint = HazeTint(smokedBase.copy(alpha = tintAlpha)),
 					blurRadius = config.glassBlurRadiusDp(),
-					noiseFactor = 0.04f,
+					noiseFactor = 0.03f,
 				),
 			)
 		} else {
@@ -148,7 +186,7 @@ fun Modifier.surfaceStyleFinish(
 		}
 		this
 			.then(blurModifier)
-			.background(baseColor.copy(alpha = if (hazeState != null) tintAlpha * 0.45f else tintAlpha), shape)
+			.background(smokedBase.copy(alpha = if (hazeState != null) tintAlpha * 0.45f else tintAlpha), shape)
 			.border(
 				width = 1.dp,
 				brush = liquidGlassRimBrush(darkTheme = darkTheme, accent = accent),

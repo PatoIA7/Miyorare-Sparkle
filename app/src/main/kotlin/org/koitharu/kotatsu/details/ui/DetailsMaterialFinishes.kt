@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.core.prefs.MangaDetailsVisualStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
+import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import kotlin.math.min
 
 /** Static artwork around the content. All paths and shaders are cached at their actual draw size. */
@@ -346,7 +347,7 @@ internal fun Modifier.detailsSurfaceStyleOverlay(
 	accent: Color = Color.Unspecified,
 ): Modifier {
 	if (!config.appliesTo(isFloatingNavBar = false)) return this
-	return org.koitharu.kotatsu.core.ui.surfaceStyleFinish(
+	return this.surfaceStyleFinish(
 		config = config,
 		baseColor = baseColor,
 		shape = shape,

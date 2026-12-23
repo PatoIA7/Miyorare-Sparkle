@@ -289,6 +289,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		val surfaceRadius = MiyorareVisualTokens.RADIUS_SURFACE_DP * density
 		val controlRadius = dp(MiyorareVisualTokens.RADIUS_CONTROL_DP)
 		val strokeWidth = dp(1f).coerceAtLeast(1)
+		val surfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context)
 		val glass = if (privateFavourites) null else palette.neonGlass()
 		val isNightMode = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
 			Configuration.UI_MODE_NIGHT_YES
@@ -501,7 +502,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				baseColor = if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer,
 				cornerRadiusPx = surfaceRadius,
 				darkTheme = isNightMode,
-				strokeWidthPx = strokePx,
+				strokeWidthPx = strokeWidth,
 				accentColor = palette.primary,
 			)
 		}

@@ -60,6 +60,7 @@ import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
 import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.glassOnGlassSurface
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import kotlin.math.roundToInt
 
@@ -597,7 +598,14 @@ private fun SurfaceStyleLivePreviewCard(
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight(),
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .glassOnGlassSurface(
+                                        config = config,
+                                        shape = CircleShape,
+                                        darkTheme = darkTheme,
+                                        isFloatingNavBar = false,
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center,
                             ) {
@@ -642,7 +650,16 @@ private fun SurfaceStyleLivePreviewCard(
                         ) {
                             // Default v
                             Row(
-                                modifier = Modifier.padding(start = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .glassOnGlassSurface(
+                                        config = config,
+                                        shape = CircleShape,
+                                        darkTheme = darkTheme,
+                                        isFloatingNavBar = false,
+                                    )
+                                    .padding(horizontal = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
@@ -727,7 +744,16 @@ private fun SurfaceStyleLivePreviewCard(
 
                             // Downloaded
                             Row(
-                                modifier = Modifier.padding(end = 4.dp),
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .glassOnGlassSurface(
+                                        config = config,
+                                        shape = CircleShape,
+                                        darkTheme = darkTheme,
+                                        isFloatingNavBar = false,
+                                    )
+                                    .padding(horizontal = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                             ) {
