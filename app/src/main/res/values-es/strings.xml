@@ -1665,4 +1665,18 @@
     <string name="manga_details_style_sample_range">1–16 · 0/16 read</string>
     <string name="manga_details_style_sample_author">Mira Vale</string>
     <string name="reader_empty_chapter">No pages were found in this chapter.</string>
+    <string name="surface_style_title">Estilo de superficie</string>
+    <string name="surface_style_solid">Sólido</string>
+    <string name="surface_style_liquid_glass">Cristal líquido</string>
+    <string name="surface_style_transparency">Transparencia</string>
+    <string name="surface_style_light_pass">Paso de luz</string>
+    <string name="surface_style_apply_to">Aplicar en</string>
+    <string name="surface_style_scope_entire_ui">Toda la interfaz</string>
+    <string name="surface_style_scope_floating_only">Solo flotantes</string>
+    <string name="surface_style_live_preview">Vista previa en vivo</string>
+    <string name="surface_style_preview_title">Miyorare Sparkle</string>
+    <string name="surface_style_preview_time">Ahora mismo</string>
+    <string name="surface_style_preview_message">3 nuevos capítulos descargados para tu biblioteca de Favoritos.</string>
+    <string name="surface_style_preview_read">Leer</string>
+    <string name="surface_style_preview_dismiss">Descartar</string>
 </resources>
