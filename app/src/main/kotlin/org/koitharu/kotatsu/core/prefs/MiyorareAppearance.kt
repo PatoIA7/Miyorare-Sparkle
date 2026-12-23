@@ -120,10 +120,14 @@ enum class MiyorareModernPaletteSource(
 	CLASSIC_LIME(ColorScheme.LIME),
 	CLASSIC_AMBER(ColorScheme.AMBER),
 	CLASSIC_SKY(ColorScheme.SKY),
+	CLASSIC_NOIR,
 	;
 
 	val isClassicDerived: Boolean
 		get() = classicScheme != null
+
+	val isNoir: Boolean
+		get() = this == CLASSIC_NOIR
 
 	fun isAvailable(): Boolean = classicScheme == null || classicScheme in ColorScheme.getAvailableList()
 
@@ -141,6 +145,7 @@ enum class MiyorareModernPaletteSource(
 		fun getAvailableList(): List<MiyorareModernPaletteSource> = buildList {
 			add(MATCH_THEME)
 			ColorScheme.getAvailableList().mapNotNullTo(this, ::fromClassicScheme)
+			add(CLASSIC_NOIR)
 		}
 	}
 }

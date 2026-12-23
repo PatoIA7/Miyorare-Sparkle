@@ -129,16 +129,32 @@ fun MiyorarePalettePickerRow(
                 effectLevel = effectLevel,
                 classicDerivedColorScheme = classicScheme,
             ).colorScheme
-            val label = if (source == MiyorareModernPaletteSource.MATCH_THEME) {
-                context.getString(R.string.miyorare_palette_match_theme)
+            val label = when (source) {
+                MiyorareModernPaletteSource.MATCH_THEME -> context.getString(R.string.miyorare_palette_match_theme)
+                MiyorareModernPaletteSource.CLASSIC_NOIR -> context.getString(
+                    R.string.miyorare_palette_classic_format,
+                    context.getString(R.string.theme_name_noir),
+                )
+                else -> {
+                    val classicTitle = source.classicScheme?.let { context.getString(it.titleResId) }.orEmpty()
+                    context.getString(R.string.miyorare_palette_classic_format, classicTitle)
+                }
+            }
+            val previewColors = if (source == MiyorareModernPaletteSource.CLASSIC_NOIR) {
+                ModernPreviewColors(
+                    primary = Color(0xFF000000),
+                    secondary = Color(0xFF1C1C1E),
+                    tertiary = Color(0xFFFFFFFF),
+                    surface = colors.surfaceContainer,
+                    onSurface = colors.onSurface,
+                )
             } else {
-                val classicTitle = source.classicScheme?.let { context.getString(it.titleResId) }.orEmpty()
-                context.getString(R.string.miyorare_palette_classic_format, classicTitle)
+                colors.toPreviewColors()
             }
             ModernPreviewEntry(
                 key = source.name,
                 label = label,
-                colors = colors.toPreviewColors(),
+                colors = previewColors,
             )
         }
     }

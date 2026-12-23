@@ -34,6 +34,9 @@ fun resolveMiyorareThemeColors(
 		amoled = amoled,
 		effectLevel = effectLevel,
 	)
+	if (paletteSource == MiyorareModernPaletteSource.CLASSIC_NOIR) {
+		return authored.withNoirPalette(darkTheme = darkTheme)
+	}
 	if (!paletteSource.isClassicDerived || classicDerivedColorScheme == null) {
 		return authored.withCompleteSemanticRoles(
 			darkTheme = darkTheme,
@@ -199,5 +202,109 @@ private fun ColorScheme.withModernAmoledFoundation(
 		secondaryContainer = Color(0xFF1A1A1A),
 		onSecondaryContainer = dynamicContentColorFor(Color(0xFF1A1A1A)),
 		onPrimary = dynamicContentColorFor(primary),
+	)
+}
+
+/**
+ * Pure monochrome palette for `Classic · Noir`:
+ * - Dark mode: `#000000` background, neutral `#121212` / `#1C1C1E` surfaces, `#FFFFFF` primary with `#000000` content.
+ * - Light mode: `#FFFFFF` background, neutral `#F2F2F7` / `#E5E5EA` surfaces, `#000000` primary with `#FFFFFF` content.
+ * - Zero container/pill borders via transparent outline/border tokens (manga cover borders remain independent).
+ */
+private fun MiyorareThemeColors.withNoirPalette(darkTheme: Boolean): MiyorareThemeColors {
+	val noirScheme = if (darkTheme) {
+		colorScheme.copy(
+			primary = Color(0xFFFFFFFF),
+			onPrimary = Color(0xFF000000),
+			primaryContainer = Color(0xFFFFFFFF),
+			onPrimaryContainer = Color(0xFF000000),
+			secondary = Color(0xFF1C1C1E),
+			onSecondary = Color(0xFFFFFFFF),
+			secondaryContainer = Color(0xFF1C1C1E),
+			onSecondaryContainer = Color(0xFFFFFFFF),
+			tertiary = Color(0xFF000000),
+			onTertiary = Color(0xFFFFFFFF),
+			tertiaryContainer = Color(0xFF1C1C1E),
+			onTertiaryContainer = Color(0xFFFFFFFF),
+			background = Color(0xFF000000),
+			onBackground = Color(0xFFFFFFFF),
+			surface = Color(0xFF000000),
+			onSurface = Color(0xFFFFFFFF),
+			surfaceDim = Color(0xFF000000),
+			surfaceBright = Color(0xFF1C1C1E),
+			surfaceContainerLowest = Color(0xFF000000),
+			surfaceContainerLow = Color(0xFF121212),
+			surfaceContainer = Color(0xFF121212),
+			surfaceContainerHigh = Color(0xFF1C1C1E),
+			surfaceContainerHighest = Color(0xFF1C1C1E),
+			surfaceVariant = Color(0xFF1C1C1E),
+			onSurfaceVariant = Color(0xFFB3B3B3),
+			outline = Color.Transparent,
+			outlineVariant = Color.Transparent,
+		)
+	} else {
+		colorScheme.copy(
+			primary = Color(0xFF000000),
+			onPrimary = Color(0xFFFFFFFF),
+			primaryContainer = Color(0xFF000000),
+			onPrimaryContainer = Color(0xFFFFFFFF),
+			secondary = Color(0xFF1C1C1E),
+			onSecondary = Color(0xFFFFFFFF),
+			secondaryContainer = Color(0xFFE5E5EA),
+			onSecondaryContainer = Color(0xFF000000),
+			tertiary = Color(0xFFFFFFFF),
+			onTertiary = Color(0xFF000000),
+			tertiaryContainer = Color(0xFFF2F2F7),
+			onTertiaryContainer = Color(0xFF000000),
+			background = Color(0xFFFFFFFF),
+			onBackground = Color(0xFF000000),
+			surface = Color(0xFFFFFFFF),
+			onSurface = Color(0xFF000000),
+			surfaceDim = Color(0xFFF2F2F7),
+			surfaceBright = Color(0xFFFFFFFF),
+			surfaceContainerLowest = Color(0xFFFFFFFF),
+			surfaceContainerLow = Color(0xFFF2F2F7),
+			surfaceContainer = Color(0xFFF2F2F7),
+			surfaceContainerHigh = Color(0xFFE5E5EA),
+			surfaceContainerHighest = Color(0xFFE5E5EA),
+			surfaceVariant = Color(0xFFE5E5EA),
+			onSurfaceVariant = Color(0xFF555555),
+			outline = Color.Transparent,
+			outlineVariant = Color.Transparent,
+		)
+	}
+	val bg = noirScheme.background
+	val surface = noirScheme.surfaceContainer
+	val primary = noirScheme.primary
+	val onPrimary = noirScheme.onPrimary
+	val chip = noirScheme.secondaryContainer
+	val visual = visualPalette.copy(
+		primary = primary,
+		secondary = noirScheme.secondary,
+		accent = primary,
+		selectedSurface = primary,
+		border = Color.Transparent,
+		borderHighlight = Color.Transparent,
+		glow = Color.Transparent,
+		chip = chip,
+		button = primary,
+		onButton = onPrimary,
+		backgroundGradientStart = bg,
+		backgroundGradientMiddle = bg,
+		backgroundGradientEnd = bg,
+		surfaceGradientStart = surface,
+		surfaceGradientMiddle = surface,
+		surfaceGradientEnd = surface,
+		iconGradientStart = chip,
+		iconGradientEnd = chip,
+		accentGradientStart = primary,
+		accentGradientMiddle = primary,
+		accentGradientEnd = primary,
+		activeGradientStart = primary,
+		activeGradientEnd = primary,
+	)
+	return copy(
+		colorScheme = noirScheme,
+		visualPalette = visual,
 	)
 }
