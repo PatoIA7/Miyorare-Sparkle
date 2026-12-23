@@ -63,10 +63,12 @@ data class MiyorareViewPalette(
 
 internal fun MiyorareViewPalette.favouritesControlFill(privateFavourites: Boolean, popup: Boolean = false): Int {
 	if (!privateFavourites) {
-		// Keep the active glass hue, but anchor the controls to a dark, readable surface.
-		val strong = ColorUtils.setAlphaComponent(neonGlass().surfaceStrong, 255)
-		val dark = ColorUtils.blendARGB(Color.BLACK, strong, 0.75f)
-		return ColorUtils.setAlphaComponent(dark, if (popup) 232 else 208)
+		val darkMode = ColorUtils.calculateLuminance(surface) < 0.5
+		return if (darkMode) {
+			Color.parseColor(if (popup) "#1A1A1A" else "#1A1A1A")
+		} else {
+			ColorUtils.setAlphaComponent(surfaceContainer, if (popup) 246 else 235)
+		}
 	}
 	val opaque = ColorUtils.setAlphaComponent(ColorUtils.blendARGB(surfaceContainerHigh, primary, 0.12f), 255)
 	val glass = ColorUtils.setAlphaComponent(opaque, 246)

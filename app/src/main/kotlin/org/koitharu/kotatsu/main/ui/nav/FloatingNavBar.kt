@@ -152,67 +152,37 @@ fun FloatingNavBar(
 	}
 	val effectiveColors = if (isMiyorareModern) {
 		val primary = cs.primary.toArgb()
+		val neutralContainer = if (lightMode) Color(0xFFF2F2F2).toArgb() else Color(0xFF141414).toArgb()
+		val neutralUnselected = if (lightMode) Color(0xFF6B6B6B).toArgb() else Color(0xFF9E9E9E).toArgb()
 		if (emphasizeFavourites && blackCustomIdentity != null) {
 			FloatingNavBarColors(
-				container = blackCustomIdentity,
-				selectedContainer = blackCustomIdentity,
+				container = Color(0xFF141414).toArgb(),
+				selectedContainer = Color(0xFF242424).toArgb(),
 				selectedContent = Color.White.toArgb(),
-				unselectedContent = ColorUtils.setAlphaComponent(
-					Color.White.toArgb(),
-					(MiyorareFavouritesVisualSpec.BOTTOM_NAV_INACTIVE_CONTENT_ALPHA * 255f).toInt(),
-				),
-			)
-		} else if (emphasizeFavourites) {
-			val luminousAccent = normalFavouritesLuminousAccent(primary, cs.secondary.toArgb())
-			val darkNavyBase = if (lightMode) {
-				ColorUtils.blendARGB(Color.White.toArgb(), luminousAccent, LIGHT_NAV_BASE_ACCENT_MIX)
-			} else {
-				ColorUtils.blendARGB(
-					Color.Black.toArgb(),
-					luminousAccent,
-					0.30f,
-				)
-			}
-			val glassBase = ColorUtils.blendARGB(
-				darkNavyBase,
-				luminousAccent,
-				if (lightMode) LIGHT_NAV_GLASS_ACCENT_MIX else MiyorareFavouritesVisualSpec.BOTTOM_NAV_BASE_ACCENT_MIX,
-			)
-			val selectedBase = ColorUtils.blendARGB(
-				darkNavyBase,
-				luminousAccent,
-				if (lightMode) LIGHT_NAV_SELECTED_ACCENT_MIX else MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_ACCENT_MIX,
-			)
-			FloatingNavBarColors(
-				container = ColorUtils.setAlphaComponent(glassBase, MiyorareFavouritesVisualSpec.BOTTOM_NAV_CONTAINER_ALPHA),
-				selectedContainer = ColorUtils.setAlphaComponent(selectedBase, MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_ALPHA),
-				selectedContent = if (lightMode) luminousAccent else Color.White.toArgb(),
-				unselectedContent = if (lightMode) {
-					ColorUtils.setAlphaComponent(
-						cs.onSurfaceVariant.toArgb(),
-						(LIGHT_NAV_INACTIVE_CONTENT_ALPHA * 255f).toInt(),
-					)
-				} else {
-					ColorUtils.setAlphaComponent(
-						Color.White.toArgb(),
-						(MiyorareFavouritesVisualSpec.BOTTOM_NAV_INACTIVE_CONTENT_ALPHA * 255f).toInt(),
-					)
-				},
+				unselectedContent = Color(0xFF9E9E9E).toArgb(),
 			)
 		} else {
 			FloatingNavBarColors(
-				container = ColorUtils.blendARGB(colors.container, primary, MiyorareVisualTokens.GLOW_ALPHA_LIGHT),
+				container = neutralContainer,
 				selectedContainer = ColorUtils.blendARGB(
-					colors.container,
+					neutralContainer,
 					primary,
-					MiyorareVisualTokens.ACTIVE_GRADIENT_MIX * 0.55f,
+					if (lightMode) 0.16f else 0.22f,
 				),
 				selectedContent = primary,
-				unselectedContent = ColorUtils.blendARGB(colors.unselectedContent, cs.onSurface.toArgb(), 0.08f),
+				unselectedContent = neutralUnselected,
 			)
 		}
 	} else {
-		colors
+		val primary = cs.primary.toArgb()
+		val neutralContainer = if (lightMode) colors.container else Color(0xFF141414).toArgb()
+		val neutralUnselected = if (lightMode) colors.unselectedContent else Color(0xFF9E9E9E).toArgb()
+		FloatingNavBarColors(
+			container = neutralContainer,
+			selectedContainer = if (lightMode) colors.selectedContainer else ColorUtils.blendARGB(neutralContainer, primary, 0.22f),
+			selectedContent = if (lightMode) colors.selectedContent else primary,
+			unselectedContent = neutralUnselected,
+		)
 	}
 	val barShape = if (isMiyorareModern) {
 		RoundedCornerShape(
@@ -222,90 +192,8 @@ fun FloatingNavBar(
 	} else {
 		RoundedCornerShape(50)
 	}
-	val barOutline = if (isMiyorareModern) {
-		val borderBase = when {
-			emphasizeFavourites && blackCustomIdentity != null -> blackCustomIdentity
-			emphasizeFavourites -> ColorUtils.blendARGB(
-				normalFavouritesLuminousAccent(cs.primary.toArgb(), cs.secondary.toArgb()),
-				Color.White.toArgb(),
-				0.28f,
-			)
-			else -> cs.primary.toArgb()
-		}
-		BorderStroke(
-			1.dp,
-			Color(
-				ColorUtils.setAlphaComponent(
-					borderBase,
-					(
-						when {
-							emphasizeFavourites && lightMode -> LIGHT_NAV_BORDER_ALPHA
-							emphasizeFavourites -> MiyorareFavouritesVisualSpec.BOTTOM_NAV_BORDER_ALPHA
-							else -> MiyorareVisualTokens.BORDER_ALPHA_LIGHT
-						}
-					).times(255f).toInt().coerceIn(0, 255),
-				),
-			),
-		)
-	} else null
-	val normalFavouritesGlassBrush = if (isMiyorareModern && emphasizeFavourites) {
-		if (blackCustomIdentity != null) {
-			Brush.linearGradient(
-				listOf(
-					Color(blackCustomIdentity),
-					Color(blackCustomIdentity),
-					Color(blackCustomIdentity),
-				),
-			)
-		} else {
-			val primary = normalFavouritesLuminousAccent(cs.primary.toArgb(), cs.secondary.toArgb())
-			val darkNavyBase = if (lightMode) {
-				ColorUtils.blendARGB(Color.White.toArgb(), primary, LIGHT_NAV_BASE_ACCENT_MIX)
-			} else {
-				ColorUtils.blendARGB(
-					Color.Black.toArgb(),
-					primary,
-					0.30f,
-				)
-			}
-			Brush.linearGradient(
-				listOf(
-					Color(
-						ColorUtils.setAlphaComponent(
-							ColorUtils.blendARGB(
-								darkNavyBase,
-								primary,
-								MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_START_ACCENT_MIX,
-							),
-							MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_START_ALPHA,
-						),
-					),
-					Color(
-						ColorUtils.setAlphaComponent(
-							ColorUtils.blendARGB(
-								darkNavyBase,
-								primary,
-								MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_CENTER_ACCENT_MIX,
-							),
-							MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_CENTER_ALPHA,
-						),
-					),
-					Color(
-						ColorUtils.setAlphaComponent(
-							ColorUtils.blendARGB(
-								darkNavyBase,
-								primary,
-								MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_END_ACCENT_MIX,
-							),
-							MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_END_ALPHA,
-						),
-					),
-				),
-			)
-		}
-	} else {
-		null
-	}
+	val barOutline: BorderStroke? = null
+	val normalFavouritesGlassBrush: Brush? = null
 	val haptic = rememberHapticEffect()
 	val continueAction: @Composable () -> Unit = {
 		AnimatedVisibility(
@@ -336,31 +224,10 @@ fun FloatingNavBar(
 		verticalAlignment = Alignment.CenterVertically,
 	) {
 		if (continueOnLeft) continueAction()
-		val normalFavouritesGlow = if (isMiyorareModern && emphasizeFavourites) {
-			// Two low-alpha static halos create bloom without making the perimeter a thick solid line.
-			val glowAccent = Color(
-				blackCustomIdentity
-					?: normalFavouritesLuminousAccent(cs.primary.toArgb(), cs.secondary.toArgb()),
-			)
-			Modifier.drawBehind {
-				val radius = MiyorareFavouritesVisualSpec.BOTTOM_NAV_RADIUS_DP.dp.toPx()
-				// One soft bloom complements the Surface border without drawing nested neon rails.
-				drawRoundRect(
-					color = glowAccent.copy(alpha = if (lightMode) LIGHT_NAV_OUTER_GLOW_ALPHA else MiyorareFavouritesVisualSpec.BOTTOM_NAV_OUTER_GLOW_ALPHA),
-					cornerRadius = CornerRadius(radius, radius),
-					style = Stroke(width = 6.dp.toPx()),
-				)
-			}
-		} else {
-			Modifier
-		}
 		NavigationMotionSurface(
-			modifier = Modifier
-				.then(normalFavouritesGlow)
-				.shadow(if (isMiyorareModern) if (emphasizeFavourites) 0.dp else 4.dp else 8.dp, barShape, clip = false)
-				.wrapContentWidth(),
+			modifier = Modifier.wrapContentWidth(),
 			shape = barShape,
-			color = Color(navigationBackgroundColor(effectiveColors.container, normalFavouritesGlassBrush != null, solidBackground)),
+			color = Color(effectiveColors.container),
 			contentColor = cs.onSurface,
 			border = barOutline,
 			glass = normalFavouritesGlassBrush,
@@ -433,6 +300,8 @@ internal fun NavigationMotionSurface(
 			shape = shape,
 			color = color,
 			contentColor = contentColor,
+			tonalElevation = 0.dp,
+			shadowElevation = 0.dp,
 			border = border,
 		) {
 			if (glass != null) Box(Modifier.fillMaxSize().background(glass, shape))
@@ -462,7 +331,8 @@ private fun FloatingContinueButton(
 			shape = RoundedCornerShape(if (isMiyorareModern) MiyorareVisualTokens.RADIUS_CONTROL_DP.dp else 16.dp),
 			color = container,
 			contentColor = content,
-			shadowElevation = if (isMiyorareModern) 4.dp else 8.dp,
+			tonalElevation = 0.dp,
+			shadowElevation = 0.dp,
 			modifier = Modifier
 				.size(if (isMiyorareModern) 54.dp else 56.dp)
 				.semantics { contentDescription = label },
@@ -517,57 +387,8 @@ private fun FloatingNavItem(
 	} else {
 		CircleShape
 	}
-
-	val preservesBlackIdentity = isMiyorareModern && emphasizeFavourites &&
-		colors.container == Color.Black.toArgb() &&
-		colors.selectedContainer == Color.Black.toArgb() &&
-		colors.selectedContent == Color.White.toArgb()
-	val selectedAccent = if (preservesBlackIdentity) {
-		Color(colors.selectedContainer)
-	} else {
-		Color(
-			normalFavouritesLuminousAccent(
-				MaterialTheme.colorScheme.primary.toArgb(),
-				MaterialTheme.colorScheme.secondary.toArgb(),
-			),
-		)
-	}
-	val selectedCore = if (preservesBlackIdentity) {
-		selectedAccent
-	} else {
-		Color(
-			ColorUtils.blendARGB(selectedAccent.toArgb(), Color.White.toArgb(), 0.42f),
-		)
-	}
-	val selectedChrome = if (isMiyorareModern && emphasizeFavourites && selected && showSelectionChrome) {
-		Modifier.drawBehind {
-			val radius = MiyorareFavouritesVisualSpec.BOTTOM_NAV_ITEM_RADIUS_DP.dp.toPx()
-			// Limit the bloom to 2dp outside the item, leaving space to the navbar outline.
-			drawRoundRect(
-				color = selectedAccent.copy(alpha = MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_HALO_ALPHA),
-				cornerRadius = CornerRadius(radius, radius),
-				style = Stroke(width = 4.dp.toPx()),
-			)
-			drawRoundRect(
-				color = selectedCore.copy(alpha = MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_BORDER_ALPHA),
-				cornerRadius = CornerRadius(radius, radius),
-				style = Stroke(width = 1.dp.toPx()),
-			)
-		}
-	} else {
-		Modifier
-	}
-	val selectedBrush = if (isMiyorareModern && emphasizeFavourites && selected && showSelectionChrome) {
-		Brush.horizontalGradient(
-			listOf(
-				container,
-				selectedCore.copy(alpha = MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_CENTER_ILLUMINATION_ALPHA),
-				container,
-			),
-		)
-	} else {
-		null
-	}
+	val selectedChrome = Modifier
+	val selectedBrush: Brush? = null
 
 	Box(
 		modifier = modifier

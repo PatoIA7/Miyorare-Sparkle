@@ -210,7 +210,7 @@ private fun MiyorarePreviewCard(
 ) {
     val cardShape = RoundedCornerShape(16.dp)
     val borderColor by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.30f),
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
         label = "miyorareThemePreviewBorder",
     )
     Column(
@@ -227,7 +227,7 @@ private fun MiyorarePreviewCard(
             modifier = Modifier.size(width = 96.dp, height = 112.dp),
             shape = cardShape,
             color = entry.colors.surface,
-            border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor),
+            border = if (selected) BorderStroke(1.5.dp, borderColor) else null,
         ) {
             Box(modifier = Modifier.padding(10.dp)) {
                 Text(

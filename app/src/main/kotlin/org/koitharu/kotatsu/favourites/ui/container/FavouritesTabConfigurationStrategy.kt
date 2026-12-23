@@ -194,13 +194,7 @@ internal class FavouritesTabConfigurationStrategy(
 				states,
 				intArrayOf(selectedFillColor, idleFillColor),
 			)
-			setStroke(
-				(if (modern) 0.55f else 1f) * density,
-				ColorStateList(
-					states,
-					intArrayOf(selectedStrokeColor, idleStrokeColor),
-				),
-			)
+			setStroke(0f, Color.TRANSPARENT)
 		}
 		val horizontal = ((if (modern) 1f else 4f) * density).roundToInt()
 		val vertical = ((if (modern) 3f else 4f) * density).roundToInt()

@@ -17,14 +17,12 @@ import org.koitharu.kotatsu.R
  */
 fun MaterialButtonToggleGroup.applyMangaNovelTogglePalette(palette: MiyorareViewPalette) {
 	val density = resources.displayMetrics.density
-	background = GradientDrawable(
-		GradientDrawable.Orientation.LEFT_RIGHT,
-		intArrayOf(
-			ColorUtils.blendARGB(palette.surfaceContainer, palette.primary, 0.14f),
-			ColorUtils.blendARGB(palette.surfaceContainer, palette.accent, 0.09f),
-			ColorUtils.blendARGB(palette.surfaceContainer, palette.primary, 0.06f),
-		),
-	).apply { cornerRadius = 24f * density }
+	val darkMode = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+		android.content.res.Configuration.UI_MODE_NIGHT_YES
+	background = GradientDrawable().apply {
+		setColor(if (darkMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer)
+		cornerRadius = 24f * density
+	}
 
 	val states = arrayOf(
 		intArrayOf(android.R.attr.state_checked, android.R.attr.state_enabled),

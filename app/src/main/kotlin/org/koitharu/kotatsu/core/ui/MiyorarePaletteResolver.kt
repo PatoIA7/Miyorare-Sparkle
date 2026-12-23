@@ -78,27 +78,27 @@ private fun ColorScheme.toModernVisualPalette(
 	val backgroundGradientStart: Color
 	val backgroundGradientMiddle: Color
 	val backgroundGradientEnd: Color
-	if (useAmoled) {
-		backgroundGradientStart = Color.Black
-		backgroundGradientMiddle = Color.Black
-		backgroundGradientEnd = Color.Black
+	if (useAmoled || darkTheme) {
+		backgroundGradientStart = background
+		backgroundGradientMiddle = background
+		backgroundGradientEnd = background
 	} else {
 		backgroundGradientStart = lerp(background, primaryColor, gradientStrength * 0.22f)
 		backgroundGradientMiddle = lerp(background, secondaryColor, gradientStrength * 0.12f)
 		backgroundGradientEnd = lerp(background, accentColor, gradientStrength * 0.18f)
 	}
 
-	val surfaceGradientStart = lerp(
+	val surfaceGradientStart = if (darkTheme) surfaceContainer else lerp(
 		surfaceContainer,
 		primaryColor,
 		gradientStrength * MiyorareVisualTokens.SURFACE_GRADIENT_MIX,
 	)
-	val surfaceGradientMiddle = lerp(
+	val surfaceGradientMiddle = if (darkTheme) surfaceContainer else lerp(
 		surfaceContainerHigh,
 		accentColor,
 		gradientStrength * 0.10f,
 	)
-	val surfaceGradientEnd = lerp(
+	val surfaceGradientEnd = if (darkTheme) surfaceContainer else lerp(
 		surfaceContainerHigh,
 		secondaryColor,
 		gradientStrength * 0.32f,
@@ -128,9 +128,8 @@ private fun ColorScheme.toModernVisualPalette(
 		accent = accentColor,
 		selectedSurface = selectedSurface,
 		border = borderColor,
-		borderHighlight = lerp(borderColor, secondaryColor, 0.22f + gradientStrength * 0.26f)
-			.copy(alpha = authored.borderHighlight.alpha),
-		glow = lerp(primaryColor, secondaryColor, 0.34f).copy(alpha = authored.glow.alpha),
+		borderHighlight = Color.Transparent,
+		glow = Color.Transparent,
 		chip = chipColor,
 		button = primaryColor,
 		onButton = onPrimary,
@@ -150,21 +149,53 @@ private fun ColorScheme.toModernVisualPalette(
 	)
 }
 
-/** Keep the same foundational true-black hierarchy Modern already uses in AMOLED mode. */
+/**
+ * Keep neutral dark charcoal surfaces across all Classic-derived palettes in dark mode,
+ * and preserve the true-black hierarchy when AMOLED mode is enabled.
+ */
 private fun ColorScheme.withModernAmoledFoundation(
 	darkTheme: Boolean,
 	amoled: Boolean,
 ): ColorScheme {
-	if (!darkTheme || !amoled) return this
+	if (!darkTheme) return this
+	if (amoled) {
+		return copy(
+			background = Color.Black,
+			surface = Color.Black,
+			surfaceDim = Color.Black,
+			surfaceContainerLowest = Color.Black,
+			surfaceContainerLow = Color.Black,
+			surfaceContainer = Color.Black,
+			surfaceContainerHigh = Color(0xFF141414),
+			surfaceContainerHighest = Color(0xFF1A1A1A),
+			surfaceBright = Color(0xFF222222),
+			surfaceVariant = Color(0xFF1A1A1A),
+			onBackground = Color(0xFFF2F2F2),
+			onSurface = Color(0xFFF2F2F2),
+			onSurfaceVariant = Color(0xFFB3B3B3),
+			outline = Color(0xFF2E2E2E),
+			outlineVariant = Color(0xFF262626),
+			secondaryContainer = Color(0xFF1A1A1A),
+			onSecondaryContainer = Color(0xFFE6E6E6),
+		)
+	}
 	return copy(
-		background = Color.Black,
-		surface = Color.Black,
-		surfaceDim = Color.Black,
-		surfaceContainerLowest = Color.Black,
-		surfaceContainerLow = Color.Black,
-		surfaceContainer = Color.Black,
-		surfaceContainerHigh = Color(0xFF080808),
-		surfaceContainerHighest = Color(0xFF101010),
-		surfaceBright = Color(0xFF181818),
+		background = Color(0xFF121212),
+		surface = Color(0xFF121212),
+		surfaceDim = Color(0xFF121212),
+		surfaceContainerLowest = Color(0xFF0D0D0D),
+		surfaceContainerLow = Color(0xFF161616),
+		surfaceContainer = Color(0xFF1A1A1A),
+		surfaceContainerHigh = Color(0xFF202020),
+		surfaceContainerHighest = Color(0xFF262626),
+		surfaceBright = Color(0xFF2C2C2C),
+		surfaceVariant = Color(0xFF262626),
+		onBackground = Color(0xFFF2F2F2),
+		onSurface = Color(0xFFF2F2F2),
+		onSurfaceVariant = Color(0xFFB3B3B3),
+		outline = Color(0xFF3A3A3A),
+		outlineVariant = Color(0xFF2A2A2A),
+		secondaryContainer = Color(0xFF1A1A1A),
+		onSecondaryContainer = Color(0xFFE6E6E6),
 	)
 }

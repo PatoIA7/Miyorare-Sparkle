@@ -57,19 +57,24 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 		val palette = privatePalette ?: context.miyorareViewPaletteFromPreferences() ?: return
 		val density = resources.displayMetrics.density
 		val radius = MiyorareVisualTokens.RADIUS_CONTROL_DP * density
-		val strokeWidth = density.roundToInt().coerceAtLeast(1)
+		val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+			Configuration.UI_MODE_NIGHT_YES
+		val neutralFill = if (darkTheme) Color.parseColor("#1A1A1A") else palette.surfaceContainer
+		val neutralText = if (darkTheme) Color.parseColor("#F2F2F2") else palette.onSurface
+		val neutralMuted = if (darkTheme) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant
 
 		// MainActivity already owns the blurred wallpaper. Explore must not paint a second opaque
 		// header canvas over it; only the individual controls carry glass.
 		setBackgroundColor(Color.TRANSPARENT)
 		elevation = 0f
-		val glass = palette.neonGlass()
 
 		styleContentFilter(
 			findViewById(R.id.toggle_content_filter),
-			glass = glass,
+			neutralFill = neutralFill,
+			selectedFill = ColorUtils.blendARGB(neutralFill, palette.primary, 0.22f),
+			activeText = palette.primary,
+			inactiveText = neutralMuted,
 			radius = radius.roundToInt(),
-			strokeWidth = strokeWidth,
 		)
 
 		val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -83,9 +88,8 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 			}
 		}
 		findViewById<LinearLayout>(R.id.kind_rail)?.background = GradientDrawable().apply {
-			setColor(ColorUtils.blendARGB(glass.railSurface, glass.innerHighlight, 0.10f))
+			setColor(neutralFill)
 			cornerRadius = radius
-			setStroke(strokeWidth, glass.borderStrong)
 		}
 		findViewById<TabLayout>(R.id.tabs_kind)?.apply {
 			// Expand the two reading tabs horizontally in landscape; Extensions remains independently clickable.
@@ -98,27 +102,30 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 					}
 				}
 			}
-			setSelectedTabIndicatorColor(glass.selectedBorder)
-			setTabTextColors(glass.contentMuted, glass.content)
-			setTabRippleColor(ColorStateList.valueOf(glass.glow))
+			setSelectedTabIndicatorColor(palette.primary)
+			setTabTextColors(neutralMuted, palette.primary)
+			setTabRippleColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 32)))
 			background = ColorDrawable(Color.TRANSPARENT)
 		}
 
 		findViewById<MaterialButton>(R.id.button_manage)?.apply {
 			// Extensions remains the third segment of the shared rail.
 			backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
-			setTextColor(glass.content)
-			iconTint = ColorStateList.valueOf(glass.content)
+			setTextColor(neutralText)
+			iconTint = ColorStateList.valueOf(neutralText)
 			cornerRadius = 0
 			this.strokeWidth = 0
+			this.strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
 		}
 	}
 
 	private fun styleContentFilter(
 		group: MaterialButtonToggleGroup?,
-		glass: MiyorareNeonGlassColors,
+		neutralFill: Int,
+		selectedFill: Int,
+		activeText: Int,
+		inactiveText: Int,
 		radius: Int,
-		strokeWidth: Int,
 	) {
 		if (group == null) return
 		val states = arrayOf(
@@ -129,33 +136,25 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 		val backgrounds = ColorStateList(
 			states,
 			intArrayOf(
-				glass.selectedSurface,
-				ColorUtils.setAlphaComponent(glass.surfaceStrong, 118),
-				ColorUtils.blendARGB(glass.surfaceStrong, glass.innerHighlight, 0.08f),
+				selectedFill,
+				ColorUtils.setAlphaComponent(neutralFill, 128),
+				neutralFill,
 			),
 		)
 		val textColors = ColorStateList(
 			states,
 			intArrayOf(
-				glass.content,
-				ColorUtils.setAlphaComponent(glass.contentMuted, 110),
-				glass.contentMuted,
-			),
-		)
-		val strokeColors = ColorStateList(
-			states,
-			intArrayOf(
-				glass.selectedBorder,
-				ColorUtils.setAlphaComponent(glass.borderStrong, 64),
-				glass.borderStrong,
+				activeText,
+				ColorUtils.setAlphaComponent(inactiveText, 110),
+				inactiveText,
 			),
 		)
 		for (index in 0 until group.childCount) {
 			(group.getChildAt(index) as? MaterialButton)?.apply {
 				backgroundTintList = backgrounds
 				setTextColor(textColors)
-				strokeColor = strokeColors
-				this.strokeWidth = strokeWidth
+				strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+				this.strokeWidth = 0
 				cornerRadius = radius
 				elevation = 0f
 			}

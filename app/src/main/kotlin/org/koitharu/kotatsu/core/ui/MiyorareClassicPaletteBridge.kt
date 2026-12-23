@@ -58,7 +58,7 @@ internal inline fun classicSemanticColorScheme(
 ): ColorScheme {
 	val fallback = if (darkTheme) darkColorScheme() else lightColorScheme()
 	val primary = themeColor(appcompatR.attr.colorPrimary, fallback.primary)
-	return fallback.copy(
+	val scheme = fallback.copy(
 		primary = primary,
 		onPrimary = themeColor(materialR.attr.colorOnPrimary, fallback.onPrimary),
 		primaryContainer = themeColor(materialR.attr.colorPrimaryContainer, fallback.primaryContainer),
@@ -95,6 +95,27 @@ internal inline fun classicSemanticColorScheme(
 		surfaceContainer = themeColor(materialR.attr.colorSurfaceContainer, fallback.surfaceContainer),
 		surfaceContainerHigh = themeColor(materialR.attr.colorSurfaceContainerHigh, fallback.surfaceContainerHigh),
 		surfaceContainerHighest = themeColor(materialR.attr.colorSurfaceContainerHighest, fallback.surfaceContainerHighest),
+	)
+	if (!darkTheme) return scheme
+	val isAmoled = scheme.background == Color.Black
+	return scheme.copy(
+		background = if (isAmoled) Color.Black else Color(0xFF121212),
+		surface = if (isAmoled) Color.Black else Color(0xFF121212),
+		surfaceDim = if (isAmoled) Color.Black else Color(0xFF121212),
+		surfaceContainerLowest = if (isAmoled) Color.Black else Color(0xFF0D0D0D),
+		surfaceContainerLow = if (isAmoled) Color.Black else Color(0xFF161616),
+		surfaceContainer = if (isAmoled) Color.Black else Color(0xFF1A1A1A),
+		surfaceContainerHigh = if (isAmoled) Color(0xFF141414) else Color(0xFF202020),
+		surfaceContainerHighest = if (isAmoled) Color(0xFF1A1A1A) else Color(0xFF262626),
+		surfaceBright = if (isAmoled) Color(0xFF222222) else Color(0xFF2C2C2C),
+		surfaceVariant = if (isAmoled) Color(0xFF1A1A1A) else Color(0xFF262626),
+		onBackground = Color(0xFFF2F2F2),
+		onSurface = Color(0xFFF2F2F2),
+		onSurfaceVariant = Color(0xFFB3B3B3),
+		outline = Color(0xFF3A3A3A),
+		outlineVariant = Color(0xFF2A2A2A),
+		secondaryContainer = Color(0xFF1A1A1A),
+		onSecondaryContainer = Color(0xFFE6E6E6),
 	)
 }
 

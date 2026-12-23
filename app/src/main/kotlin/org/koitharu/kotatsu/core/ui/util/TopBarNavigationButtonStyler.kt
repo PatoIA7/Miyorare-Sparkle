@@ -312,12 +312,15 @@ private fun Toolbar.findNavigationButton(): ImageButton? {
  * Opacity of the back-button circle and the action pill. Kept slightly translucent so a little of the
  * content behind the bar (e.g. a cover image) shows through, while staying legible.
  */
-private const val TONAL_SURFACE_ALPHA = 0.85f
-
-private fun Context.tonalSurfaceColor(): Int = ColorUtils.setAlphaComponent(
-	getThemeColor(materialR.attr.colorSurfaceContainer),
-	(255 * TONAL_SURFACE_ALPHA).roundToInt(),
-)
+private fun Context.tonalSurfaceColor(): Int {
+	val dark = (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+		android.content.res.Configuration.UI_MODE_NIGHT_YES
+	return if (dark) {
+		Color.parseColor("#1A1A1A")
+	} else {
+		getThemeColor(materialR.attr.colorSurfaceContainer)
+	}
+}
 
 /** Translucent circular tonal surface with a circular ripple — the navigation / close button fill. */
 private fun Context.createCircleButtonBackground(): RippleDrawable = RippleDrawable(

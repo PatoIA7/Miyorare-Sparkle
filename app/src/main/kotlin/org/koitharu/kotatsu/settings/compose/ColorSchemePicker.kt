@@ -119,10 +119,10 @@ private fun ColorSchemeCard(
 ) {
 	val cardShape = RoundedCornerShape(16.dp)
 	val borderColor by animateColorAsState(
-		targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f),
+		targetValue = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
 		label = "cardBorderColor",
 	)
-	val border = BorderStroke(if (selected) 2.dp else 1.dp, borderColor)
+	val border = if (selected) BorderStroke(1.5.dp, borderColor) else null
 
 	Column(
 		modifier = Modifier

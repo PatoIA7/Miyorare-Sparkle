@@ -32,15 +32,13 @@ fun View.applyMiyorareSharedMainChrome() {
     val density = resources.displayMetrics.density
     fun dp(value: Float) = (value * density).roundToInt()
 
-    val glass = palette.neonGlass()
     val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
         Configuration.UI_MODE_NIGHT_YES
-    val fillBase = if (darkTheme) {
-        ColorUtils.blendARGB(glass.surfaceStrong, glass.innerHighlight, 0.08f)
+    val fill = if (darkTheme) {
+        Color.parseColor("#1A1A1A")
     } else {
-        ColorUtils.blendARGB(palette.surfaceContainer, palette.primary, 0.06f)
+        palette.surfaceContainer
     }
-    val fill = ColorUtils.setAlphaComponent(fillBase, if (darkTheme) 92 else 58)
     val sideControlSize = dp(MiyorareFavouritesVisualSpec.SEARCH_SIDE_BUTTON_DP)
     val radius = dp(MiyorareFavouritesVisualSpec.SEARCH_RADIUS_DP).toFloat()
 
@@ -87,12 +85,7 @@ fun View.applyMiyorareSharedMainChrome() {
         // this Material version may leave the internal ColorStateList null until later, and its
         // setter dereferences getDefaultColor(), crashing MainActivity during startup.
         setStrokeWidth(0f)
-        foreground = createSharedMainGlassOutline(
-            glass = glass,
-            radius = radius,
-            density = density,
-            darkTheme = darkTheme,
-        )
+        foreground = null
         elevation = 0f
     }
 
@@ -108,16 +101,11 @@ fun View.applyMiyorareSharedMainChrome() {
             setInsetTop(0)
             setInsetBottom(0)
             backgroundTintList = ColorStateList.valueOf(fill)
-            iconTint = ColorStateList.valueOf(if (darkTheme) glass.content else palette.onSurface)
+            iconTint = ColorStateList.valueOf(if (darkTheme) Color.parseColor("#F2F2F2") else palette.onSurface)
             cornerRadius = radius.roundToInt()
             strokeWidth = 0
             strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-            foreground = createSharedMainGlassOutline(
-                glass = glass,
-                radius = radius,
-                density = density,
-                darkTheme = darkTheme,
-            )
+            foreground = null
             elevation = 0f
         }
     }

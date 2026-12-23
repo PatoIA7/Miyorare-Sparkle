@@ -116,7 +116,6 @@ private fun showModernCategorySetMenu(
 		setBackgroundDrawable(GradientDrawable().apply {
 			setColor(fill)
 			cornerRadius = dp(if (privateFavourites) 16 else 20).toFloat()
-			setStroke(dp(1), glass?.border ?: palette.outline)
 		})
 		setAdapter(object : BaseAdapter() {
 			override fun getCount() = sets.size + 3

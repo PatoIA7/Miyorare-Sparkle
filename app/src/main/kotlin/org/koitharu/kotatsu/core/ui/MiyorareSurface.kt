@@ -17,7 +17,7 @@ fun Modifier.miyorareSurface(
 	palette: MiyorareVisualPalette,
 	shape: Shape,
 	selectedFraction: Float = 0f,
-	drawBorder: Boolean = true,
+	drawBorder: Boolean = false,
 ): Modifier {
 	if (!palette.isModern) return this
 	val selected = selectedFraction.coerceIn(0f, 1f)
@@ -61,11 +61,6 @@ fun Modifier.miyorareAccentSurface(
 			),
 		),
 		shape = shape,
-	).border(
-		width = 1.dp,
-		color = lerp(palette.borderHighlight, palette.glow, 0.58f)
-			.copy(alpha = (palette.borderHighlight.alpha + palette.glow.alpha).coerceAtMost(1f) * safeAlpha),
-		shape = shape,
 	)
 }
 
@@ -85,10 +80,6 @@ fun Modifier.miyorareIconSurface(
 				palette.iconGradientEnd.copy(alpha = safeAlpha),
 			),
 		),
-		shape = shape,
-	).border(
-		width = 1.dp,
-		color = palette.borderHighlight.copy(alpha = palette.borderHighlight.alpha * safeAlpha),
 		shape = shape,
 	)
 }

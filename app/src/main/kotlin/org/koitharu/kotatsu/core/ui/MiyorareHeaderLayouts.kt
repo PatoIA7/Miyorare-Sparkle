@@ -387,21 +387,18 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			val toggleInset = dp(MiyorareFavouritesVisualSpec.CONTENT_TOGGLE_INSET_DP)
 			setPadding(toggleInset, toggleInset, toggleInset, toggleInset)
 			background = if (privateFavourites) {
-				GradientDrawable(
-					GradientDrawable.Orientation.LEFT_RIGHT,
-					intArrayOf(
-						ColorUtils.blendARGB(palette.surfaceContainerHigh, palette.primary, 0.20f),
-						ColorUtils.blendARGB(palette.surfaceContainer, palette.accent, 0.13f),
-						palette.surfaceContainer,
-					),
-				).apply {
+				GradientDrawable().apply {
 					cornerRadius = surfaceRadius
-					setStroke(strokeWidth, ColorUtils.setAlphaComponent(palette.outlineVariant, 126))
+					setColor(if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer)
 				}
 			} else {
-				// The wrapper owns the one glass surface, including the independent reveal target.
 				this@MiyorareFavouritesHeaderLayout.findViewById<View>(R.id.favourites_content_controls)
-					?.let { it.background = createNormalGlassSurface(glass!!, surfaceRadius, density, selected = false) }
+					?.let {
+						it.background = GradientDrawable().apply {
+							cornerRadius = surfaceRadius
+							setColor(if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer)
+						}
+					}
 				null
 			}
 			val states = arrayOf(
@@ -415,7 +412,11 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 					if (privateFavourites) {
 						ColorUtils.blendARGB(palette.primaryContainer, palette.primary, 0.16f)
 					} else {
-						glass!!.selectedSurface
+						ColorUtils.blendARGB(
+							if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer,
+							palette.primary,
+							0.24f,
+						)
 					},
 					ColorUtils.setAlphaComponent(palette.surfaceContainerHigh, 150),
 					Color.TRANSPARENT,
@@ -424,35 +425,24 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			val text = ColorStateList(
 				states,
 				intArrayOf(
-					if (privateFavourites) palette.onPrimaryContainer else glass!!.content,
+					if (privateFavourites) palette.onPrimaryContainer else palette.primary,
 					ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 110),
-					if (privateFavourites) palette.onSurfaceVariant else glass!!.contentMuted,
+					if (isNightMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
 				),
 			)
 			for (index in 0 until childCount) {
 				(getChildAt(index) as? MaterialButton)?.apply {
 					setTextColor(text)
 					cornerRadius = controlRadius
-					if (privateFavourites) {
-						backgroundTintList = fills
-						this.strokeWidth = 0
-					} else {
-						// One stateful background owns the selected fill + crisp edge + soft halo.
-						// Do not layer a second Material stroke/foreground over it.
-						backgroundTintList = null
-						background = createNormalContentToggleBackground(
-							glass = glass!!,
-							radius = controlRadius.toFloat(),
-						)
-						iconTint = text
-						this.strokeWidth = 0
-						strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-						foreground = null
-						insetTop = 0
-						insetBottom = 0
-						stateListAnimator = null
-						elevation = 0f
-					}
+					backgroundTintList = fills
+					iconTint = text
+					this.strokeWidth = 0
+					strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+					foreground = null
+					insetTop = 0
+					insetBottom = 0
+					stateListAnimator = null
+					elevation = 0f
 				}
 			}
 		}
@@ -460,38 +450,20 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		findViewById<TabLayout>(R.id.tabs)?.apply {
 			setSelectedTabIndicatorColor(Color.TRANSPARENT)
 			setTabTextColors(
-				if (privateFavourites) {
-					if (useLightHeroForeground) ColorUtils.setAlphaComponent(Color.WHITE, 218)
-					else ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 216)
-				} else {
-					glass!!.contentMuted
-				},
-				if (privateFavourites) {
-					if (useLightHeroForeground) Color.WHITE else palette.primary
-				} else {
-					glass!!.content
-				},
+				if (isNightMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
+				palette.primary,
 			)
 			setTabRippleColor(
 				ColorStateList.valueOf(
-					if (privateFavourites) ColorUtils.setAlphaComponent(palette.primary, 28) else glass!!.glow,
+					ColorUtils.setAlphaComponent(palette.primary, 28),
 				),
 			)
 		}
 
-		// One rail owns the glass. The Set is context; only the destination carries selection.
-		findViewById<View>(R.id.category_navigation_row)?.background = if (privateFavourites) {
-			GradientDrawable().apply {
-				cornerRadius = surfaceRadius
-				setColor(ColorUtils.blendARGB(palette.surfaceContainer, palette.primary, 0.12f))
-				setStroke(strokeWidth, ColorUtils.setAlphaComponent(palette.outlineVariant, 126))
-			}
-		} else {
-			GradientDrawable().apply {
-				cornerRadius = surfaceRadius
-				setColor(palette.favouritesControlFill(privateFavourites = false))
-				setStroke(strokeWidth, glass!!.border)
-			}
+		// Clean solid neutral charcoal rail with zero outline border.
+		findViewById<View>(R.id.category_navigation_row)?.background = GradientDrawable().apply {
+			cornerRadius = surfaceRadius
+			setColor(if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer)
 		}
 		findViewById<android.widget.TextView>(R.id.button_category_set)?.apply {
 			val content = if (privateFavourites) palette.onSurfaceVariant else Color.WHITE
@@ -851,6 +823,10 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				endFrame?.layoutParams = params
 			}
 		}
+		val darkMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+			Configuration.UI_MODE_NIGHT_YES
+		val neutralFill = if (darkMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer
+		val neutralIcon = if (darkMode) Color.parseColor("#F2F2F2") else palette.onSurface
 		searchBar?.apply {
 			val visualHeight = dp(MiyorareFavouritesVisualSpec.SEARCH_VISUAL_HEIGHT_DP)
 			(layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
@@ -867,11 +843,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				layoutParams = layoutParams.apply { height = visualHeight }
 			}
 			minimumHeight = visualHeight
-			foreground = createNormalGlassOutline(
-				glass = glass,
-				radius = dp(MiyorareFavouritesVisualSpec.SEARCH_RADIUS_DP).toFloat(),
-				density = density,
-			)
+			foreground = null
 			elevation = 0f
 		}
 		for (id in intArrayOf(R.id.button_settings, R.id.button_overflow)) {
@@ -884,11 +856,11 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				}
 				minimumWidth = visualSize
 				minimumHeight = visualSize
-				backgroundTintList = ColorStateList.valueOf(headerGlassFill)
-				iconTint = ColorStateList.valueOf(glass.content)
+				backgroundTintList = ColorStateList.valueOf(neutralFill)
+				iconTint = ColorStateList.valueOf(neutralIcon)
 				cornerRadius = dp(MiyorareFavouritesVisualSpec.SEARCH_RADIUS_DP)
-				strokeWidth = dp(1f).coerceAtLeast(1)
-				strokeColor = ColorStateList.valueOf(glass.border)
+				strokeWidth = 0
+				strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
 				foreground = null
 				elevation = 0f
 			}
@@ -1030,7 +1002,6 @@ class MiyorareDetailsHeaderAppBarLayout @JvmOverloads constructor(
 			}.padding
 			val background = GradientDrawable(orientation, colors).apply {
 				cornerRadius = density * roundness
-				setStroke(density.roundToInt().coerceAtLeast(1), material.edge.toArgb())
 			}
 			child.background = if (child is ImageButton) RippleDrawable(
 				ColorStateList.valueOf(material.accent.copy(alpha = 0.22f).toArgb()), background, null,
@@ -1089,15 +1060,9 @@ class MiyorareDetailsHeaderAppBarLayout @JvmOverloads constructor(
 		density: Float,
 	) {
 		fun dp(value: Float) = (value * density).roundToInt()
-		val stroke = dp(1f).coerceAtLeast(1)
-		val glowAlpha = Color.alpha(palette.glow)
-		val isFullEffect = glowAlpha >= 64
-		val isBalancedEffect = !isFullEffect && glowAlpha >= 30
-		val toolbarAccent = if (isFullEffect) {
-			ColorUtils.blendARGB(palette.primary, palette.secondary, 0.28f)
-		} else {
-			palette.primary
-		}
+		val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+			Configuration.UI_MODE_NIGHT_YES
+		val neutralFill = if (darkTheme) Color.parseColor("#1A1A1A") else palette.surfaceContainerHigh
 		val navigationButton = (0 until toolbar.childCount)
 			.map { toolbar.getChildAt(it) }
 			.filterIsInstance<ImageButton>()
@@ -1105,18 +1070,9 @@ class MiyorareDetailsHeaderAppBarLayout @JvmOverloads constructor(
 		navigationButton?.apply {
 			background = GradientDrawable().apply {
 				shape = GradientDrawable.OVAL
-				val fill = ColorUtils.blendARGB(
-					palette.surfaceContainerHigh,
-					toolbarAccent,
-					if (isFullEffect) 0.045f else if (isBalancedEffect) 0.018f else 0.008f,
-				)
-				setColor(ColorUtils.setAlphaComponent(fill, if (isFullEffect) 204 else if (isBalancedEffect) 196 else 188))
-				setStroke(
-					stroke,
-					ColorUtils.setAlphaComponent(toolbarAccent, if (isFullEffect) 156 else if (isBalancedEffect) 118 else 86),
-				)
+				setColor(neutralFill)
 			}
-			elevation = dp(if (isFullEffect) 7f else if (isBalancedEffect) 4f else 2f).toFloat()
+			elevation = 0f
 			layoutParams = layoutParams.apply {
 				width = dp(48f)
 				height = dp(48f)
@@ -1130,19 +1086,10 @@ class MiyorareDetailsHeaderAppBarLayout @JvmOverloads constructor(
 			.firstOrNull()
 		actionMenu?.apply {
 			background = GradientDrawable().apply {
-				val fill = ColorUtils.blendARGB(
-					palette.surfaceContainerHigh,
-					toolbarAccent,
-					if (isFullEffect) 0.040f else if (isBalancedEffect) 0.016f else 0.008f,
-				)
-				setColor(ColorUtils.setAlphaComponent(fill, if (isFullEffect) 204 else if (isBalancedEffect) 198 else 190))
+				setColor(neutralFill)
 				cornerRadius = dp(24f).toFloat()
-				setStroke(
-					stroke,
-					ColorUtils.setAlphaComponent(toolbarAccent, if (isFullEffect) 148 else if (isBalancedEffect) 108 else 78),
-				)
 			}
-			elevation = dp(if (isFullEffect) 7f else if (isBalancedEffect) 4f else 2f).toFloat()
+			elevation = 0f
 			minimumHeight = dp(48f)
 			setPadding(dp(4f), 0, dp(4f), 0)
 		}

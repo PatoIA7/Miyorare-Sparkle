@@ -135,59 +135,18 @@ private fun ChipsView.applyMiyorareFavouritesQuickFilterStyle(
 	children.forEachIndexed { index, child ->
 		val chip = child as? Chip ?: return@forEachIndexed
 		val selected = chip.isChecked
-		val container = if (normalNeon && glass != null) {
-			val glassBase = if (selected) {
-				ColorUtils.blendARGB(glass.selectedSurface, glass.innerHighlight, 0.18f)
-			} else {
-				ColorUtils.blendARGB(glass.surfaceStrong, glass.innerHighlight, 0.10f)
-			}
-			if (subtleGlassFill) {
-				// Modern quick filters should read as one glass control, not a filled chip
-				// nested inside the neon chrome. Light mode uses an especially quiet tint because
-				// the bright wallpaper already supplies separation; dark mode can carry a little
-				// more glass density without turning into a second inner pill.
-				val tintAlpha = when {
-					darkTheme && selected -> 0.16f
-					darkTheme -> 0.10f
-					selected -> 0.12f
-					else -> 0.08f
-				}
-				ColorUtils.setAlphaComponent(
-					glassBase,
-					(tintAlpha * 255f).roundToInt().coerceIn(0, 255),
-				)
-			} else {
-				glassBase
-			}
+		val container = if (darkTheme) {
+			val base = Color.parseColor("#1A1A1A")
+			if (selected) ColorUtils.blendARGB(base, primary, 0.22f) else base
 		} else if (selected) {
-			ColorUtils.blendARGB(surfaceHigh, primary, MiyorareVisualTokens.ACTIVE_GRADIENT_MIX * 0.34f)
+			ColorUtils.blendARGB(surfaceHigh, primary, 0.16f)
 		} else {
-			ColorUtils.blendARGB(surface, primary, MiyorareVisualTokens.GLOW_ALPHA_LIGHT * 0.75f)
+			surface
 		}
-		val stroke = if (normalNeon && glass != null) {
-			if (selected) glass.selectedBorder else glass.borderStrong
-		} else {
-			val strokeBase = if (selected) primary else outline
-			val strokeAlpha = if (selected) {
-				MiyorareVisualTokens.BORDER_ALPHA_BALANCED * 0.66f
-			} else {
-				MiyorareVisualTokens.BORDER_ALPHA_LIGHT * 0.85f
-			}
-			ColorUtils.setAlphaComponent(
-				strokeBase,
-				(strokeAlpha * 255f).toInt().coerceIn(0, 255),
-			)
-		}
-		val contentColor = if (normalNeon && glass != null) {
-			if (darkTheme) {
-				if (selected) glass.content else glass.contentMuted
-			} else if (selected) {
-				ColorUtils.blendARGB(onSurface, primary, 0.26f)
-			} else {
-				onSurfaceVariant
-			}
+		val contentColor = if (darkTheme) {
+			if (selected) primary else Color.parseColor("#E6E6E6")
 		} else if (selected) {
-			ColorUtils.blendARGB(onSurface, primary, 0.32f)
+			ColorUtils.blendARGB(onSurface, primary, 0.26f)
 		} else {
 			onSurfaceVariant
 		}
@@ -205,53 +164,16 @@ private fun ChipsView.applyMiyorareFavouritesQuickFilterStyle(
 			if (normalNeon) MiyorareFavouritesVisualSpec.QUICK_FILTER_TEXT_SP else 13f,
 		)
 		chip.chipBackgroundColor = ColorStateList.valueOf(container)
-		if (normalNeon && glass != null) {
-			// Material owns the fill only; one foreground chrome owns both halo and crisp edge.
-			// This avoids the old double-outline stack while keeping a single luminous perimeter
-			// for Favourites, Updates, History and Feed quick filters.
-			chip.chipStrokeWidth = 0f
-			chip.chipStrokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-			chip.foreground = if (flatFavouritesChrome) {
-				// Favourites actions are independent capsules: use a single border, no stacked halo.
-				GradientDrawable().apply {
-					setColor(Color.TRANSPARENT)
-					cornerRadius = controlRadius
-					val edge = if (selected) glass.selectedBorder else glass.border
-					val strength = if (selected) 0.74f else 0.78f
-					setStroke(
-						density.roundToInt().coerceAtLeast(1),
-						ColorUtils.setAlphaComponent(edge, (Color.alpha(edge) * strength).roundToInt()),
-					)
-				}
-			} else {
-				createMiyorareFavouritesActionChrome(
-					glass = glass,
-					radius = controlRadius,
-					density = density,
-					selected = selected,
-					darkTheme = darkTheme,
-				)
-			}
-		} else {
-			chip.chipStrokeWidth = density * if (selected) 0.75f else 0.6f
-			chip.chipStrokeColor = ColorStateList.valueOf(stroke)
-			chip.foreground = null
-		}
+		chip.chipStrokeWidth = 0f
+		chip.chipStrokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+		chip.foreground = null
 		chip.setTextColor(contentColor)
 		chip.tintInlineCounters(contentColor)
 		chip.chipIconTint = ColorStateList.valueOf(contentColor)
 		chip.closeIconTint = ColorStateList.valueOf(contentColor)
 		chip.rippleColor = ColorStateList.valueOf(
-			if (normalNeon && glass != null) {
-				glass.glow
-			} else {
-				ColorUtils.setAlphaComponent(
-					primary,
-					(MiyorareVisualTokens.GLOW_ALPHA_BALANCED * 0.80f * 255f).toInt(),
-				)
-			},
+			ColorUtils.setAlphaComponent(primary, 32),
 		)
-		// Avoid black Material elevation shadows; the luminous alpha stroke carries depth.
 		chip.elevation = 0f
 	}
 }

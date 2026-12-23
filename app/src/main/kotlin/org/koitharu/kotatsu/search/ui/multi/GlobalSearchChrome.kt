@@ -31,7 +31,6 @@ internal class GlobalSearchChrome(private val view: View) {
 	val muted = palette?.onSurfaceVariant ?: color(materialR.attr.colorOnSurfaceVariant)
 	private val surface = palette?.surface ?: color(materialR.attr.colorSurface)
 	private val card = palette?.surfaceContainer ?: color(materialR.attr.colorSurfaceContainer)
-	private val outline = palette?.outlineVariant ?: color(materialR.attr.colorOutlineVariant)
 	private val selected = palette?.primaryContainer ?: color(materialR.attr.colorPrimaryContainer)
 	private val onSelected = palette?.onPrimaryContainer ?: color(materialR.attr.colorOnPrimaryContainer)
 	private val error = color(appcompatR.attr.colorError)
@@ -45,24 +44,19 @@ internal class GlobalSearchChrome(private val view: View) {
 			if (border != null) setStroke(stroke, border)
 		}
 
-	fun headerBackground() = shape(
-		ColorUtils.blendARGB(card, primary, 0.04f), outline, MiyorareVisualTokens.RADIUS_CARD_DP,
-	)
+	fun headerBackground() = shape(card, null, MiyorareVisualTokens.RADIUS_CARD_DP)
 
 	fun iconBackground() = shape(
 		ColorUtils.blendARGB(card, primary, 0.12f), null, MiyorareVisualTokens.RADIUS_SMALL_DP,
 	)
 
-	fun toolbarBackground() = GradientDrawable(
-		GradientDrawable.Orientation.TL_BR,
-		intArrayOf(surface, ColorUtils.blendARGB(surface, primary, 0.08f)),
-	)
+	fun toolbarBackground() = GradientDrawable().apply { setColor(surface) }
 
-	fun languageBackground() = shape(surface, outline, MiyorareVisualTokens.RADIUS_SMALL_DP)
+	fun languageBackground() = shape(surface, null, MiyorareVisualTokens.RADIUS_SMALL_DP)
 
 	fun countBackground(active: Boolean) = shape(
-		if (active) ColorUtils.blendARGB(card, primary, 0.09f) else surface,
-		if (active) ColorUtils.blendARGB(outline, primary, 0.45f) else outline,
+		if (active) ColorUtils.blendARGB(card, primary, 0.18f) else surface,
+		null,
 		MiyorareVisualTokens.RADIUS_SMALL_DP,
 	)
 
@@ -74,16 +68,15 @@ internal class GlobalSearchChrome(private val view: View) {
 
 	fun statusBackground(status: SearchSourceStatus) = shape(
 		if (status == SearchSourceStatus.COMPLETE) selected else surface,
-		if (status == SearchSourceStatus.ERROR) error else null,
+		null,
 		MiyorareVisualTokens.RADIUS_SMALL_DP,
 	)
 
 	fun styleSegments(group: MaterialButtonToggleGroup) {
 		if (palette == null) return
-		// Keep the XML outline geometry, selection, icons and equal-width layout.
 		(group.background.mutate() as? GradientDrawable)?.apply {
 			setColor(card)
-			setStroke(stroke, outline)
+			setStroke(0, android.graphics.Color.TRANSPARENT)
 		}
 		val states = arrayOf(
 			intArrayOf(-android.R.attr.state_enabled),
@@ -118,9 +111,9 @@ internal class GlobalSearchChrome(private val view: View) {
 
 	fun styleMore(button: MaterialButton) {
 		button.cornerRadius = dp(MiyorareVisualTokens.RADIUS_CONTROL_DP)
-		button.strokeWidth = stroke
-		button.strokeColor = ColorStateList.valueOf(ColorUtils.blendARGB(outline, primary, 0.55f))
-		button.backgroundTintList = ColorStateList.valueOf(ColorUtils.blendARGB(card, primary, 0.08f))
+		button.strokeWidth = 0
+		button.strokeColor = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
+		button.backgroundTintList = ColorStateList.valueOf(card)
 		button.setTextColor(primary)
 		button.iconTint = ColorStateList.valueOf(primary)
 	}
@@ -128,9 +121,9 @@ internal class GlobalSearchChrome(private val view: View) {
 	fun styleChip(chip: Chip, emphasized: Boolean = false) {
 		val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
 		chip.chipBackgroundColor = ColorStateList(states, intArrayOf(selected, card))
-		chip.chipStrokeWidth = stroke.toFloat()
-		chip.chipStrokeColor = ColorStateList(states, intArrayOf(primary, if (emphasized) primary else outline))
-		chip.setTextColor(ColorStateList(states, intArrayOf(onSelected, onSurface)))
+		chip.chipStrokeWidth = 0f
+		chip.chipStrokeColor = ColorStateList.valueOf(android.graphics.Color.TRANSPARENT)
+		chip.setTextColor(ColorStateList(states, intArrayOf(onSelected, if (emphasized) primary else onSurface)))
 		chip.chipIconTint = ColorStateList(states, intArrayOf(onSelected, primary))
 		chip.shapeAppearanceModel = chip.shapeAppearanceModel.toBuilder()
 			.setAllCornerSizes(MiyorareVisualTokens.RADIUS_CONTROL_DP * density)

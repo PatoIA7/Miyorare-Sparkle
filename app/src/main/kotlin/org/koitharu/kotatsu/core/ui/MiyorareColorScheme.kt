@@ -154,12 +154,12 @@ fun miyorareThemeColors(
 	val border: Color
 	val chip: Color
 	if (darkTheme) {
-		val background = if (useAmoled) Color.Black else lerp(Color(0xFF0B0B10), primary, tint * 0.10f)
-		val surface = if (useAmoled) Color.Black else lerp(Color(0xFF121218), primary, tint * 0.14f)
-		val surfaceVariant = lerp(Color(0xFF202028), secondary, tint * 0.18f)
-		selectedSurface = lerp(Color(0xFF24212A), primary, 0.25f + tint * 0.20f)
-		chip = lerp(Color(0xFF18181F), secondary, 0.09f + tint * 0.17f)
-		border = lerp(Color(0xFF6E6A74), primary, tint * 0.25f)
+		val background = if (useAmoled) Color.Black else Color(0xFF121212)
+		val surface = if (useAmoled) Color.Black else Color(0xFF121212)
+		val surfaceVariant = Color(0xFF222222)
+		selectedSurface = lerp(Color(0xFF202020), primary, 0.25f + tint * 0.20f)
+		chip = Color(0xFF1A1A1A)
+		border = Color(0xFF2E2E2E)
 		colorScheme = darkColorScheme(
 			primary = primary,
 			onPrimary = bestContentColor(primary),
@@ -168,19 +168,19 @@ fun miyorareThemeColors(
 			secondary = secondary,
 			onSecondary = bestContentColor(secondary),
 			secondaryContainer = chip,
-			onSecondaryContainer = bestContentColor(chip),
+			onSecondaryContainer = Color(0xFFE6E6E6),
 			tertiary = accent,
 			onTertiary = bestContentColor(accent),
 			background = background,
-			onBackground = Color(0xFFF7F5F8),
+			onBackground = Color(0xFFF2F2F2),
 			surface = surface,
-			onSurface = Color(0xFFF5F3F6),
+			onSurface = Color(0xFFF2F2F2),
 			surfaceVariant = surfaceVariant,
-			onSurfaceVariant = Color(0xFFCEC9D1),
+			onSurfaceVariant = Color(0xFFB3B3B3),
 			outline = border,
-			outlineVariant = lerp(Color(0xFF38343D), primary, tint * 0.13f),
-			surfaceContainer = if (useAmoled) Color.Black else lerp(Color(0xFF16151B), primary, tint * 0.12f),
-			surfaceContainerHigh = if (useAmoled) Color(0xFF080808) else lerp(Color(0xFF1D1B22), secondary, tint * 0.16f),
+			outlineVariant = Color(0xFF262626),
+			surfaceContainer = if (useAmoled) Color.Black else Color(0xFF1A1A1A),
+			surfaceContainerHigh = if (useAmoled) Color(0xFF141414) else Color(0xFF202020),
 		)
 	} else {
 		val background = lerp(Color(0xFFFAF9FC), primary, tint * 0.045f)
@@ -216,26 +216,26 @@ fun miyorareThemeColors(
 	val backgroundGradientStart: Color
 	val backgroundGradientMiddle: Color
 	val backgroundGradientEnd: Color
-	if (useAmoled) {
-		backgroundGradientStart = Color.Black
-		backgroundGradientMiddle = Color.Black
-		backgroundGradientEnd = Color.Black
+	if (useAmoled || darkTheme) {
+		backgroundGradientStart = colorScheme.background
+		backgroundGradientMiddle = colorScheme.background
+		backgroundGradientEnd = colorScheme.background
 	} else {
 		backgroundGradientStart = lerp(colorScheme.background, primary, gradientStrength * 0.22f)
 		backgroundGradientMiddle = lerp(colorScheme.background, secondary, gradientStrength * 0.12f)
 		backgroundGradientEnd = lerp(colorScheme.background, accent, gradientStrength * 0.18f)
 	}
-	val surfaceGradientStart = lerp(
+	val surfaceGradientStart = if (darkTheme) colorScheme.surfaceContainer else lerp(
 		colorScheme.surfaceContainer,
 		primary,
 		gradientStrength * MiyorareVisualTokens.SURFACE_GRADIENT_MIX,
 	)
-	val surfaceGradientMiddle = lerp(
+	val surfaceGradientMiddle = if (darkTheme) colorScheme.surfaceContainer else lerp(
 		colorScheme.surfaceContainerHigh,
 		accent,
 		gradientStrength * 0.10f,
 	)
-	val surfaceGradientEnd = lerp(
+	val surfaceGradientEnd = if (darkTheme) colorScheme.surfaceContainer else lerp(
 		colorScheme.surfaceContainerHigh,
 		secondary,
 		gradientStrength * 0.32f,
@@ -254,8 +254,8 @@ fun miyorareThemeColors(
 	val accentGradientEnd = lerp(secondary, accent, 0.12f + gradientStrength * 0.40f)
 	val activeGradientStart = lerp(primary, secondary, gradientStrength * MiyorareVisualTokens.ACTIVE_GRADIENT_MIX)
 	val activeGradientEnd = lerp(secondary, accent, 0.08f + gradientStrength * 0.44f)
-	val borderHighlight = lerp(border, secondary, 0.22f + gradientStrength * 0.26f).copy(alpha = borderAlpha)
-	val glow = lerp(primary, secondary, 0.34f).copy(alpha = glowAlpha)
+	val borderHighlight = Color.Transparent
+	val glow = Color.Transparent
 
 	return MiyorareThemeColors(
 		colorScheme = colorScheme,

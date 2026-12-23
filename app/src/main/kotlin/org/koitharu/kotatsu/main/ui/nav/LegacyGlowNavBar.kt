@@ -97,128 +97,22 @@ fun LegacyGlowNavBar(
 	val barShape = RoundedCornerShape(
 		if (emphasizeFavourites) MiyorareFavouritesVisualSpec.BOTTOM_NAV_RADIUS_DP.dp else 30.dp,
 	)
-	val darkNavyBase = if (preservesBlackIdentity) {
-		Color.Black.toArgb()
-	} else if (lightMode) {
-		ColorUtils.blendARGB(Color.White.toArgb(), luminousAccent.toArgb(), LIGHT_NAV_BASE_ACCENT_MIX)
+	val barContainer = if (lightMode) {
+		Color(0xFFF2F2F2)
 	} else {
-		ColorUtils.blendARGB(
-			Color.Black.toArgb(),
-			luminousAccent.toArgb(),
-			0.30f,
-		)
-	}
-	val favouritesBase = ColorUtils.blendARGB(
-		darkNavyBase,
-		luminousAccent.toArgb(),
-		MiyorareFavouritesVisualSpec.BOTTOM_NAV_BASE_ACCENT_MIX,
-	)
-	val barContainer = Color(
-		when {
-			preservesBlackIdentity -> Color.Black.toArgb()
-			emphasizeFavourites -> ColorUtils.setAlphaComponent(
-				favouritesBase,
-				MiyorareFavouritesVisualSpec.BOTTOM_NAV_CONTAINER_ALPHA,
-			)
-			else -> ColorUtils.blendARGB(colors.container, accent.toArgb(), BAR_ACCENT_MIX)
-		},
-	)
-	val favouritesGlass = if (emphasizeFavourites) {
-		if (preservesBlackIdentity) {
-			Brush.linearGradient(listOf(Color.Black, Color.Black))
-		} else {
-			Brush.linearGradient(
-				listOf(
-					Color(
-						ColorUtils.setAlphaComponent(
-							ColorUtils.blendARGB(
-								darkNavyBase,
-								luminousAccent.toArgb(),
-								MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_START_ACCENT_MIX,
-							),
-							MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_START_ALPHA,
-						),
-					),
-					Color(
-						ColorUtils.setAlphaComponent(
-							ColorUtils.blendARGB(
-								darkNavyBase,
-								luminousAccent.toArgb(),
-								MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_CENTER_ACCENT_MIX,
-							),
-							MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_CENTER_ALPHA,
-						),
-					),
-					Color(
-						ColorUtils.setAlphaComponent(
-							ColorUtils.blendARGB(
-								darkNavyBase,
-								luminousAccent.toArgb(),
-								MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_END_ACCENT_MIX,
-							),
-							MiyorareFavouritesVisualSpec.BOTTOM_NAV_GRADIENT_END_ALPHA,
-						),
-					),
-				),
-			)
-		}
-	} else null
-	val barCore = when {
-		preservesBlackIdentity -> Color.Black
-		emphasizeFavourites -> if (lightMode) {
-			luminousAccent
-		} else {
-			Color(ColorUtils.blendARGB(luminousAccent.toArgb(), Color.White.toArgb(), 0.28f))
-		}
-		else -> accent
+		Color(0xFF141414)
 	}
 
-	// Legacy mode keeps the labelled layout while supporting the fixed fifth Reader Journey item. The renderer
-	// owns its own glass treatment; callers only select whether Favourites emphasis is active.
 	Box(
-		modifier = modifier
-			.then(
-				if (emphasizeFavourites) {
-					Modifier.drawBehind {
-						val radius = MiyorareFavouritesVisualSpec.BOTTOM_NAV_RADIUS_DP.dp.toPx()
-						drawRoundRect(
-							color = luminousAccent.copy(alpha = if (lightMode) LIGHT_NAV_OUTER_GLOW_ALPHA else MiyorareFavouritesVisualSpec.BOTTOM_NAV_OUTER_GLOW_ALPHA),
-							cornerRadius = CornerRadius(radius, radius),
-							style = Stroke(width = 12.dp.toPx()),
-						)
-						drawRoundRect(
-							color = luminousAccent.copy(alpha = if (lightMode) LIGHT_NAV_MID_GLOW_ALPHA else MiyorareFavouritesVisualSpec.BOTTOM_NAV_MID_GLOW_ALPHA),
-							cornerRadius = CornerRadius(radius, radius),
-							style = Stroke(width = 6.5.dp.toPx()),
-						)
-						drawRoundRect(
-							color = luminousAccent.copy(alpha = if (lightMode) LIGHT_NAV_NEAR_GLOW_ALPHA else MiyorareFavouritesVisualSpec.BOTTOM_NAV_NEAR_GLOW_ALPHA),
-							cornerRadius = CornerRadius(radius, radius),
-							style = Stroke(width = 2.dp.toPx()),
-						)
-					}
-				} else {
-					Modifier.background(accent.copy(alpha = BAR_GLOW_ALPHA), barShape)
-				},
-			)
-			.padding(2.dp),
+		modifier = modifier.padding(2.dp),
 	) {
 		NavigationMotionSurface(
 			modifier = Modifier.fillMaxWidth(),
 			shape = barShape,
-			color = Color(navigationBackgroundColor(barContainer.toArgb(), favouritesGlass != null, solidBackground)),
+			color = barContainer,
 			contentColor = MaterialTheme.colorScheme.onSurface,
-			border = BorderStroke(
-				1.dp,
-				barCore.copy(
-					alpha = when {
-						emphasizeFavourites && lightMode -> LIGHT_NAV_BORDER_ALPHA
-						emphasizeFavourites -> MiyorareFavouritesVisualSpec.BOTTOM_NAV_BORDER_ALPHA
-						else -> BAR_BORDER_ALPHA
-					},
-				),
-			),
-			glass = favouritesGlass,
+			border = null,
+			glass = null,
 		) {
 			Row(
 				modifier = Modifier
@@ -291,52 +185,20 @@ private fun LegacyGlowNavItem(
 		colors.selectedContainer == Color.Black.toArgb() &&
 		colors.selectedContent == Color.White.toArgb()
 	val selectedContainer = if (preservesBlackIdentity) {
-		Color.Black
-	} else if (emphasizeFavourites) {
-		val selectedBase = if (lightMode) {
-			ColorUtils.blendARGB(Color.White.toArgb(), accent.toArgb(), LIGHT_NAV_SELECTED_ACCENT_MIX)
-		} else {
-			val selectedDark = ColorUtils.blendARGB(
-				Color.Black.toArgb(),
-				accent.toArgb(),
-				0.30f,
-			)
-			ColorUtils.blendARGB(
-				selectedDark,
-				accent.toArgb(),
-				MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_ACCENT_MIX,
-			)
-		}
-		Color(
-			ColorUtils.setAlphaComponent(
-				selectedBase,
-				MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_ALPHA,
-			),
-		)
+		Color(0xFF242424)
 	} else {
 		Color(
 			ColorUtils.blendARGB(
-				colors.container,
+				if (lightMode) Color(0xFFF2F2F2).toArgb() else Color(0xFF141414).toArgb(),
 				accent.toArgb(),
-				SELECTED_ACCENT_MIX,
+				if (lightMode) 0.16f else 0.22f,
 			),
 		)
 	}
 	val content = when {
 		preservesBlackIdentity -> Color.White
-		selected && emphasizeFavourites && lightMode -> accent
-		selected && emphasizeFavourites -> Color.White
 		selected -> accent
-		emphasizeFavourites && lightMode -> Color(colors.unselectedContent).copy(alpha = LIGHT_NAV_INACTIVE_CONTENT_ALPHA)
-		emphasizeFavourites -> Color.White.copy(alpha = MiyorareFavouritesVisualSpec.BOTTOM_NAV_INACTIVE_CONTENT_ALPHA)
-		else -> Color(colors.unselectedContent)
-	}
-	val selectedCore = when {
-		preservesBlackIdentity -> Color.Black
-		lightMode && emphasizeFavourites -> Color(
-			ColorUtils.blendARGB(Color.White.toArgb(), accent.toArgb(), LIGHT_NAV_SELECTED_CORE_MIX),
-		)
-		else -> Color(ColorUtils.blendARGB(accent.toArgb(), Color.White.toArgb(), 0.42f))
+		else -> if (lightMode) Color(0xFF6B6B6B) else Color(0xFF9E9E9E)
 	}
 
 	Box(
@@ -344,13 +206,6 @@ private fun LegacyGlowNavItem(
 			.height(
 				if (emphasizeFavourites) MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_HEIGHT_DP.dp
 				else itemHeight + 6.dp,
-			)
-			.then(
-				if (selected && showSelectionChrome && !emphasizeFavourites) {
-					Modifier.background(accent.copy(alpha = SELECTED_GLOW_ALPHA), itemShape)
-				} else {
-					Modifier
-				},
 			)
 			.combinedClickable(onClick = onClick, onLongClick = onLongClick)
 			.semantics {
@@ -361,56 +216,13 @@ private fun LegacyGlowNavItem(
 			.padding(3.dp),
 		contentAlignment = Alignment.Center,
 	) {
-		val selectedBrush = if (selected && showSelectionChrome && emphasizeFavourites) {
-			Brush.horizontalGradient(
-				listOf(
-					selectedContainer,
-					selectedCore.copy(alpha = MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_CENTER_ILLUMINATION_ALPHA),
-					selectedContainer,
-				),
-			)
-		} else {
-			null
-		}
 		Box(
 			modifier = Modifier
 				.fillMaxWidth()
 				.height(itemHeight)
 				.then(
-					if (selected && showSelectionChrome && emphasizeFavourites) {
-						Modifier
-							.drawBehind {
-								val radius = MiyorareFavouritesVisualSpec.BOTTOM_NAV_ITEM_RADIUS_DP.dp.toPx()
-								drawRoundRect(
-									color = accent.copy(alpha = MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_HALO_ALPHA),
-									cornerRadius = CornerRadius(radius, radius),
-									style = Stroke(width = 12.dp.toPx()),
-								)
-								drawRoundRect(
-									color = accent.copy(alpha = MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_MID_HALO_ALPHA),
-									cornerRadius = CornerRadius(radius, radius),
-									style = Stroke(width = 6.5.dp.toPx()),
-								)
-								drawRoundRect(
-									color = accent.copy(alpha = MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_NEAR_HALO_ALPHA),
-									cornerRadius = CornerRadius(radius, radius),
-									style = Stroke(width = 2.2.dp.toPx()),
-								)
-								drawRoundRect(
-									color = selectedCore.copy(alpha = MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_BORDER_ALPHA),
-									cornerRadius = CornerRadius(radius, radius),
-									style = Stroke(width = 1.dp.toPx()),
-								)
-							}
-							.then(Modifier.background(checkNotNull(selectedBrush), itemShape))
-					} else if (selected && showSelectionChrome) {
-						Modifier
-							.background(selectedContainer, itemShape)
-							.border(
-								1.dp,
-								accent.copy(alpha = SELECTED_BORDER_ALPHA),
-								itemShape,
-							)
+					if (selected && showSelectionChrome) {
+						Modifier.background(selectedContainer, itemShape)
 					} else {
 						Modifier
 					},
