@@ -6,7 +6,6 @@ import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.annotation.IdRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.expandHorizontally
@@ -101,7 +100,6 @@ data class FloatingNavBarColors(
 )
 
 private val FloatSpec_Float = spring<Float>(dampingRatio = 0.9f, stiffness = 380f)
-private val FloatSpec_Color = spring<Color>(dampingRatio = 0.9f, stiffness = 380f)
 private val FloatSpec_Size = spring<IntSize>(dampingRatio = 0.9f, stiffness = 380f)
 
 private const val LIGHT_NAV_BASE_ACCENT_MIX = 0.055f
@@ -304,8 +302,8 @@ private fun FloatingContinueButton(
 	onClick: () -> Unit,
 	onLongClick: () -> Unit,
 ) {
-	val container by animateColorAsState(Color(colors.selectedContainer), FloatSpec_Color, label = "continueContainer")
-	val content by animateColorAsState(Color(colors.selectedContent), FloatSpec_Color, label = "continueContent")
+	val container = Color(colors.selectedContainer)
+	val content = Color(colors.selectedContent)
 	val label = stringResource(R.string.continue_reading)
 	val tooltipState = rememberTooltipState()
 	TooltipBox(
@@ -354,16 +352,8 @@ private fun FloatingNavItem(
 	onLongClick: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
-	val container by animateColorAsState(
-		targetValue = if (selected && showSelectionChrome) Color(colors.selectedContainer) else Color.Transparent,
-		animationSpec = FloatSpec_Color,
-		label = "navItemContainer",
-	)
-	val content by animateColorAsState(
-		targetValue = if (selected) Color(colors.selectedContent) else Color(colors.unselectedContent),
-		animationSpec = FloatSpec_Color,
-		label = "navItemContent",
-	)
+	val container = if (selected && showSelectionChrome) Color(colors.selectedContainer) else Color.Transparent
+	val content = if (selected) Color(colors.selectedContent) else Color(colors.unselectedContent)
 	val title = stringResource(item.titleRes)
 	val itemShape = if (isMiyorareModern) {
 		RoundedCornerShape(
