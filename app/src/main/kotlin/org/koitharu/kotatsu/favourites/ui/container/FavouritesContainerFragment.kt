@@ -491,6 +491,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		if (isHidden) return
 		searchScopeActive.value = true
 		attachTabsToAppBar()
+		viewBinding?.layoutCategoryHeader?.refreshModernPresentation()
 		startTitleLoop()
 		installFavouriteSearchHandler()
 		onContentTypeChanged(contentTypeStore.selectedType.value)

@@ -124,7 +124,11 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	 * Re-applies the single Normal-Favourites presentation owner after a theme/effect preference change.
 	 * Callers request a refresh only; they must not style the same controls independently.
 	 */
-	fun refreshModernPresentation() = scheduleModernPresentation()
+	fun refreshModernPresentation() {
+		if (!isAttachedToWindow) return
+		modernPresentationPosted = false
+		applyModernPresentation()
+	}
 
 	internal val awaitingPresentation: Boolean get() = modernPresentationPosted
 
@@ -233,7 +237,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		if (!isAttachedToWindow) return
 		if (visibility == View.VISIBLE && isShown) {
 			updateModernOnlyCopyVisibility()
-			scheduleModernPresentation()
+			refreshModernPresentation()
 		} else {
 			headingControls.pause()
 			restoreGlobalAppBarChrome()
