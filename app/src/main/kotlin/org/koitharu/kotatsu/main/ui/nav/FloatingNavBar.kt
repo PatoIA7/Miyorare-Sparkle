@@ -143,6 +143,7 @@ fun FloatingNavBar(
 	solidBackground: Boolean = false,
 	backdropBitmap: ImageBitmap? = null,
 	backdropFrame: Int = 0,
+	onPillBounds: (Rect) -> Unit = {},
 ) {
 	if (items.isEmpty()) return
 	val context = LocalContext.current
@@ -192,7 +193,7 @@ fun FloatingNavBar(
 	val hazeState = LocalHazeState.current
 	val applyBarStyle = !solidBackground
 	val isGlass = applyBarStyle && navProfile.isLiquidGlass
-	val useLiveHaze = isGlass && hazeState != null
+	val useLiveHaze = isGlass && hazeState != null && backdropBitmap != null
 	val barBaseColor = Color(effectiveColors.container)
 	val barOutline: BorderStroke? = if (isGlass) {
 		BorderStroke(1.dp, liquidGlassRimBrush(darkTheme = !lightMode, accent = cs.primary))
@@ -266,7 +267,8 @@ fun FloatingNavBar(
 		Box(
 			modifier = Modifier
 				.wrapContentWidth()
-				.clip(barShape),
+				.clip(barShape)
+				.onGloballyPositioned { onPillBounds(it.boundsInWindow()) },
 		) {
 			if (useLiveHaze && backdropBitmap != null) {
 				// Observe backdropFrame so Compose recomposes/redraws the captured live backdrop strip.

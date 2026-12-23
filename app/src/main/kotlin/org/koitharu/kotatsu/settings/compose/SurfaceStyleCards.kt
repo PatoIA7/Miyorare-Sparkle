@@ -972,6 +972,33 @@ private fun PreviewArtworkBackdrop(
             radius = w * 0.36f,
         )
 
+        // High-contrast bokeh discs directly behind the top header bars and bottom nav pill
+        drawCircle(
+            color = Color(0xFF00E5FF).copy(alpha = 0.85f),
+            center = Offset(w * 0.14f, h * 0.16f),
+            radius = 18f,
+        )
+        drawCircle(
+            color = Color(0xFFFFD54F).copy(alpha = 0.90f),
+            center = Offset(w * 0.34f, h * 0.22f),
+            radius = 14f,
+        )
+        drawCircle(
+            color = Color(0xFFFF4081).copy(alpha = 0.88f),
+            center = Offset(w * 0.56f, h * 0.18f),
+            radius = 20f,
+        )
+        drawCircle(
+            color = Color(0xFF7C4DFF).copy(alpha = 0.88f),
+            center = Offset(w * 0.78f, h * 0.20f),
+            radius = 16f,
+        )
+        drawCircle(
+            color = Color(0xFF69F0AE).copy(alpha = 0.82f),
+            center = Offset(w * 0.90f, h * 0.30f),
+            radius = 15f,
+        )
+
         // Stylized skyline blocks with bright neon windows behind both top and bottom bars
         val barColors = listOf(
             Color(0xFF0E1024),

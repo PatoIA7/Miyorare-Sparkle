@@ -38,9 +38,6 @@ import org.koitharu.kotatsu.core.prefs.MiyorareSettingsIconStyle
 import org.koitharu.kotatsu.core.prefs.MiyorareModernPaletteSource
 import org.koitharu.kotatsu.core.prefs.MiyorareThemePreset
 import org.koitharu.kotatsu.core.prefs.PrivateFavouritesThemePreset
-import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
-import org.koitharu.kotatsu.core.prefs.SurfaceProfile
-import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.core.ui.BaseActivity
@@ -49,7 +46,7 @@ import org.koitharu.kotatsu.core.ui.MiyorareCustomBackgroundStore
 import org.koitharu.kotatsu.core.ui.PrivateFavouritesVisualResolver
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
-import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.SurfaceStyleStore
 import org.koitharu.kotatsu.core.ui.classicMiyorareVisualPalette
 import org.koitharu.kotatsu.core.ui.resolveMiyorareClassicDerivedColorScheme
 import org.koitharu.kotatsu.core.ui.resolveClassicPaletteForMode
@@ -259,69 +256,7 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 		VisualEffectPreferences.KEY_LEVEL,
 		VisualEffectLevel.BALANCED.name,
 	)
-	val legacySurfaceStyleValue by rememberStringPref(
-		VisualEffectPreferences.KEY_SURFACE_STYLE,
-		SurfaceStyle.SOLID.key,
-	)
-	val legacySolidTransparencyValue by rememberIntPref(
-		VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
-		VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
-	)
-	val legacyGlassLightPassValue by rememberIntPref(
-		VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
-		VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
-	)
-	val surfaceApplyScopeValue by rememberStringPref(
-		VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
-		SurfaceApplyScope.ENTIRE_UI.key,
-	)
-	val entireUiStyleValue by rememberStringPref(
-		VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
-		legacySurfaceStyleValue,
-	)
-	val entireUiSolidTransparencyValue by rememberIntPref(
-		VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY,
-		legacySolidTransparencyValue,
-	)
-	val entireUiGlassLightPassValue by rememberIntPref(
-		VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS,
-		legacyGlassLightPassValue,
-	)
-	val navBarStyleValue by rememberStringPref(
-		VisualEffectPreferences.KEY_NAV_BAR_STYLE,
-		legacySurfaceStyleValue,
-	)
-	val navBarSolidTransparencyValue by rememberIntPref(
-		VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY,
-		legacySolidTransparencyValue,
-	)
-	val navBarGlassLightPassValue by rememberIntPref(
-		VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS,
-		legacyGlassLightPassValue,
-	)
-	val surfaceStyleConfig = remember(
-		entireUiStyleValue,
-		entireUiSolidTransparencyValue,
-		entireUiGlassLightPassValue,
-		navBarStyleValue,
-		navBarSolidTransparencyValue,
-		navBarGlassLightPassValue,
-		surfaceApplyScopeValue,
-	) {
-		SurfaceStyleConfig(
-			entireUi = SurfaceProfile(
-				style = SurfaceStyle.fromKey(entireUiStyleValue),
-				solidTransparency = entireUiSolidTransparencyValue.coerceIn(0, 100),
-				glassLightPass = entireUiGlassLightPassValue.coerceIn(0, 100),
-			),
-			navBar = SurfaceProfile(
-				style = SurfaceStyle.fromKey(navBarStyleValue),
-				solidTransparency = navBarSolidTransparencyValue.coerceIn(0, 100),
-				glassLightPass = navBarGlassLightPassValue.coerceIn(0, 100),
-			),
-			applyScope = SurfaceApplyScope.fromKey(surfaceApplyScopeValue),
-		)
-	}
+	val surfaceStyleConfig by remember(ctx) { SurfaceStyleStore.observe(ctx) }.collectAsState()
 
 	val designStyle = MiyorareDesignStyle.entries.firstOrNull { it.name == designStyleValue }
 		?: MiyorareDesignStyle.CLASSIC

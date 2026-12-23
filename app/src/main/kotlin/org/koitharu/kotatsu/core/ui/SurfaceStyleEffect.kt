@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.core.ui
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.ColorFilter
@@ -24,12 +25,16 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceManager
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
 import org.koitharu.kotatsu.core.prefs.SurfaceProfile
 import org.koitharu.kotatsu.core.prefs.SurfaceStyle
@@ -84,51 +89,7 @@ data class SurfaceStyleConfig(
 			return SurfaceStyleConfig(entireUi = p, navBar = p, applyScope = applyScope)
 		}
 
-		fun fromPreferences(context: Context): SurfaceStyleConfig {
-			val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-			val legacyStyle = prefs.getString(VisualEffectPreferences.KEY_SURFACE_STYLE, null)
-			val legacySolid = prefs.getInt(
-				VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
-				VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
-			)
-			val legacyGlass = prefs.getInt(
-				VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
-				VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
-			)
-			val entireUi = SurfaceProfile(
-				style = SurfaceStyle.fromKey(prefs.getString(VisualEffectPreferences.KEY_ENTIRE_UI_STYLE, null) ?: legacyStyle),
-				solidTransparency = if (prefs.contains(VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY)) {
-					prefs.getInt(VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY, VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY)
-				} else {
-					legacySolid
-				}.coerceIn(0, 100),
-				glassLightPass = if (prefs.contains(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS)) {
-					prefs.getInt(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS, VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS)
-				} else {
-					legacyGlass
-				}.coerceIn(0, 100),
-			)
-			val navBar = SurfaceProfile(
-				style = SurfaceStyle.fromKey(prefs.getString(VisualEffectPreferences.KEY_NAV_BAR_STYLE, null) ?: legacyStyle),
-				solidTransparency = if (prefs.contains(VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY)) {
-					prefs.getInt(VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY, VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY)
-				} else {
-					legacySolid
-				}.coerceIn(0, 100),
-				glassLightPass = if (prefs.contains(VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS)) {
-					prefs.getInt(VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS, VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS)
-				} else {
-					legacyGlass
-				}.coerceIn(0, 100),
-			)
-			return SurfaceStyleConfig(
-				entireUi = entireUi,
-				navBar = navBar,
-				applyScope = SurfaceApplyScope.fromKey(
-					prefs.getString(VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE, null),
-				),
-			)
-		}
+		fun fromPreferences(context: Context): SurfaceStyleConfig = SurfaceStyleStore.current(context)
 	}
 }
 
@@ -136,6 +97,173 @@ val LocalSurfaceStyleConfig = staticCompositionLocalOf { SurfaceStyleConfig.Defa
 
 /** Optional Haze source state provided by Compose screens or MainActivity with a live backdrop. */
 val LocalHazeState = staticCompositionLocalOf<HazeState?> { null }
+
+/**
+ * Single process-wide reactive source of truth for Surface style preferences.
+ * Backed by [SharedPreferences] so every Compose screen (`collectAsState()`), Fragment, Activity,
+ * and View updates immediately without restarting the app.
+ */
+object SurfaceStyleStore {
+	private val mutableConfig = MutableStateFlow(SurfaceStyleConfig.Default)
+	val config: StateFlow<SurfaceStyleConfig> = mutableConfig.asStateFlow()
+
+	@Volatile
+	private var initialized = false
+	private var appPrefs: SharedPreferences? = null
+
+	// Strong reference prevents SharedPreferences' WeakHashMap from GC'ing the listener.
+	private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+		if (key != null && key in WATCHED_KEYS) {
+			mutableConfig.value = readFromPrefs(prefs)
+		}
+	}
+
+	private val WATCHED_KEYS = setOf(
+		VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
+		VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
+		VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY,
+		VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS,
+		VisualEffectPreferences.KEY_NAV_BAR_STYLE,
+		VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY,
+		VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS,
+		VisualEffectPreferences.KEY_SURFACE_STYLE,
+		VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
+		VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
+	)
+
+	fun init(context: Context) {
+		if (initialized) return
+		synchronized(this) {
+			if (initialized) return
+			val prefs = PreferenceManager.getDefaultSharedPreferences(context.applicationContext)
+			appPrefs = prefs
+			mutableConfig.value = readFromPrefs(prefs)
+			prefs.registerOnSharedPreferenceChangeListener(prefListener)
+			initialized = true
+		}
+	}
+
+	fun observe(context: Context): StateFlow<SurfaceStyleConfig> {
+		init(context)
+		return config
+	}
+
+	fun current(context: Context): SurfaceStyleConfig {
+		init(context)
+		return mutableConfig.value
+	}
+
+	fun refresh(context: Context) {
+		init(context)
+		appPrefs?.let { mutableConfig.value = readFromPrefs(it) }
+	}
+
+	fun setApplyScope(context: Context, scope: SurfaceApplyScope) {
+		init(context)
+		mutableConfig.value = mutableConfig.value.copy(applyScope = scope)
+		appPrefs?.edit { putString(VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE, scope.key) }
+	}
+
+	fun setEntireUiStyle(context: Context, style: SurfaceStyle) {
+		init(context)
+		val cur = mutableConfig.value
+		mutableConfig.value = cur.copy(entireUi = cur.entireUi.copy(style = style))
+		appPrefs?.edit {
+			putString(VisualEffectPreferences.KEY_ENTIRE_UI_STYLE, style.key)
+			putString(VisualEffectPreferences.KEY_SURFACE_STYLE, style.key)
+		}
+	}
+
+	fun setEntireUiSolidTransparency(context: Context, value: Int) {
+		init(context)
+		val clamped = value.coerceIn(0, 100)
+		val cur = mutableConfig.value
+		mutableConfig.value = cur.copy(entireUi = cur.entireUi.copy(solidTransparency = clamped))
+		appPrefs?.edit {
+			putInt(VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY, clamped)
+			putInt(VisualEffectPreferences.KEY_SOLID_TRANSPARENCY, clamped)
+		}
+	}
+
+	fun setEntireUiGlassLightPass(context: Context, value: Int) {
+		init(context)
+		val clamped = value.coerceIn(0, 100)
+		val cur = mutableConfig.value
+		mutableConfig.value = cur.copy(entireUi = cur.entireUi.copy(glassLightPass = clamped))
+		appPrefs?.edit {
+			putInt(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS, clamped)
+			putInt(VisualEffectPreferences.KEY_GLASS_LIGHT_PASS, clamped)
+		}
+	}
+
+	fun setNavBarStyle(context: Context, style: SurfaceStyle) {
+		init(context)
+		val cur = mutableConfig.value
+		mutableConfig.value = cur.copy(navBar = cur.navBar.copy(style = style))
+		appPrefs?.edit { putString(VisualEffectPreferences.KEY_NAV_BAR_STYLE, style.key) }
+	}
+
+	fun setNavBarSolidTransparency(context: Context, value: Int) {
+		init(context)
+		val clamped = value.coerceIn(0, 100)
+		val cur = mutableConfig.value
+		mutableConfig.value = cur.copy(navBar = cur.navBar.copy(solidTransparency = clamped))
+		appPrefs?.edit { putInt(VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY, clamped) }
+	}
+
+	fun setNavBarGlassLightPass(context: Context, value: Int) {
+		init(context)
+		val clamped = value.coerceIn(0, 100)
+		val cur = mutableConfig.value
+		mutableConfig.value = cur.copy(navBar = cur.navBar.copy(glassLightPass = clamped))
+		appPrefs?.edit { putInt(VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS, clamped) }
+	}
+
+	private fun readFromPrefs(prefs: SharedPreferences): SurfaceStyleConfig {
+		val legacyStyle = prefs.getString(VisualEffectPreferences.KEY_SURFACE_STYLE, null)
+		val legacySolid = prefs.getInt(
+			VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
+			VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
+		)
+		val legacyGlass = prefs.getInt(
+			VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
+			VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+		)
+		val entireUi = SurfaceProfile(
+			style = SurfaceStyle.fromKey(prefs.getString(VisualEffectPreferences.KEY_ENTIRE_UI_STYLE, null) ?: legacyStyle),
+			solidTransparency = if (prefs.contains(VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY)) {
+				prefs.getInt(VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY, VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY)
+			} else {
+				legacySolid
+			}.coerceIn(0, 100),
+			glassLightPass = if (prefs.contains(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS)) {
+				prefs.getInt(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS, VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS)
+			} else {
+				legacyGlass
+			}.coerceIn(0, 100),
+		)
+		val navBar = SurfaceProfile(
+			style = SurfaceStyle.fromKey(prefs.getString(VisualEffectPreferences.KEY_NAV_BAR_STYLE, null) ?: legacyStyle),
+			solidTransparency = if (prefs.contains(VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY)) {
+				prefs.getInt(VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY, VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY)
+			} else {
+				legacySolid
+			}.coerceIn(0, 100),
+			glassLightPass = if (prefs.contains(VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS)) {
+				prefs.getInt(VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS, VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS)
+			} else {
+				legacyGlass
+			}.coerceIn(0, 100),
+		)
+		return SurfaceStyleConfig(
+			entireUi = entireUi,
+			navBar = navBar,
+			applyScope = SurfaceApplyScope.fromKey(
+				prefs.getString(VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE, null),
+			),
+		)
+	}
+}
 
 /**
  * Blends [baseColor] subtly with the active palette [accent] for the smoked translucent glass layer.
@@ -229,22 +357,31 @@ fun Modifier.surfaceStyleFinish(
 	return if (profile.isLiquidGlass) {
 		val tintAlpha = profile.glassTintAlpha(darkTheme)
 		val smokedBase = smokedGlassBaseColor(baseColor = baseColor, accent = accent, darkTheme = darkTheme)
-		val blurModifier = if (hazeState != null) {
+		val sheenBrush = Brush.linearGradient(
+			colors = listOf(
+				Color.White.copy(alpha = if (darkTheme) 0.10f else 0.24f),
+				Color.White.copy(alpha = 0.0f),
+				Color.White.copy(alpha = if (darkTheme) 0.04f else 0.10f),
+			),
+			start = Offset.Zero,
+			end = Offset.Infinite,
+		)
+		val baseLayer = if (hazeState != null) {
 			Modifier.hazeEffect(
 				state = hazeState,
 				style = HazeStyle(
 					backgroundColor = smokedBase,
 					tint = HazeTint(smokedBase.copy(alpha = tintAlpha)),
 					blurRadius = profile.glassBlurRadiusFloatDp().dp,
-					noiseFactor = 0.03f,
+					noiseFactor = 0.04f,
 				),
 			)
 		} else {
-			Modifier
+			Modifier.background(smokedBase.copy(alpha = (tintAlpha + 0.14f).coerceIn(0.28f, 0.72f)), shape)
 		}
 		this
-			.then(blurModifier)
-			.background(smokedBase.copy(alpha = if (hazeState != null) tintAlpha * 0.45f else tintAlpha), shape)
+			.then(baseLayer)
+			.background(sheenBrush, shape)
 			.border(
 				width = 1.dp,
 				brush = liquidGlassRimBrush(darkTheme = darkTheme, accent = accent),
@@ -343,7 +480,7 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 	val profile = entireUi
 	return if (profile.isLiquidGlass) {
 		val smokedBase = smokedGlassBaseColorInt(baseColor, accentColor, darkTheme)
-		val alphaInt = (profile.glassTintAlpha(darkTheme) * 255f).toInt().coerceIn(40, 235)
+		val alphaInt = ((profile.glassTintAlpha(darkTheme) + 0.14f).coerceIn(0.28f, 0.72f) * 255f).toInt()
 		LiquidGlassSurfaceDrawable(
 			fillColor = ColorUtils.setAlphaComponent(smokedBase, alphaInt),
 			cornerRadiusPx = cornerRadiusPx,

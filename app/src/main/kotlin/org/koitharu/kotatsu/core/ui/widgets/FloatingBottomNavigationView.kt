@@ -82,7 +82,8 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	private val continueOnLeftState = MutableStateFlow(false)
 	private val legacyNavigationState = MutableStateFlow(false)
 	private val solidBackgroundState = MutableStateFlow(false)
-	private var sharedHazeState: HazeState = HazeState()
+	private val sharedHazeStateFlow = MutableStateFlow(HazeState())
+	private var pillWindowBounds: Rect = Rect.Zero
 	private var backdropSourceView: View? = null
 	private var backdropBitmap: Bitmap? = null
 	private val backdropImageState = mutableStateOf<ImageBitmap?>(null)
@@ -94,12 +95,21 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	private val prefs by lazy { PreferenceManager.getDefaultSharedPreferences(context) }
 	private var isNavLiquidGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isLiquidGlass
 	private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-		if (key == VisualEffectPreferences.KEY_NAV_BAR_STYLE || key == VisualEffectPreferences.KEY_SURFACE_STYLE) {
-			isNavLiquidGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isLiquidGlass
-			if (!isNavLiquidGlass) {
-				backdropImageState.value = null
-			} else {
-				captureBackdropIfNeeded(force = true)
+		when (key) {
+			VisualEffectPreferences.KEY_NAV_BAR_STYLE,
+			VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS,
+			VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY,
+			VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
+			VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
+			VisualEffectPreferences.KEY_SURFACE_STYLE,
+			VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
+			VisualEffectPreferences.KEY_SOLID_TRANSPARENCY -> {
+				isNavLiquidGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isLiquidGlass
+				if (!isNavLiquidGlass) {
+					backdropImageState.value = null
+				} else {
+					captureBackdropIfNeeded(force = true)
+				}
 			}
 		}
 	}
@@ -143,7 +153,8 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 			// MiyorareTheme bakes in both the gflex variable font typography and the
 			// activity's color scheme — gives both nav styles the same active theme colours.
 			org.koitharu.kotatsu.settings.compose.MiyorareTheme {
-				CompositionLocalProvider(LocalHazeState provides sharedHazeState) {
+				val activeHazeState by sharedHazeStateFlow.collectAsState()
+				CompositionLocalProvider(LocalHazeState provides activeHazeState) {
 					val items by composeItemsState.collectAsState()
 					val selectedId by selectedIdState.collectAsState()
 					val previewId by previewIdState.collectAsState()
@@ -227,6 +238,14 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 								motionDecoration = motionDecoration,
 								backdropBitmap = backdropImage,
 								backdropFrame = backdropFrame,
+								onPillBounds = { bounds ->
+									if (!bounds.isEmpty && bounds != pillWindowBounds) {
+										pillWindowBounds = bounds
+										if (isNavLiquidGlass) {
+											captureBackdropIfNeeded(force = true)
+										}
+									}
+								},
 								onTabBounds = { id, bounds -> if (!useLegacyNavigation) tabBounds[id] = bounds },
 							)
 						}
@@ -375,7 +394,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	internal fun cancelTabDrag() = tabDrag.cancel()
 
 	fun setHazeState(hazeState: HazeState) {
-		sharedHazeState = hazeState
+		sharedHazeStateFlow.value = hazeState
 	}
 
 	fun setBackdropSource(sourceView: View?) {
@@ -397,18 +416,30 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		lastCaptureTimeMs = now
 		isCapturingBackdrop = true
 		try {
-			val scale = 0.16f
-			val targetW = (width * scale).toInt().coerceAtLeast(16)
-			val targetH = (height * scale).toInt().coerceAtLeast(16)
+			val usePill = !pillWindowBounds.isEmpty
+			val capW = if (usePill) pillWindowBounds.width else width.toFloat()
+			val capH = if (usePill) pillWindowBounds.height else height.toFloat()
+			val scale = 0.18f
+			val targetW = (capW * scale).toInt().coerceAtLeast(16)
+			val targetH = (capH * scale).toInt().coerceAtLeast(16)
 			val bmp = backdropBitmap?.takeIf { it.width == targetW && it.height == targetH && !it.isRecycled }
 				?: Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888).also {
 					backdropBitmap = it
 					backdropImageState.value = it.asImageBitmap()
 				}
 			source.getLocationInWindow(sourceLocation)
-			getLocationInWindow(barLocation)
-			val dx = (sourceLocation[0] - barLocation[0]).toFloat()
-			val dy = (sourceLocation[1] - barLocation[1]).toFloat()
+			val targetLeft: Float
+			val targetTop: Float
+			if (usePill) {
+				targetLeft = pillWindowBounds.left
+				targetTop = pillWindowBounds.top
+			} else {
+				getLocationInWindow(barLocation)
+				targetLeft = barLocation[0].toFloat()
+				targetTop = barLocation[1].toFloat()
+			}
+			val dx = sourceLocation[0].toFloat() - targetLeft
+			val dy = sourceLocation[1].toFloat() - targetTop
 			bmp.eraseColor(Color.TRANSPARENT)
 			val canvas = Canvas(bmp)
 			canvas.scale(scale, scale)

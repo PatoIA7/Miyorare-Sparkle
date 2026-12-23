@@ -9,6 +9,7 @@ import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.MaterialColors
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.applyMiyorareEntireUiSurface
 import org.koitharu.kotatsu.core.ui.list.OnListItemClickListener
 import org.koitharu.kotatsu.core.util.ext.textAndVisible
 import org.koitharu.kotatsu.databinding.ItemPreferenceBinding
@@ -31,10 +32,16 @@ fun settingsSectionCardAD(
 			materialR.attr.colorSurfaceContainer,
 			MaterialColors.getColor(context, materialR.attr.colorSurface, Color.TRANSPARENT),
 		)
-		binding.root.background = GradientDrawable().apply {
-			cornerRadius = 16 * density
-			setColor(surfaceContainer)
-		}
+		val primaryAccent = MaterialColors.getColor(
+			context,
+			androidx.appcompat.R.attr.colorPrimary,
+			Color.TRANSPARENT,
+		)
+		binding.root.applyMiyorareEntireUiSurface(
+			baseColor = surfaceContainer,
+			cornerRadiusDp = 16f,
+			accentColor = primaryAccent,
+		)
 
 		val colors = SettingsSectionColors.resolve(context, item.paletteKey)
 		binding.imageViewIcon.background = GradientDrawable().apply {

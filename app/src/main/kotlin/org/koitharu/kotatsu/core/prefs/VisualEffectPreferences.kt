@@ -83,19 +83,24 @@ data class SurfaceProfile(
 	}
 
 	/**
-	 * ColorOS 17 Liquid Glass smoked tint alpha: scales smoothly from 0.82f at 0% light pass down to 0.36f at 100%.
+	 * ColorOS 17 Liquid Glass smoked tint alpha: scales smoothly so the blurred backdrop remains
+	 * unmistakably visible while preserving legibility (dark: 0.58f..0.22f, light: 0.54f..0.20f).
 	 */
 	fun glassTintAlpha(darkTheme: Boolean): Float {
 		val t = glassLightPass.coerceIn(0, 100) / 100f
-		return (0.82f - t * 0.46f).coerceIn(0.36f, 0.82f)
+		return if (darkTheme) {
+			(0.58f - t * 0.36f).coerceIn(0.22f, 0.58f)
+		} else {
+			(0.54f - t * 0.34f).coerceIn(0.20f, 0.54f)
+		}
 	}
 
 	/**
-	 * Liquid Glass backdrop blur radius scaling smoothly with [glassLightPass] from 16.dp to 34.dp.
+	 * Liquid Glass backdrop blur radius scaling smoothly with [glassLightPass] around ColorOS 17's 26.dp.
 	 */
 	fun glassBlurRadiusFloatDp(): Float {
 		val t = glassLightPass.coerceIn(0, 100) / 100f
-		return 16f + t * 18f
+		return 18f + t * 16f
 	}
 }
 

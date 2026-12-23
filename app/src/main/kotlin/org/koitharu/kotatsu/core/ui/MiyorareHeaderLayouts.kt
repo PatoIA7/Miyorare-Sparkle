@@ -2,6 +2,7 @@ package org.koitharu.kotatsu.core.ui
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
@@ -34,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.util.ext.findActivity
 import org.koitharu.kotatsu.core.prefs.MangaDetailsVisualStyle
+import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.details.ui.MangaDetailsMaterial
 import org.koitharu.kotatsu.favourites.data.EXTRA_FAVOURITE_SPACE
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
@@ -81,6 +83,21 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	private var originalSearchGeometry: SearchBarGeometry? = null
 	private var originalSearchRowGeometry: SearchRowGeometry? = null
 	private val originalIconButtonChrome = HashMap<Int, IconButtonChrome>()
+	private val surfacePrefs by lazy { PreferenceManager.getDefaultSharedPreferences(context) }
+	private val surfacePrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+		when (key) {
+			VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
+			VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY,
+			VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS,
+			VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
+			VisualEffectPreferences.KEY_SURFACE_STYLE,
+			VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
+			VisualEffectPreferences.KEY_GLASS_LIGHT_PASS -> {
+				SurfaceStyleStore.refresh(context)
+				scheduleModernPresentation()
+			}
+		}
+	}
 
 	private data class SearchBarGeometry(
 		val layoutHeight: Int,
@@ -204,6 +221,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
+		surfacePrefs.registerOnSharedPreferenceChangeListener(surfacePrefListener)
 		updateModernOnlyCopyVisibility()
 		scheduleModernPresentation()
 	}
@@ -226,6 +244,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	}
 
 	override fun onDetachedFromWindow() {
+		surfacePrefs.unregisterOnSharedPreferenceChangeListener(surfacePrefListener)
 		stopTitleMotion()
 		headingControls.detach()
 		restoreGlobalAppBarChrome()

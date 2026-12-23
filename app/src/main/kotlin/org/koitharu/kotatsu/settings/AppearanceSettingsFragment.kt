@@ -70,6 +70,7 @@ import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.core.ui.MiyorareCustomBackgroundStore
 import org.koitharu.kotatsu.core.ui.SplashThemeController
+import org.koitharu.kotatsu.core.ui.SurfaceStyleStore
 import org.koitharu.kotatsu.core.ui.util.ActivityRecreationHandle
 import org.koitharu.kotatsu.core.ui.widgets.FloatingBottomNavigationView
 import org.koitharu.kotatsu.core.util.LocaleComparator
@@ -385,34 +386,7 @@ private fun ThemePage(
     var theme by rememberStringPref(AppSettings.KEY_THEME, "-1")
     var amoled by rememberBooleanPref(AppSettings.KEY_THEME_AMOLED, false)
     var visualEffects by rememberStringPref(VisualEffectPreferences.KEY_LEVEL, VisualEffectLevel.BALANCED.name)
-    var surfaceApplyScopeKey by rememberStringPref(
-        VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
-        SurfaceApplyScope.ENTIRE_UI.key,
-    )
-    var entireUiStyleKey by rememberStringPref(
-        VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
-        SurfaceStyle.SOLID.key,
-    )
-    var entireUiSolidTransparency by rememberIntPref(
-        VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY,
-        VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
-    )
-    var entireUiGlassLightPass by rememberIntPref(
-        VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS,
-        VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
-    )
-    var navBarStyleKey by rememberStringPref(
-        VisualEffectPreferences.KEY_NAV_BAR_STYLE,
-        SurfaceStyle.SOLID.key,
-    )
-    var navBarSolidTransparency by rememberIntPref(
-        VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY,
-        VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
-    )
-    var navBarGlassLightPass by rememberIntPref(
-        VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS,
-        VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
-    )
+    val surfaceStyleConfig by remember(ctx) { SurfaceStyleStore.observe(ctx) }.collectAsState()
     var designStyle by rememberStringPref(MiyorareAppearance.KEY_DESIGN_STYLE, MiyorareDesignStyle.CLASSIC.name)
     var iconStyle by rememberStringPref(MiyorareAppearance.KEY_SETTINGS_ICON_STYLE, MiyorareSettingsIconStyle.FOLLOW_THEME.name)
     var modernTheme by rememberStringPref(MiyorareAppearance.KEY_THEME_PRESET, MiyorareThemePreset.CUSTOM.name)
@@ -594,20 +568,20 @@ private fun ThemePage(
                 shape = shape,
             )
             R.string.surface_style_title -> SurfaceStyleSection(
-                applyScope = SurfaceApplyScope.fromKey(surfaceApplyScopeKey),
-                onApplyScopeChange = { surfaceApplyScopeKey = it.key },
-                entireUiStyle = SurfaceStyle.fromKey(entireUiStyleKey),
-                onEntireUiStyleChange = { entireUiStyleKey = it.key },
-                entireUiSolidTransparency = entireUiSolidTransparency,
-                onEntireUiSolidTransparencyChange = { entireUiSolidTransparency = it },
-                entireUiGlassLightPass = entireUiGlassLightPass,
-                onEntireUiGlassLightPassChange = { entireUiGlassLightPass = it },
-                navBarStyle = SurfaceStyle.fromKey(navBarStyleKey),
-                onNavBarStyleChange = { navBarStyleKey = it.key },
-                navBarSolidTransparency = navBarSolidTransparency,
-                onNavBarSolidTransparencyChange = { navBarSolidTransparency = it },
-                navBarGlassLightPass = navBarGlassLightPass,
-                onNavBarGlassLightPassChange = { navBarGlassLightPass = it },
+                applyScope = surfaceStyleConfig.applyScope,
+                onApplyScopeChange = { SurfaceStyleStore.setApplyScope(ctx, it) },
+                entireUiStyle = surfaceStyleConfig.entireUi.style,
+                onEntireUiStyleChange = { SurfaceStyleStore.setEntireUiStyle(ctx, it) },
+                entireUiSolidTransparency = surfaceStyleConfig.entireUi.solidTransparency,
+                onEntireUiSolidTransparencyChange = { SurfaceStyleStore.setEntireUiSolidTransparency(ctx, it) },
+                entireUiGlassLightPass = surfaceStyleConfig.entireUi.glassLightPass,
+                onEntireUiGlassLightPassChange = { SurfaceStyleStore.setEntireUiGlassLightPass(ctx, it) },
+                navBarStyle = surfaceStyleConfig.navBar.style,
+                onNavBarStyleChange = { SurfaceStyleStore.setNavBarStyle(ctx, it) },
+                navBarSolidTransparency = surfaceStyleConfig.navBar.solidTransparency,
+                onNavBarSolidTransparencyChange = { SurfaceStyleStore.setNavBarSolidTransparency(ctx, it) },
+                navBarGlassLightPass = surfaceStyleConfig.navBar.glassLightPass,
+                onNavBarGlassLightPassChange = { SurfaceStyleStore.setNavBarGlassLightPass(ctx, it) },
                 darkTheme = activeDark,
                 amoled = amoled,
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
