@@ -316,18 +316,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			isVisible = titleView !== inlineTitle || !showToolbarHeading
 			if (privateFavourites) setText(R.string.private_favourites)
 			setTextColor(heroTitleColor)
-			if (!privateFavourites) {
-				setShadowLayer(
-					4.2f * density,
-					0f,
-					0f,
-					glass!!.selectedGlow,
-				)
-			} else if (useLightHeroForeground) {
-				setShadowLayer(2.4f * density, 0f, 1f * density, ColorUtils.setAlphaComponent(Color.BLACK, 150))
-			} else {
-				setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
-			}
+			setShadowLayer(0f, 0f, 0f, Color.TRANSPARENT)
 			textSize = MiyorareFavouritesVisualSpec.TITLE_TEXT_SP
 			letterSpacing = -0.014f
 			if (!privateFavourites) {

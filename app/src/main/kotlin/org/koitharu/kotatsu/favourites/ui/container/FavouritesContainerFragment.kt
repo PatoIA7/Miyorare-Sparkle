@@ -681,6 +681,11 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			}
 		}
 		applyCategoryNavigation(displayPreferences.current(contentTypeStore.selectedType.value))
+		if (value.isNotEmpty()) {
+			binding.tabs.post {
+				viewBinding?.let(::syncSelectedCategoryTab)
+			}
+		}
 		PerformanceDiagnostics.milestone(this, "favourites_set_tabs_committed")
 		if (PerformanceDiagnostics.enabled) {
 			logPagerDiagnostic(
@@ -690,6 +695,28 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 					"created=${pagerAdapter?.diagnosticCreationCount ?: 0} " +
 					"child_fragments=${childFragmentManager.fragments.size}",
 			)
+		}
+	}
+
+	private fun syncSelectedCategoryTab(binding: FragmentFavouritesContainerBinding) {
+		val tabs = binding.tabs
+		val tabCount = tabs.tabCount
+		if (tabCount == 0) return
+		val targetIndex = binding.pager.currentItem.coerceIn(0, tabCount - 1)
+		val targetTab = tabs.getTabAt(targetIndex) ?: return
+		runProgrammaticPageChange {
+			if (tabs.selectedTabPosition != targetIndex || !targetTab.isSelected) {
+				targetTab.select()
+			}
+			for (index in 0 until tabCount) {
+				val tabView = tabs.getTabAt(index)?.view ?: continue
+				val shouldSelect = index == targetIndex
+				if (tabView.isSelected != shouldSelect) {
+					tabView.isSelected = shouldSelect
+				}
+				tabView.refreshDrawableState()
+				tabView.jumpDrawablesToCurrentState()
+			}
 		}
 	}
 
@@ -723,6 +750,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 				isVisible = options.showCategoryCounts && item.count > 0,
 			)
 		}
+		syncSelectedCategoryTab(binding)
 		applyCategoryInteraction()
 		updateCategoryPickerLabel(options)
 	}

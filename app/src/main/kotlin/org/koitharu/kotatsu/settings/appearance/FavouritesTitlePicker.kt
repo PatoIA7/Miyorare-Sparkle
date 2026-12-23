@@ -221,7 +221,7 @@ private class TitleSample(context: Context, accent: Int) : FrameLayout(context) 
 			letterSpacing = -0.014f
 			includeFontPadding = false
 			setTypeface(typeface, Typeface.BOLD)
-			setShadowLayer(4.2f * density, 0f, 0f, glass?.selectedGlow ?: accent)
+			setShadowLayer(0f, 0f, 0f, android.graphics.Color.TRANSPARENT)
 			bindFavouritesHeart(glass?.selectedBorder ?: android.graphics.Color.WHITE)
 		}
 		addView(title, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL or Gravity.START))
