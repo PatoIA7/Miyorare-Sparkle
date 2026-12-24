@@ -89,10 +89,12 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
 			VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY,
 			VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS,
+			VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_TRANSPARENCY,
 			VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
 			VisualEffectPreferences.KEY_SURFACE_STYLE,
 			VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
-			VisualEffectPreferences.KEY_GLASS_LIGHT_PASS -> {
+			VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
+			VisualEffectPreferences.KEY_GLASS_TRANSPARENCY -> {
 				SurfaceStyleStore.refresh(context)
 				scheduleModernPresentation()
 			}
@@ -382,11 +384,17 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		// A full-width View elevation produced a dark horizontal seam under the category rail.
 		// Keep the header flat; individual glass controls carry their own restrained depth.
 		elevation = 0f
+		val cardInnerPadH = if (!privateFavourites && sharedNormalBackdrop) dp(8f) else 0
+		val cardInnerPadBottom = if (!privateFavourites && sharedNormalBackdrop) {
+			dp(MiyorareFavouritesVisualSpec.HEADER_BOTTOM_PADDING_DP + 6f)
+		} else {
+			dp(MiyorareFavouritesVisualSpec.HEADER_BOTTOM_PADDING_DP)
+		}
 		setPadding(
-			0,
+			cardInnerPadH,
 			dp(MiyorareFavouritesVisualSpec.HEADER_TOP_PADDING_DP),
-			0,
-			dp(MiyorareFavouritesVisualSpec.HEADER_BOTTOM_PADDING_DP),
+			cardInnerPadH,
+			cardInnerPadBottom,
 		)
 		if (!privateFavourites) {
 			applyNormalHeaderGeometry(
@@ -396,24 +404,27 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			)
 		}
 
+		val innerTrackFill = if (privateFavourites) {
+			if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer
+		} else {
+			favouritesInnerTrackFillInt(surfaceStyleConfig, palette, isNightMode)
+		}
+
 		findViewById<MaterialButtonToggleGroup>(R.id.toggle_content_type)?.apply {
 			val toggleInset = dp(MiyorareFavouritesVisualSpec.CONTENT_TOGGLE_INSET_DP)
 			setPadding(toggleInset, toggleInset, toggleInset, toggleInset)
 			background = if (privateFavourites) {
 				GradientDrawable().apply {
 					cornerRadius = surfaceRadius
-					setColor(if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer)
+					setColor(innerTrackFill)
 				}
 			} else {
 				this@MiyorareFavouritesHeaderLayout.findViewById<View>(R.id.favourites_content_controls)
 					?.let {
-						it.background = surfaceStyleConfig.createSurfaceDrawable(
-							baseColor = if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer,
-							cornerRadiusPx = surfaceRadius,
-							darkTheme = isNightMode,
-							strokeWidthPx = strokeWidth,
-							accentColor = palette.primary,
-						)
+						it.background = GradientDrawable().apply {
+							cornerRadius = surfaceRadius
+							setColor(innerTrackFill)
+						}
 					}
 				null
 			}
@@ -549,20 +560,10 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			}
 		}
 
-		// Category rail respects Surface style when Entire UI is active; stays opaque in Navigation bar only mode.
-		findViewById<View>(R.id.category_navigation_row)?.background = if (privateFavourites) {
-			GradientDrawable().apply {
-				cornerRadius = surfaceRadius
-				setColor(if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer)
-			}
-		} else {
-			surfaceStyleConfig.createSurfaceDrawable(
-				baseColor = if (isNightMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer,
-				cornerRadiusPx = surfaceRadius,
-				darkTheme = isNightMode,
-				strokeWidthPx = strokeWidth,
-				accentColor = palette.primary,
-			)
+		// Category rail sits inside the unified Header Card using the inner layer contrast fill.
+		findViewById<View>(R.id.category_navigation_row)?.background = GradientDrawable().apply {
+			cornerRadius = surfaceRadius
+			setColor(innerTrackFill)
 		}
 		findViewById<android.widget.TextView>(R.id.button_category_set)?.apply {
 			val content = if (privateFavourites) palette.onSurfaceVariant else Color.WHITE
@@ -898,14 +899,48 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 
 		val density = resources.displayMetrics.density
 		fun dp(value: Float) = (value * density).roundToInt()
-		val glass = palette.neonGlass()
-		val headerGlassFill = ColorUtils.blendARGB(glass.surfaceStrong, glass.innerHighlight, 0.12f)
+		val darkMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+			Configuration.UI_MODE_NIGHT_YES
+		val surfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context)
+		val neutralFill = if (darkMode) Color.parseColor("#141418") else palette.surfaceContainer
+		val neutralIcon = if (darkMode) Color.parseColor("#F2F2F2") else palette.onSurface
+		val statusTopInset = androidx.core.view.ViewCompat.getRootWindowInsets(appBar)
+			?.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())?.top ?: 0
+		val headerCardInsetH = dp(12f)
+		val headerCardInsetTop = (appBar.findViewById<View>(R.id.insetsHolder)?.height ?: 0)
+			.takeIf { it > 0 } ?: statusTopInset
+		val headerCardInsetBottom = dp(4f)
+		val headerCardRadius = dp(24f).toFloat()
+		val strokeWidthPx = dp(1f).coerceAtLeast(1)
+
+		// Single unified rounded Header Card / Grouped Surface Container behind search row + title + tabs + category bar
+		if (sharedNormalBackdrop) {
+			val cardDrawable = surfaceStyleConfig.createSurfaceDrawable(
+				baseColor = neutralFill,
+				cornerRadiusPx = headerCardRadius,
+				darkTheme = darkMode,
+				strokeWidthPx = strokeWidthPx,
+				accentColor = palette.primary,
+			)
+			appBar.background = InsetDrawable(
+				cardDrawable,
+				headerCardInsetH,
+				headerCardInsetTop,
+				headerCardInsetH,
+				headerCardInsetBottom,
+			)
+			appBar.elevation = 0f
+		}
+
+		// Use the inner layer contrast fill for controls inside the unified Header Card
+		val searchBgColor = favouritesInnerTrackFillInt(surfaceStyleConfig, palette, darkMode)
 		val sideControlSize = dp(MiyorareFavouritesVisualSpec.SEARCH_SIDE_BUTTON_DP)
+		val innerHorizontalPadding = dp(MiyorareFavouritesVisualSpec.SEARCH_ROW_HORIZONTAL_MARGIN_DP + 6f)
 		searchRow?.takeIf { it.childCount >= 3 }?.apply {
 			setPaddingRelative(
-				dp(MiyorareFavouritesVisualSpec.SEARCH_ROW_HORIZONTAL_MARGIN_DP),
-				paddingTop,
-				dp(MiyorareFavouritesVisualSpec.SEARCH_ROW_HORIZONTAL_MARGIN_DP),
+				innerHorizontalPadding,
+				dp(8f),
+				innerHorizontalPadding,
 				dp(MiyorareFavouritesVisualSpec.SEARCH_ROW_BOTTOM_PADDING_DP),
 			)
 			val startFrame = findViewById<MaterialButton>(R.id.button_settings)?.parent as? View
@@ -922,28 +957,6 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				endFrame?.layoutParams = params
 			}
 		}
-		val darkMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
-			Configuration.UI_MODE_NIGHT_YES
-		val neutralFill = if (darkMode) Color.parseColor("#1A1A1A") else palette.surfaceContainer
-		val neutralIcon = if (darkMode) Color.parseColor("#F2F2F2") else palette.onSurface
-		val surfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context)
-		val entireUiProfile = surfaceStyleConfig.entireUi
-		val searchBgColor = when {
-			entireUiProfile.isLuminousGlass -> {
-				luminousGlassTintColorInt(entireUiProfile, palette.primary, darkMode)
-			}
-			entireUiProfile.isLiquidGlass -> {
-				val smoked = smokedGlassBaseColorInt(neutralFill, palette.primary, darkMode)
-				val alphaInt = (entireUiProfile.glassTintAlpha(darkMode) * 255f).toInt().coerceIn(40, 235)
-				ColorUtils.setAlphaComponent(smoked, alphaInt)
-			}
-			else -> {
-				val alphaInt = (entireUiProfile.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
-				ColorUtils.setAlphaComponent(neutralFill, alphaInt)
-			}
-		}
-		val luminousTopRim = ColorUtils.setAlphaComponent(luminousAccentOrWhiteInt(palette.primary), 97)
-		val luminousBottomRim = ColorUtils.setAlphaComponent(Color.WHITE, 15)
 		searchBar?.apply {
 			val visualHeight = dp(MiyorareFavouritesVisualSpec.SEARCH_VISUAL_HEIGHT_DP)
 			(layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
@@ -961,25 +974,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			}
 			minimumHeight = visualHeight
 			backgroundTintList = ColorStateList.valueOf(searchBgColor)
-			foreground = if (entireUiProfile.isLuminousGlass) {
-				LiquidGlassSurfaceDrawable(
-					fillColor = Color.TRANSPARENT,
-					cornerRadiusPx = visualHeight / 2f,
-					strokeWidthPx = (0.8f * density).coerceAtLeast(1f),
-					darkTheme = darkMode,
-					rimTopColor = luminousTopRim,
-					rimBottomColor = luminousBottomRim,
-				)
-			} else if (entireUiProfile.isLiquidGlass) {
-				LiquidGlassSurfaceDrawable(
-					fillColor = Color.TRANSPARENT,
-					cornerRadiusPx = visualHeight / 2f,
-					strokeWidthPx = dp(1f).coerceAtLeast(1).toFloat(),
-					darkTheme = darkMode,
-				)
-			} else {
-				null
-			}
+			foreground = null
 			elevation = 0f
 		}
 		for (id in intArrayOf(R.id.button_settings, R.id.button_overflow)) {
@@ -997,28 +992,23 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				cornerRadius = dp(MiyorareFavouritesVisualSpec.SEARCH_RADIUS_DP)
 				strokeWidth = 0
 				strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-				foreground = if (entireUiProfile.isLuminousGlass) {
-					LiquidGlassSurfaceDrawable(
-						fillColor = Color.TRANSPARENT,
-						cornerRadiusPx = visualSize / 2f,
-						strokeWidthPx = (0.8f * density).coerceAtLeast(1f),
-						darkTheme = darkMode,
-						rimTopColor = luminousTopRim,
-						rimBottomColor = luminousBottomRim,
-					)
-				} else if (entireUiProfile.isLiquidGlass) {
-					LiquidGlassSurfaceDrawable(
-						fillColor = Color.TRANSPARENT,
-						cornerRadiusPx = visualSize / 2f,
-						strokeWidthPx = dp(1f).coerceAtLeast(1).toFloat(),
-						darkTheme = darkMode,
-					)
-				} else {
-					null
-				}
+				foreground = null
 				elevation = 0f
 			}
 		}
+	}
+
+	private fun favouritesInnerTrackFillInt(
+		config: SurfaceStyleConfig,
+		palette: MiyorareViewPalette,
+		darkTheme: Boolean,
+	): Int = when {
+		config.entireUi.isLuminousGlass && darkTheme -> ColorUtils.setAlphaComponent(Color.WHITE, 23)  // ~0.09f
+		config.entireUi.isLuminousGlass -> ColorUtils.setAlphaComponent(Color.WHITE, 56)               // ~0.22f
+		config.entireUi.isLiquidGlass && darkTheme -> ColorUtils.setAlphaComponent(Color.WHITE, 18)    // ~0.07f
+		config.entireUi.isLiquidGlass -> ColorUtils.setAlphaComponent(Color.BLACK, 13)                 // ~0.05f
+		darkTheme -> Color.parseColor("#242428")
+		else -> ColorUtils.setAlphaComponent(palette.surfaceContainerHigh, 190)
 	}
 
 	private fun isPrivateFavouritesHost(): Boolean {

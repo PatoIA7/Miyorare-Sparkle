@@ -86,29 +86,45 @@ fun SurfaceStyleSection(
     onEntireUiSolidTransparencyChange: (Int) -> Unit,
     entireUiGlassLightPass: Int,
     onEntireUiGlassLightPassChange: (Int) -> Unit,
+    entireUiGlassTransparency: Int,
+    onEntireUiGlassTransparencyChange: (Int) -> Unit,
     navBarStyle: SurfaceStyle,
     onNavBarStyleChange: (SurfaceStyle) -> Unit,
     navBarSolidTransparency: Int,
     onNavBarSolidTransparencyChange: (Int) -> Unit,
     navBarGlassLightPass: Int,
     onNavBarGlassLightPassChange: (Int) -> Unit,
+    navBarGlassTransparency: Int,
+    onNavBarGlassTransparencyChange: (Int) -> Unit,
     darkTheme: Boolean,
     amoled: Boolean,
     shape: Shape = RoundedCornerShape(24.dp),
     modifier: Modifier = Modifier,
 ) {
-    val entireUiProfile = remember(entireUiStyle, entireUiSolidTransparency, entireUiGlassLightPass) {
+    val entireUiProfile = remember(
+        entireUiStyle,
+        entireUiSolidTransparency,
+        entireUiGlassLightPass,
+        entireUiGlassTransparency,
+    ) {
         SurfaceProfile(
             style = entireUiStyle,
             solidTransparency = entireUiSolidTransparency.coerceIn(0, 100),
             glassLightPass = entireUiGlassLightPass.coerceIn(0, 100),
+            glassTransparency = entireUiGlassTransparency.coerceIn(0, 100),
         )
     }
-    val navBarProfile = remember(navBarStyle, navBarSolidTransparency, navBarGlassLightPass) {
+    val navBarProfile = remember(
+        navBarStyle,
+        navBarSolidTransparency,
+        navBarGlassLightPass,
+        navBarGlassTransparency,
+    ) {
         SurfaceProfile(
             style = navBarStyle,
             solidTransparency = navBarSolidTransparency.coerceIn(0, 100),
             glassLightPass = navBarGlassLightPass.coerceIn(0, 100),
+            glassTransparency = navBarGlassTransparency.coerceIn(0, 100),
         )
     }
     val config = remember(entireUiProfile, navBarProfile, applyScope) {
@@ -132,6 +148,8 @@ fun SurfaceStyleSection(
             onSolidTransparencyChange = if (editingNavBar) onNavBarSolidTransparencyChange else onEntireUiSolidTransparencyChange,
             glassLightPass = if (editingNavBar) navBarGlassLightPass else entireUiGlassLightPass,
             onGlassLightPassChange = if (editingNavBar) onNavBarGlassLightPassChange else onEntireUiGlassLightPassChange,
+            glassTransparency = if (editingNavBar) navBarGlassTransparency else entireUiGlassTransparency,
+            onGlassTransparencyChange = if (editingNavBar) onNavBarGlassTransparencyChange else onEntireUiGlassTransparencyChange,
             applyScope = applyScope,
             onApplyScopeChange = onApplyScopeChange,
             darkTheme = darkTheme,
@@ -156,6 +174,8 @@ private fun SurfaceStyleControlCard(
     onSolidTransparencyChange: (Int) -> Unit,
     glassLightPass: Int,
     onGlassLightPassChange: (Int) -> Unit,
+    glassTransparency: Int,
+    onGlassTransparencyChange: (Int) -> Unit,
     applyScope: SurfaceApplyScope,
     onApplyScopeChange: (SurfaceApplyScope) -> Unit,
     darkTheme: Boolean,
@@ -302,6 +322,64 @@ private fun SurfaceStyleControlCard(
                     rawAccent = accent,
                     darkTheme = darkTheme,
                 )
+            }
+
+            // Second slider for Glass background fill opacity/transparency
+            if (isGlass) {
+                val defaultGlassTransparency = VisualEffectPreferences.DEFAULT_GLASS_TRANSPARENCY
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.surface_style_transparency),
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                            color = colorScheme.onSurface,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = "$glassTransparency%",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colorScheme.onSurfaceVariant,
+                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        onGlassTransparencyChange(defaultGlassTransparency)
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_refresh),
+                                    contentDescription = stringResource(R.string.reset),
+                                    tint = if (glassTransparency != defaultGlassTransparency) {
+                                        colorScheme.onSurface
+                                    } else {
+                                        colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                    },
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                    VolumePillSlider(
+                        value = glassTransparency,
+                        onValueChange = onGlassTransparencyChange,
+                        activeColor = activeFill,
+                        trackColor = trackBg,
+                        isLiquidGlass = true,
+                        isLuminousGlass = isLuminousGlass,
+                        rawAccent = accent,
+                        darkTheme = darkTheme,
+                    )
+                }
             }
 
             // Compact 2-pill Apply to toggle
@@ -608,12 +686,11 @@ private fun SurfaceStyleLivePreviewCard(
     } else {
         config.entireUi
     }
-    val activePercent = if (activeProfile.isGlass) {
-        activeProfile.glassLightPass
+    val statusText = if (activeProfile.isGlass) {
+        "${stringResource(activeProfile.style.titleResId)} · ${activeProfile.glassLightPass}% / ${activeProfile.glassTransparency}%"
     } else {
-        activeProfile.solidTransparency
+        "${stringResource(activeProfile.style.titleResId)} · ${activeProfile.solidTransparency}%"
     }
-    val statusText = "${stringResource(activeProfile.style.titleResId)} · $activePercent%"
 
     // Real Favourites surface base colors
     val railBaseColor = if (darkTheme) {

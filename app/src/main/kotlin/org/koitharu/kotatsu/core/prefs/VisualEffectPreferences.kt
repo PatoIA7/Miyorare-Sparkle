@@ -72,6 +72,7 @@ data class SurfaceProfile(
 	val style: SurfaceStyle = SurfaceStyle.SOLID,
 	val solidTransparency: Int = VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
 	val glassLightPass: Int = VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+	val glassTransparency: Int = VisualEffectPreferences.DEFAULT_GLASS_TRANSPARENCY,
 ) {
 	val isLiquidGlass: Boolean get() = style == SurfaceStyle.LIQUID_GLASS
 	val isLuminousGlass: Boolean get() = style == SurfaceStyle.LUMINOUS_GLASS
@@ -86,16 +87,25 @@ data class SurfaceProfile(
 	}
 
 	/**
-	 * ColorOS 17 Liquid Glass smoked tint alpha: scales smoothly so the blurred backdrop remains
-	 * unmistakably visible while preserving legibility (dark: 0.58f..0.22f, light: 0.54f..0.20f).
+	 * Background fill alpha/opacity for Liquid Glass driven by [glassTransparency]
+	 * (0% = dense opaque glass, 100% = ultra-clear glass).
 	 */
 	fun glassTintAlpha(darkTheme: Boolean): Float {
-		val t = glassLightPass.coerceIn(0, 100) / 100f
+		val t = glassTransparency.coerceIn(0, 100) / 100f
 		return if (darkTheme) {
-			(0.58f - t * 0.36f).coerceIn(0.22f, 0.58f)
+			(0.86f - t * 0.76f).coerceIn(0.10f, 0.86f)
 		} else {
-			(0.54f - t * 0.34f).coerceIn(0.20f, 0.54f)
+			(0.82f - t * 0.72f).coerceIn(0.10f, 0.82f)
 		}
+	}
+
+	/**
+	 * Glass fill opacity factor driven by [glassTransparency] for Luminous Glass
+	 * (1.0f around 50%, denser near 0%, much clearer near 100%).
+	 */
+	fun glassFillAlphaFactor(): Float {
+		val t = glassTransparency.coerceIn(0, 100) / 100f
+		return (1.65f - t * 1.40f).coerceIn(0.18f, 1.65f)
 	}
 
 	/**
@@ -106,6 +116,14 @@ data class SurfaceProfile(
 		val t = glassLightPass.coerceIn(0, 100) / 100f
 		val scale = 1.35f - t * 0.70f
 		return (baseAlpha * scale).coerceIn(0.06f, 0.45f)
+	}
+
+	/**
+	 * Specular sheen/brightness multiplier driven by [glassLightPass] for Liquid Glass.
+	 */
+	fun liquidSheenScale(): Float {
+		val t = glassLightPass.coerceIn(0, 100) / 100f
+		return (0.45f + t * 1.45f).coerceIn(0.45f, 1.90f)
 	}
 
 	/**
@@ -146,23 +164,28 @@ class VisualEffectPreferences @Inject constructor(
 	private val mutableEntireUiStyle = MutableStateFlow(readEntireUiStyle())
 	private val mutableEntireUiSolidTransparency = MutableStateFlow(readEntireUiSolidTransparency())
 	private val mutableEntireUiGlassLightPass = MutableStateFlow(readEntireUiGlassLightPass())
+	private val mutableEntireUiGlassTransparency = MutableStateFlow(readEntireUiGlassTransparency())
 	private val mutableNavBarStyle = MutableStateFlow(readNavBarStyle())
 	private val mutableNavBarSolidTransparency = MutableStateFlow(readNavBarSolidTransparency())
 	private val mutableNavBarGlassLightPass = MutableStateFlow(readNavBarGlassLightPass())
+	private val mutableNavBarGlassTransparency = MutableStateFlow(readNavBarGlassTransparency())
 
 	val level: StateFlow<VisualEffectLevel> = mutableLevel.asStateFlow()
 	val surfaceApplyScope: StateFlow<SurfaceApplyScope> = mutableSurfaceApplyScope.asStateFlow()
 	val entireUiStyle: StateFlow<SurfaceStyle> = mutableEntireUiStyle.asStateFlow()
 	val entireUiSolidTransparency: StateFlow<Int> = mutableEntireUiSolidTransparency.asStateFlow()
 	val entireUiGlassLightPass: StateFlow<Int> = mutableEntireUiGlassLightPass.asStateFlow()
+	val entireUiGlassTransparency: StateFlow<Int> = mutableEntireUiGlassTransparency.asStateFlow()
 	val navBarStyle: StateFlow<SurfaceStyle> = mutableNavBarStyle.asStateFlow()
 	val navBarSolidTransparency: StateFlow<Int> = mutableNavBarSolidTransparency.asStateFlow()
 	val navBarGlassLightPass: StateFlow<Int> = mutableNavBarGlassLightPass.asStateFlow()
+	val navBarGlassTransparency: StateFlow<Int> = mutableNavBarGlassTransparency.asStateFlow()
 
 	// Legacy aliases mirroring the Entire UI profile for callers not yet migrated.
 	val surfaceStyle: StateFlow<SurfaceStyle> = mutableEntireUiStyle.asStateFlow()
 	val solidTransparency: StateFlow<Int> = mutableEntireUiSolidTransparency.asStateFlow()
 	val glassLightPass: StateFlow<Int> = mutableEntireUiGlassLightPass.asStateFlow()
+	val glassTransparency: StateFlow<Int> = mutableEntireUiGlassTransparency.asStateFlow()
 
 	private val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
 		when (key) {
@@ -173,9 +196,12 @@ class VisualEffectPreferences @Inject constructor(
 				mutableEntireUiSolidTransparency.value = readEntireUiSolidTransparency()
 			KEY_ENTIRE_UI_GLASS_LIGHT_PASS, KEY_GLASS_LIGHT_PASS ->
 				mutableEntireUiGlassLightPass.value = readEntireUiGlassLightPass()
+			KEY_ENTIRE_UI_GLASS_TRANSPARENCY, KEY_GLASS_TRANSPARENCY ->
+				mutableEntireUiGlassTransparency.value = readEntireUiGlassTransparency()
 			KEY_NAV_BAR_STYLE -> mutableNavBarStyle.value = readNavBarStyle()
 			KEY_NAV_BAR_SOLID_TRANSPARENCY -> mutableNavBarSolidTransparency.value = readNavBarSolidTransparency()
 			KEY_NAV_BAR_GLASS_LIGHT_PASS -> mutableNavBarGlassLightPass.value = readNavBarGlassLightPass()
+			KEY_NAV_BAR_GLASS_TRANSPARENCY -> mutableNavBarGlassTransparency.value = readNavBarGlassTransparency()
 		}
 	}
 
@@ -203,6 +229,10 @@ class VisualEffectPreferences @Inject constructor(
 		prefs.edit().putInt(KEY_ENTIRE_UI_GLASS_LIGHT_PASS, value.coerceIn(0, 100)).apply()
 	}
 
+	fun setEntireUiGlassTransparency(value: Int) {
+		prefs.edit().putInt(KEY_ENTIRE_UI_GLASS_TRANSPARENCY, value.coerceIn(0, 100)).apply()
+	}
+
 	fun setNavBarStyle(value: SurfaceStyle) {
 		prefs.edit().putString(KEY_NAV_BAR_STYLE, value.key).apply()
 	}
@@ -215,9 +245,14 @@ class VisualEffectPreferences @Inject constructor(
 		prefs.edit().putInt(KEY_NAV_BAR_GLASS_LIGHT_PASS, value.coerceIn(0, 100)).apply()
 	}
 
+	fun setNavBarGlassTransparency(value: Int) {
+		prefs.edit().putInt(KEY_NAV_BAR_GLASS_TRANSPARENCY, value.coerceIn(0, 100)).apply()
+	}
+
 	fun setSurfaceStyle(value: SurfaceStyle) = setEntireUiStyle(value)
 	fun setSolidTransparency(value: Int) = setEntireUiSolidTransparency(value)
 	fun setGlassLightPass(value: Int) = setEntireUiGlassLightPass(value)
+	fun setGlassTransparency(value: Int) = setEntireUiGlassTransparency(value)
 
 	private fun readLevel(): VisualEffectLevel {
 		val raw = prefs.getString(KEY_LEVEL, null)
@@ -244,6 +279,13 @@ class VisualEffectPreferences @Inject constructor(
 			prefs.getInt(KEY_GLASS_LIGHT_PASS, DEFAULT_GLASS_LIGHT_PASS)
 		}.coerceIn(0, 100)
 
+	private fun readEntireUiGlassTransparency(): Int =
+		if (prefs.contains(KEY_ENTIRE_UI_GLASS_TRANSPARENCY)) {
+			prefs.getInt(KEY_ENTIRE_UI_GLASS_TRANSPARENCY, DEFAULT_GLASS_TRANSPARENCY)
+		} else {
+			prefs.getInt(KEY_GLASS_TRANSPARENCY, DEFAULT_GLASS_TRANSPARENCY)
+		}.coerceIn(0, 100)
+
 	private fun readNavBarStyle(): SurfaceStyle =
 		SurfaceStyle.fromKey(prefs.getString(KEY_NAV_BAR_STYLE, null) ?: prefs.getString(KEY_SURFACE_STYLE, null))
 
@@ -261,6 +303,13 @@ class VisualEffectPreferences @Inject constructor(
 			prefs.getInt(KEY_GLASS_LIGHT_PASS, DEFAULT_GLASS_LIGHT_PASS)
 		}.coerceIn(0, 100)
 
+	private fun readNavBarGlassTransparency(): Int =
+		if (prefs.contains(KEY_NAV_BAR_GLASS_TRANSPARENCY)) {
+			prefs.getInt(KEY_NAV_BAR_GLASS_TRANSPARENCY, DEFAULT_GLASS_TRANSPARENCY)
+		} else {
+			prefs.getInt(KEY_GLASS_TRANSPARENCY, DEFAULT_GLASS_TRANSPARENCY)
+		}.coerceIn(0, 100)
+
 	companion object {
 		const val KEY_LEVEL = "visual_effect_level"
 		const val KEY_SURFACE_APPLY_SCOPE = "surface_apply_scope"
@@ -269,18 +318,22 @@ class VisualEffectPreferences @Inject constructor(
 		const val KEY_ENTIRE_UI_STYLE = "entire_ui_style"
 		const val KEY_ENTIRE_UI_SOLID_TRANSPARENCY = "entire_ui_solid_transparency"
 		const val KEY_ENTIRE_UI_GLASS_LIGHT_PASS = "entire_ui_glass_light_pass"
+		const val KEY_ENTIRE_UI_GLASS_TRANSPARENCY = "entire_ui_glass_transparency"
 
 		// Independent Navigation bar profile keys
 		const val KEY_NAV_BAR_STYLE = "nav_bar_style"
 		const val KEY_NAV_BAR_SOLID_TRANSPARENCY = "nav_bar_solid_transparency"
 		const val KEY_NAV_BAR_GLASS_LIGHT_PASS = "nav_bar_glass_light_pass"
+		const val KEY_NAV_BAR_GLASS_TRANSPARENCY = "nav_bar_glass_transparency"
 
 		// Legacy keys kept for backward compatibility & settings search index
 		const val KEY_SURFACE_STYLE = "surface_style"
 		const val KEY_SOLID_TRANSPARENCY = "solid_transparency"
 		const val KEY_GLASS_LIGHT_PASS = "glass_light_pass"
+		const val KEY_GLASS_TRANSPARENCY = "glass_transparency"
 
 		const val DEFAULT_SOLID_TRANSPARENCY = 0
 		const val DEFAULT_GLASS_LIGHT_PASS = 35
+		const val DEFAULT_GLASS_TRANSPARENCY = 50
 	}
 }

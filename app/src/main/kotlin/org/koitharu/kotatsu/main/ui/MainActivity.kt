@@ -715,6 +715,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 			appBackgroundKey = key
 		}
 		backgroundView.isVisible = true
+		viewBinding.bottomNav?.setBackdropBackgroundView(backgroundView)
+		viewBinding.bottomNav?.invalidateBackdrop()
 	}
 
 	// The appbar keeps fitsSystemWindows=false on every tab: the WindowInsetHolder child provides the

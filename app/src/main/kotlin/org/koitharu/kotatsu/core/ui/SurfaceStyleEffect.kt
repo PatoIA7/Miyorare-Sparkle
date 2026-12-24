@@ -53,6 +53,7 @@ data class SurfaceStyleConfig(
 	val style: SurfaceStyle get() = entireUi.style
 	val solidTransparency: Int get() = entireUi.solidTransparency
 	val glassLightPass: Int get() = entireUi.glassLightPass
+	val glassTransparency: Int get() = entireUi.glassTransparency
 	val isLiquidGlass: Boolean get() = entireUi.isLiquidGlass
 	val isLuminousGlass: Boolean get() = entireUi.isLuminousGlass
 	val isGlass: Boolean get() = entireUi.isGlass
@@ -82,12 +83,14 @@ data class SurfaceStyleConfig(
 			style: SurfaceStyle = SurfaceStyle.SOLID,
 			solidTransparency: Int = VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY,
 			glassLightPass: Int = VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+			glassTransparency: Int = VisualEffectPreferences.DEFAULT_GLASS_TRANSPARENCY,
 			applyScope: SurfaceApplyScope = SurfaceApplyScope.ENTIRE_UI,
 		): SurfaceStyleConfig {
 			val p = SurfaceProfile(
 				style = style,
 				solidTransparency = solidTransparency.coerceIn(0, 100),
 				glassLightPass = glassLightPass.coerceIn(0, 100),
+				glassTransparency = glassTransparency.coerceIn(0, 100),
 			)
 			return SurfaceStyleConfig(entireUi = p, navBar = p, applyScope = applyScope)
 		}
@@ -126,12 +129,15 @@ object SurfaceStyleStore {
 		VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
 		VisualEffectPreferences.KEY_ENTIRE_UI_SOLID_TRANSPARENCY,
 		VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_LIGHT_PASS,
+		VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_TRANSPARENCY,
 		VisualEffectPreferences.KEY_NAV_BAR_STYLE,
 		VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY,
 		VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS,
+		VisualEffectPreferences.KEY_NAV_BAR_GLASS_TRANSPARENCY,
 		VisualEffectPreferences.KEY_SURFACE_STYLE,
 		VisualEffectPreferences.KEY_SOLID_TRANSPARENCY,
 		VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
+		VisualEffectPreferences.KEY_GLASS_TRANSPARENCY,
 	)
 
 	fun init(context: Context) {
@@ -199,6 +205,17 @@ object SurfaceStyleStore {
 		}
 	}
 
+	fun setEntireUiGlassTransparency(context: Context, value: Int) {
+		init(context)
+		val clamped = value.coerceIn(0, 100)
+		val cur = mutableConfig.value
+		mutableConfig.value = cur.copy(entireUi = cur.entireUi.copy(glassTransparency = clamped))
+		appPrefs?.edit {
+			putInt(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_TRANSPARENCY, clamped)
+			putInt(VisualEffectPreferences.KEY_GLASS_TRANSPARENCY, clamped)
+		}
+	}
+
 	fun setNavBarStyle(context: Context, style: SurfaceStyle) {
 		init(context)
 		val cur = mutableConfig.value
@@ -222,6 +239,14 @@ object SurfaceStyleStore {
 		appPrefs?.edit { putInt(VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS, clamped) }
 	}
 
+	fun setNavBarGlassTransparency(context: Context, value: Int) {
+		init(context)
+		val clamped = value.coerceIn(0, 100)
+		val cur = mutableConfig.value
+		mutableConfig.value = cur.copy(navBar = cur.navBar.copy(glassTransparency = clamped))
+		appPrefs?.edit { putInt(VisualEffectPreferences.KEY_NAV_BAR_GLASS_TRANSPARENCY, clamped) }
+	}
+
 	private fun readFromPrefs(prefs: SharedPreferences): SurfaceStyleConfig {
 		val legacyStyle = prefs.getString(VisualEffectPreferences.KEY_SURFACE_STYLE, null)
 		val legacySolid = prefs.getInt(
@@ -231,6 +256,10 @@ object SurfaceStyleStore {
 		val legacyGlass = prefs.getInt(
 			VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
 			VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
+		)
+		val legacyGlassTransparency = prefs.getInt(
+			VisualEffectPreferences.KEY_GLASS_TRANSPARENCY,
+			VisualEffectPreferences.DEFAULT_GLASS_TRANSPARENCY,
 		)
 		val entireUi = SurfaceProfile(
 			style = SurfaceStyle.fromKey(prefs.getString(VisualEffectPreferences.KEY_ENTIRE_UI_STYLE, null) ?: legacyStyle),
@@ -244,6 +273,11 @@ object SurfaceStyleStore {
 			} else {
 				legacyGlass
 			}.coerceIn(0, 100),
+			glassTransparency = if (prefs.contains(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_TRANSPARENCY)) {
+				prefs.getInt(VisualEffectPreferences.KEY_ENTIRE_UI_GLASS_TRANSPARENCY, VisualEffectPreferences.DEFAULT_GLASS_TRANSPARENCY)
+			} else {
+				legacyGlassTransparency
+			}.coerceIn(0, 100),
 		)
 		val navBar = SurfaceProfile(
 			style = SurfaceStyle.fromKey(prefs.getString(VisualEffectPreferences.KEY_NAV_BAR_STYLE, null) ?: legacyStyle),
@@ -256,6 +290,11 @@ object SurfaceStyleStore {
 				prefs.getInt(VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS, VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS)
 			} else {
 				legacyGlass
+			}.coerceIn(0, 100),
+			glassTransparency = if (prefs.contains(VisualEffectPreferences.KEY_NAV_BAR_GLASS_TRANSPARENCY)) {
+				prefs.getInt(VisualEffectPreferences.KEY_NAV_BAR_GLASS_TRANSPARENCY, VisualEffectPreferences.DEFAULT_GLASS_TRANSPARENCY)
+			} else {
+				legacyGlassTransparency
 			}.coerceIn(0, 100),
 		)
 		return SurfaceStyleConfig(
@@ -410,11 +449,12 @@ fun luminousGlassTintColor(
 	val frostedWhite = Color.White.copy(alpha = if (darkTheme) 0.12f else 0.34f)
 	val accentTint = luminousAccentOrWhite(accent).copy(alpha = profile.luminousAccentAlpha(0.12f))
 	val composed = accentTint.compositeOver(frostedWhite.compositeOver(baseDark))
-	val finalAlpha = if (forLiveHaze) {
-		profile.luminousBaseAlpha(if (darkTheme) 0.36f else 0.44f).coerceIn(0.18f, 0.56f)
+	val baseAlpha = if (forLiveHaze) {
+		profile.luminousBaseAlpha(if (darkTheme) 0.36f else 0.44f)
 	} else {
-		profile.luminousBaseAlpha(if (darkTheme) 0.46f else 0.54f).coerceIn(0.24f, 0.68f)
+		profile.luminousBaseAlpha(if (darkTheme) 0.46f else 0.54f)
 	}
+	val finalAlpha = (baseAlpha * profile.glassFillAlphaFactor()).coerceIn(0.08f, 0.86f)
 	return composed.copy(alpha = finalAlpha)
 }
 
@@ -434,7 +474,8 @@ fun luminousGlassTintColorInt(
 	val accentTint = ColorUtils.setAlphaComponent(luminousAccentOrWhiteInt(accentColor), accentAlpha)
 	val step1 = ColorUtils.compositeColors(frostedWhite, baseDark)
 	val step2 = ColorUtils.compositeColors(accentTint, step1)
-	val finalAlpha = (profile.luminousBaseAlpha(if (darkTheme) 0.40f else 0.48f) * 255f).toInt().coerceIn(48, 170)
+	val baseAlpha = profile.luminousBaseAlpha(if (darkTheme) 0.40f else 0.48f)
+	val finalAlpha = (baseAlpha * profile.glassFillAlphaFactor() * 255f).toInt().coerceIn(22, 220)
 	return ColorUtils.setAlphaComponent(step2, finalAlpha)
 }
 
@@ -592,9 +633,16 @@ fun Modifier.surfaceStyleFinish(
 	return when (profile.style) {
 		SurfaceStyle.LUMINOUS_GLASS -> {
 			val blurRadius = profile.glassBlurRadiusFloatDp().dp
-			val frostedDark = Color(0xFF1E1E1E).copy(alpha = profile.luminousBaseAlpha(if (darkTheme) 0.20f else 0.06f))
-			val frostedWhite = Color.White.copy(alpha = if (darkTheme) 0.12f else 0.34f)
-			val accentTint = luminousAccentOrWhite(accent).copy(alpha = profile.luminousAccentAlpha(0.12f))
+			val fillFactor = profile.glassFillAlphaFactor()
+			val frostedDark = Color(0xFF1E1E1E).copy(
+				alpha = (profile.luminousBaseAlpha(if (darkTheme) 0.20f else 0.06f) * fillFactor).coerceIn(0.03f, 0.72f),
+			)
+			val frostedWhite = Color.White.copy(
+				alpha = ((if (darkTheme) 0.12f else 0.34f) * fillFactor).coerceIn(0.03f, 0.65f),
+			)
+			val accentTint = luminousAccentOrWhite(accent).copy(
+				alpha = (profile.luminousAccentAlpha(0.12f) * fillFactor).coerceIn(0.02f, 0.42f),
+			)
 			val combinedTint = luminousGlassTintColor(profile, accent, darkTheme, forLiveHaze = hazeState != null)
 			val baseLayer = if (hazeState != null) {
 				Modifier.hazeEffect(
@@ -618,12 +666,13 @@ fun Modifier.surfaceStyleFinish(
 		}
 		SurfaceStyle.LIQUID_GLASS -> {
 			val tintAlpha = profile.glassTintAlpha(darkTheme)
+			val sheenScale = profile.liquidSheenScale()
 			val smokedBase = smokedGlassBaseColor(baseColor = baseColor, accent = accent, darkTheme = darkTheme)
 			val sheenBrush = Brush.linearGradient(
 				colors = listOf(
-					Color.White.copy(alpha = if (darkTheme) 0.07f else 0.20f),
+					Color.White.copy(alpha = ((if (darkTheme) 0.07f else 0.20f) * sheenScale).coerceIn(0.02f, 0.45f)),
 					Color.White.copy(alpha = 0.0f),
-					Color.White.copy(alpha = if (darkTheme) 0.025f else 0.08f),
+					Color.White.copy(alpha = ((if (darkTheme) 0.025f else 0.08f) * sheenScale).coerceIn(0.01f, 0.22f)),
 				),
 				start = Offset.Zero,
 				end = Offset.Infinite,

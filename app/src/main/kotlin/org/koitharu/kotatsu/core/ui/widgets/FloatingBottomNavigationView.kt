@@ -98,11 +98,13 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		when (key) {
 			VisualEffectPreferences.KEY_NAV_BAR_STYLE,
 			VisualEffectPreferences.KEY_NAV_BAR_GLASS_LIGHT_PASS,
+			VisualEffectPreferences.KEY_NAV_BAR_GLASS_TRANSPARENCY,
 			VisualEffectPreferences.KEY_NAV_BAR_SOLID_TRANSPARENCY,
 			VisualEffectPreferences.KEY_ENTIRE_UI_STYLE,
 			VisualEffectPreferences.KEY_SURFACE_APPLY_SCOPE,
 			VisualEffectPreferences.KEY_SURFACE_STYLE,
 			VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
+			VisualEffectPreferences.KEY_GLASS_TRANSPARENCY,
 			VisualEffectPreferences.KEY_SOLID_TRANSPARENCY -> {
 				isNavGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isGlass
 				if (!isNavGlass) {
@@ -414,6 +416,12 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		if (isAttachedToWindow && sourceView != null) {
 			sourceView.viewTreeObserver.addOnPreDrawListener(preDrawListener)
 			captureBackdropIfNeeded(force = true)
+		}
+	}
+
+	fun invalidateBackdrop() {
+		if (isAttachedToWindow && isNavGlass) {
+			post { captureBackdropIfNeeded(force = true) }
 		}
 	}
 
