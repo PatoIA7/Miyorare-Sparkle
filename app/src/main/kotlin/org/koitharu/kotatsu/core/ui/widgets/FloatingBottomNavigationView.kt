@@ -412,7 +412,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		val source = backdropSourceView ?: return
 		if (source.width <= 0 || source.height <= 0 || width <= 0 || height <= 0) return
 		val now = android.os.SystemClock.uptimeMillis()
-		if (!force && now - lastCaptureTimeMs < 32L) return
+		if (!force && now - lastCaptureTimeMs < 8L) return
 		lastCaptureTimeMs = now
 		isCapturingBackdrop = true
 		try {
@@ -425,7 +425,6 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 			val bmp = backdropBitmap?.takeIf { it.width == targetW && it.height == targetH && !it.isRecycled }
 				?: Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888).also {
 					backdropBitmap = it
-					backdropImageState.value = it.asImageBitmap()
 				}
 			source.getLocationInWindow(sourceLocation)
 			val targetLeft: Float
@@ -445,6 +444,8 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 			canvas.scale(scale, scale)
 			canvas.translate(dx, dy)
 			source.draw(canvas)
+			// Refresh the ImageBitmap wrapper reference so Compose and hazeSource invalidate immediately.
+			backdropImageState.value = bmp.asImageBitmap()
 			backdropFrameState.intValue++
 		} catch (_: Throwable) {
 			// Guard against transient hardware canvas draw exceptions during transitions.

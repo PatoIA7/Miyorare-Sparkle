@@ -405,7 +405,6 @@ fun Modifier.activeGlassPill(
 	return this
 		.background(fillColor, shape)
 		.background(innerSheen, shape)
-		.border(width = 0.75.dp, brush = activeGlassRimBrush(darkTheme), shape = shape)
 }
 
 /**
@@ -425,22 +424,14 @@ fun Modifier.glassOnGlassSurface(
 	} else {
 		Color.Black.copy(alpha = 0.05f)
 	}
-	val topEdgeBrush = Brush.verticalGradient(
-		colors = listOf(
-			Color.White.copy(alpha = if (darkTheme) 0.11f else 0.22f),
-			Color.Transparent,
-		),
-	)
-	return this
-		.background(fillColor, shape)
-		.border(width = 0.5.dp, brush = topEdgeBrush, shape = shape)
+	return this.background(fillColor, shape)
 }
 
 /**
  * Applies the selected [SurfaceStyleConfig] profile finish to a Compose surface modifier.
  * When the target profile is Liquid Glass and a [hazeState] is provided, real-time Haze backdrop blur is
- * applied behind the smoked translucent adaptive tint and subtle 0.75.dp Prism-style bevel rim.
- * In Solid mode, no blur, no bevel rim, and no highlight are applied.
+ * applied behind the smoked translucent adaptive tint with borderless styling matching the floating
+ * bottom navigation bar. In Solid mode, no blur and no highlight are applied.
  */
 fun Modifier.surfaceStyleFinish(
 	config: SurfaceStyleConfig,
@@ -453,8 +444,9 @@ fun Modifier.surfaceStyleFinish(
 	hazeState: HazeState? = null,
 ): Modifier {
 	val profile = config.profileFor(isFloatingNavBar)
+	val navProfile = config.navBar
 	return if (profile.isLiquidGlass) {
-		val tintAlpha = profile.glassTintAlpha(darkTheme)
+		val tintAlpha = navProfile.glassTintAlpha(darkTheme)
 		val smokedBase = smokedGlassBaseColor(baseColor = baseColor, accent = accent, darkTheme = darkTheme)
 		val sheenBrush = Brush.linearGradient(
 			colors = listOf(
@@ -471,21 +463,16 @@ fun Modifier.surfaceStyleFinish(
 				style = HazeStyle(
 					backgroundColor = smokedBase,
 					tint = HazeTint(smokedBase.copy(alpha = tintAlpha)),
-					blurRadius = profile.glassBlurRadiusFloatDp().dp,
+					blurRadius = navProfile.glassBlurRadiusFloatDp().dp,
 					noiseFactor = 0.03f,
 				),
 			)
 		} else {
-			Modifier.background(smokedBase.copy(alpha = (tintAlpha + 0.12f).coerceIn(0.24f, 0.68f)), shape)
+			Modifier.background(smokedBase.copy(alpha = tintAlpha), shape)
 		}
 		this
 			.then(baseLayer)
 			.background(sheenBrush, shape)
-			.border(
-				width = 0.75.dp,
-				brush = liquidGlassRimBrush(darkTheme = darkTheme, accent = accent),
-				shape = shape,
-			)
 	} else {
 		this.background(baseColor.copy(alpha = profile.solidAlpha(minSolidAlpha)), shape)
 	}
@@ -527,42 +514,6 @@ class LiquidGlassSurfaceDrawable(
 		)
 		val r = cornerRadiusPx.coerceAtMost(minOf(rect.width(), rect.height()) / 2f)
 		canvas.drawRoundRect(rect, r, r, fillPaint)
-		if (b.width() != lastWidth || b.height() != lastHeight) {
-			lastWidth = b.width()
-			lastHeight = b.height()
-			val topLeftAlpha = when {
-				elevated && darkTheme -> 61     // ~0.24f active glass rim
-				elevated -> 158                 // ~0.62f
-				darkTheme -> 34                 // ~0.13f subtle Prism base rim
-				else -> 122                     // ~0.48f
-			}
-			val centerAlpha = when {
-				elevated && darkTheme -> 10     // ~0.04f
-				elevated -> 31                  // ~0.12f
-				darkTheme -> 5                  // ~0.02f
-				else -> 26                      // ~0.10f
-			}
-			val bottomRightAlpha = when {
-				elevated && darkTheme -> 26     // ~0.10f
-				elevated -> 61                  // ~0.24f
-				darkTheme -> 15                 // ~0.06f
-				else -> 51                      // ~0.20f
-			}
-			rimPaint.shader = LinearGradient(
-				b.left.toFloat(),
-				b.top.toFloat(),
-				b.right.toFloat(),
-				b.bottom.toFloat(),
-				intArrayOf(
-					ColorUtils.setAlphaComponent(AndroidColor.WHITE, topLeftAlpha),
-					ColorUtils.setAlphaComponent(AndroidColor.WHITE, centerAlpha),
-					ColorUtils.setAlphaComponent(AndroidColor.WHITE, bottomRightAlpha),
-				),
-				floatArrayOf(0f, 0.5f, 1f),
-				Shader.TileMode.CLAMP,
-			)
-		}
-		canvas.drawRoundRect(rect, r, r, rimPaint)
 	}
 
 	override fun setAlpha(alpha: Int) {
@@ -645,7 +596,7 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 	val profile = entireUi
 	return if (profile.isLiquidGlass) {
 		val smokedBase = smokedGlassBaseColorInt(baseColor, accentColor, darkTheme)
-		val alphaInt = ((profile.glassTintAlpha(darkTheme) + 0.12f).coerceIn(0.24f, 0.68f) * 255f).toInt()
+		val alphaInt = (navBar.glassTintAlpha(darkTheme) * 255f).toInt().coerceIn(0, 255)
 		LiquidGlassSurfaceDrawable(
 			fillColor = ColorUtils.setAlphaComponent(smokedBase, alphaInt),
 			cornerRadiusPx = cornerRadiusPx,

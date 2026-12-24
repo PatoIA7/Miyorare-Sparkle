@@ -196,11 +196,7 @@ fun FloatingNavBar(
 	val isGlass = applyBarStyle && navProfile.isLiquidGlass
 	val useLiveHaze = isGlass && hazeState != null && backdropBitmap != null
 	val barBaseColor = Color(effectiveColors.container)
-	val barOutline: BorderStroke? = if (isGlass) {
-		BorderStroke(1.dp, liquidGlassRimBrush(darkTheme = !lightMode, accent = cs.primary))
-	} else {
-		null
-	}
+	val barOutline: BorderStroke? = null
 	val barContainerColor = if (applyBarStyle) {
 		if (navProfile.isLiquidGlass) {
 			val tintAlpha = navProfile.glassTintAlpha(darkTheme = !lightMode)
@@ -441,18 +437,7 @@ private fun FloatingNavItem(
 		CircleShape
 	}
 	val selectedChrome = if (selected && showSelectionChrome && colors.selectedContainer != 0) {
-		val navConfig = LocalSurfaceStyleConfig.current
-		if (navConfig.navBar.isLiquidGlass) {
-			Modifier
-				.background(container, itemShape)
-				.border(
-					width = 0.75.dp,
-					brush = activeGlassRimBrush(darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f),
-					shape = itemShape,
-				)
-		} else {
-			Modifier.background(container, itemShape)
-		}
+		Modifier.background(container, itemShape)
 	} else {
 		Modifier
 	}
