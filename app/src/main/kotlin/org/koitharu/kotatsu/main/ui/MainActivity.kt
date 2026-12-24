@@ -824,7 +824,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private fun adjustSearchUI(isOpened: Boolean) {
-		val appBarScrollFlags = if (isOpened || settings.isBottomNavPinned) {
+		val appBarScrollFlags = if (isOpened || settings.isNavBarPinned) {
 			SCROLL_FLAG_NO_SCROLL
 		} else {
 			SCROLL_FLAG_SCROLL or SCROLL_FLAG_ENTER_ALWAYS or SCROLL_FLAG_SNAP
