@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
@@ -20,8 +22,24 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import androidx.appcompat.widget.ActionMenuView
+import androidx.compose.foundation.Canvas as ComposeCanvas
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
 import androidx.preference.PreferenceManager
@@ -31,11 +49,16 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.search.SearchBar
 import com.google.android.material.tabs.TabLayout
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import kotlinx.coroutines.CoroutineScope
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.util.ext.findActivity
 import org.koitharu.kotatsu.core.prefs.MangaDetailsVisualStyle
+import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
+import org.koitharu.kotatsu.core.prefs.SurfaceProfile
+import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
+import org.koitharu.kotatsu.core.util.ext.findActivity
 import org.koitharu.kotatsu.details.ui.MangaDetailsMaterial
 import org.koitharu.kotatsu.favourites.data.EXTRA_FAVOURITE_SPACE
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
@@ -83,6 +106,76 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	private var originalSearchGeometry: SearchBarGeometry? = null
 	private var originalSearchRowGeometry: SearchRowGeometry? = null
 	private val originalIconButtonChrome = HashMap<Int, IconButtonChrome>()
+	private val hazeState = HazeState()
+	private var backdropSourceView: View? = null
+	private var backdropBackgroundView: View? = null
+	private var backdropBitmap: Bitmap? = null
+	private val backdropImageState = mutableStateOf<ImageBitmap?>(null)
+	private val backdropFrameState = mutableIntStateOf(0)
+	private val headerAccentState = mutableIntStateOf(Color.TRANSPARENT)
+	private val headerBaseColorState = mutableIntStateOf(Color.parseColor("#141418"))
+	private val headerDarkModeState = mutableStateOf(true)
+	private var isCapturingBackdrop = false
+	private var lastCaptureTimeMs = 0L
+	private val sourceLocation = IntArray(2)
+	private val bgLocation = IntArray(2)
+	private val headerLocation = IntArray(2)
+	private val backdropPreDrawListener = ViewTreeObserver.OnPreDrawListener {
+		captureBackdropIfNeeded(force = false)
+		true
+	}
+	private val glassBackdropView: ComposeView by lazy {
+		ComposeView(context).apply {
+			setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+			isClickable = false
+			isFocusable = false
+			importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+			setContent {
+				val surfaceConfig by SurfaceStyleStore.observe(context).collectAsState()
+				val effectiveConfig = if (surfaceConfig.applyScope == SurfaceApplyScope.NAV_BAR_ONLY) {
+					surfaceConfig.copy(entireUi = SurfaceProfile(style = SurfaceStyle.SOLID))
+				} else {
+					surfaceConfig
+				}
+				val isGlass = effectiveConfig.entireUi.isGlass
+				val darkTheme = headerDarkModeState.value
+				val baseColor = ComposeColor(headerBaseColorState.intValue)
+				val accent = ComposeColor(headerAccentState.intValue)
+				val shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)
+				val backdropImage = backdropImageState.value
+				val backdropFrame = backdropFrameState.intValue
+				Box(modifier = Modifier.fillMaxSize()) {
+					if (isGlass && backdropImage != null) {
+						ComposeCanvas(
+							modifier = Modifier
+								.fillMaxSize()
+								.hazeSource(state = hazeState),
+						) {
+							@Suppress("UNUSED_EXPRESSION")
+							backdropFrame
+							drawImage(
+								image = backdropImage,
+								dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
+							)
+						}
+					}
+					Box(
+						modifier = Modifier
+							.fillMaxSize()
+							.surfaceStyleEffect(
+								config = effectiveConfig,
+								baseColor = baseColor,
+								shape = shape,
+								darkTheme = darkTheme,
+								accent = accent,
+								isFloatingNavBar = false,
+								hazeState = if (isGlass) hazeState else null,
+							),
+					)
+				}
+			}
+		}
+	}
 	private val surfacePrefs by lazy { PreferenceManager.getDefaultSharedPreferences(context) }
 	private val surfacePrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
 		when (key) {
@@ -96,6 +189,13 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
 			VisualEffectPreferences.KEY_GLASS_TRANSPARENCY -> {
 				SurfaceStyleStore.refresh(context)
+				val config = SurfaceStyleConfig.fromPreferences(context)
+				val effectiveGlass = config.applyScope != SurfaceApplyScope.NAV_BAR_ONLY && config.entireUi.isGlass
+				if (!effectiveGlass) {
+					backdropImageState.value = null
+				} else {
+					captureBackdropIfNeeded(force = true)
+				}
 				scheduleModernPresentation()
 			}
 		}
@@ -221,9 +321,98 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		}
 	}
 
+	private fun ensureGlassBackdropAttached() {
+		if (glassBackdropView.parent !== this) {
+			(glassBackdropView.parent as? ViewGroup)?.removeView(glassBackdropView)
+			addView(glassBackdropView, 0, LayoutParams(0, 0))
+		} else if (indexOfChild(glassBackdropView) != 0) {
+			removeView(glassBackdropView)
+			addView(glassBackdropView, 0, LayoutParams(0, 0))
+		}
+	}
+
+	private fun attachBackdropSources() {
+		val newBg = rootView.findViewById<View>(R.id.app_background)
+		val newSource = rootView.findViewById<View>(R.id.container)
+		backdropBackgroundView = newBg
+		if (backdropSourceView !== newSource) {
+			backdropSourceView?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(backdropPreDrawListener)
+			backdropSourceView = newSource
+		}
+		backdropSourceView?.viewTreeObserver?.takeIf { it.isAlive }?.let { vto ->
+			vto.removeOnPreDrawListener(backdropPreDrawListener)
+			vto.addOnPreDrawListener(backdropPreDrawListener)
+		}
+	}
+
+	private fun detachBackdropSources() {
+		backdropSourceView?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(backdropPreDrawListener)
+		backdropSourceView = null
+		backdropBackgroundView = null
+	}
+
+	private fun captureBackdropIfNeeded(force: Boolean) {
+		if (isCapturingBackdrop || !isShown || isPrivateFavouritesHost()) return
+		val config = SurfaceStyleConfig.fromPreferences(context)
+		if (config.applyScope == SurfaceApplyScope.NAV_BAR_ONLY || !config.entireUi.isGlass) return
+		val source = backdropSourceView ?: return
+		if (source.width <= 0 || source.height <= 0 || width <= 0 || height <= 0) return
+		val now = android.os.SystemClock.uptimeMillis()
+		if (!force && now - lastCaptureTimeMs < 8L) return
+		lastCaptureTimeMs = now
+		isCapturingBackdrop = true
+		try {
+			val scale = 0.22f
+			val targetW = (width * scale).toInt().coerceAtLeast(16)
+			val targetH = (height * scale).toInt().coerceAtLeast(16)
+			val bmp = backdropBitmap?.takeIf { it.width == targetW && it.height == targetH && !it.isRecycled }
+				?: Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888).also {
+					backdropBitmap = it
+				}
+			getLocationInWindow(headerLocation)
+			val targetLeft = headerLocation[0].toFloat()
+			val targetTop = headerLocation[1].toFloat()
+			bmp.eraseColor(Color.TRANSPARENT)
+			val canvas = Canvas(bmp)
+			canvas.scale(scale, scale)
+
+			backdropBackgroundView?.takeIf { it.isShown && it.width > 0 && it.height > 0 }?.let { bg ->
+				bg.getLocationInWindow(bgLocation)
+				canvas.save()
+				canvas.translate(bgLocation[0].toFloat() - targetLeft, bgLocation[1].toFloat() - targetTop)
+				bg.draw(canvas)
+				canvas.restore()
+			}
+
+			source.getLocationInWindow(sourceLocation)
+			canvas.translate(sourceLocation[0].toFloat() - targetLeft, sourceLocation[1].toFloat() - targetTop)
+			source.draw(canvas)
+
+			backdropImageState.value = bmp.asImageBitmap()
+			backdropFrameState.intValue++
+		} catch (_: Throwable) {
+			// Guard against transient hardware canvas draw exceptions during transitions.
+		} finally {
+			isCapturingBackdrop = false
+		}
+	}
+
+	override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+		super.onLayout(changed, l, t, r, b)
+		if (glassBackdropView.parent === this && width > 0 && height > 0) {
+			glassBackdropView.measure(
+				MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+				MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
+			)
+			glassBackdropView.layout(0, 0, width, height)
+		}
+	}
+
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		surfacePrefs.registerOnSharedPreferenceChangeListener(surfacePrefListener)
+		ensureGlassBackdropAttached()
+		attachBackdropSources()
 		updateModernOnlyCopyVisibility()
 		scheduleModernPresentation()
 	}
@@ -231,6 +420,8 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
 		super.onWindowFocusChanged(hasWindowFocus)
 		if (hasWindowFocus && isShown) {
+			attachBackdropSources()
+			captureBackdropIfNeeded(force = true)
 			updateModernOnlyCopyVisibility()
 			scheduleModernPresentation()
 		} else {
@@ -247,6 +438,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 
 	override fun onDetachedFromWindow() {
 		surfacePrefs.unregisterOnSharedPreferenceChangeListener(surfacePrefListener)
+		detachBackdropSources()
 		stopTitleMotion()
 		headingControls.detach()
 		restoreGlobalAppBarChrome()
@@ -904,31 +1096,17 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		val surfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context)
 		val neutralFill = if (darkMode) Color.parseColor("#141418") else palette.surfaceContainer
 		val neutralIcon = if (darkMode) Color.parseColor("#F2F2F2") else palette.onSurface
-		val statusTopInset = androidx.core.view.ViewCompat.getRootWindowInsets(appBar)
-			?.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())?.top ?: 0
-		val headerCardInsetH = dp(12f)
-		val headerCardInsetTop = (appBar.findViewById<View>(R.id.insetsHolder)?.height ?: 0)
-			.takeIf { it > 0 } ?: statusTopInset
-		val headerCardInsetBottom = dp(4f)
-		val headerCardRadius = dp(24f).toFloat()
-		val strokeWidthPx = dp(1f).coerceAtLeast(1)
+		headerDarkModeState.value = darkMode
+		headerBaseColorState.intValue = neutralFill
+		headerAccentState.intValue = palette.primary
 
-		// Single unified rounded Header Card / Grouped Surface Container behind search row + title + tabs + category bar
+		// Keep the header docked cleanly at the top (0dp top and horizontal margins) with rounded
+		// corners only at the bottom 24dp, rendered by the real-time Haze glassBackdropView at index 0.
 		if (sharedNormalBackdrop) {
-			val cardDrawable = surfaceStyleConfig.createSurfaceDrawable(
-				baseColor = neutralFill,
-				cornerRadiusPx = headerCardRadius,
-				darkTheme = darkMode,
-				strokeWidthPx = strokeWidthPx,
-				accentColor = palette.primary,
-			)
-			appBar.background = InsetDrawable(
-				cardDrawable,
-				headerCardInsetH,
-				headerCardInsetTop,
-				headerCardInsetH,
-				headerCardInsetBottom,
-			)
+			ensureGlassBackdropAttached()
+			attachBackdropSources()
+			captureBackdropIfNeeded(force = true)
+			appBar.background = null
 			appBar.elevation = 0f
 		}
 
