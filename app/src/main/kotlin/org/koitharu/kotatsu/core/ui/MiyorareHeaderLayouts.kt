@@ -1096,7 +1096,10 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	}
 
 	fun setHazeState(hazeState: HazeState) {
-		sharedHazeStateFlow.value = hazeState
+		// Keep header hazeSource isolated from MainActivity.sharedHazeState so
+		// it does not collide with FloatingBottomNavigationView's hazeSource.
+		@Suppress("UNUSED_EXPRESSION")
+		hazeState
 	}
 
 	fun setBackdropBackgroundView(view: View?) {
@@ -1125,7 +1128,6 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	private fun connectMainActivityBackdropIfNeeded() {
 		val host = context.findActivity() as? MainActivity ?: return
 		if (backdropSourceView == null) {
-			setHazeState(host.sharedHazeState)
 			setBackdropBackgroundView(host.backdropBackgroundView)
 			setBackdropSource(host.backdropSourceView)
 		}
