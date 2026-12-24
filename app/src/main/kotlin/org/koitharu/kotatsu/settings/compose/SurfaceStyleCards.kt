@@ -67,6 +67,7 @@ import org.koitharu.kotatsu.core.ui.activeGlassFillColor
 import org.koitharu.kotatsu.core.ui.activeGlassPill
 import org.koitharu.kotatsu.core.ui.activeGlassRimBrush
 import org.koitharu.kotatsu.core.ui.glassOnGlassSurface
+import org.koitharu.kotatsu.core.ui.luminousGlassRimBrush
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import kotlin.math.roundToInt
 
@@ -167,16 +168,17 @@ private fun SurfaceStyleControlCard(
     val accentContent = if (accent.luminance() > 0.55f) Color(0xFF101014) else Color.White
     val trackBg = colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
 
-    val isLiquidGlass = surfaceStyle == SurfaceStyle.LIQUID_GLASS
-    val activeFill = activeGlassFillColor(accent, darkTheme = darkTheme, isLiquidGlass = isLiquidGlass)
-    val activeContent = activeGlassContentColor(accent, darkTheme = darkTheme, isLiquidGlass = isLiquidGlass)
-    val activePercent = if (isLiquidGlass) glassLightPass else solidTransparency
-    val sliderLabel = if (isLiquidGlass) {
+    val isGlass = surfaceStyle != SurfaceStyle.SOLID
+    val isLuminousGlass = surfaceStyle == SurfaceStyle.LUMINOUS_GLASS
+    val activeFill = activeGlassFillColor(accent, darkTheme = darkTheme, style = surfaceStyle)
+    val activeContent = activeGlassContentColor(accent, darkTheme = darkTheme, style = surfaceStyle)
+    val activePercent = if (isGlass) glassLightPass else solidTransparency
+    val sliderLabel = if (isGlass) {
         stringResource(R.string.surface_style_light_pass)
     } else {
         stringResource(R.string.surface_style_transparency)
     }
-    val defaultPercent = if (isLiquidGlass) {
+    val defaultPercent = if (isGlass) {
         VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS
     } else {
         VisualEffectPreferences.DEFAULT_SOLID_TRANSPARENCY
@@ -229,19 +231,15 @@ private fun SurfaceStyleControlCard(
                 )
             }
 
-            // 2-pill toggle: Solid vs Liquid Glass
-            SegmentedPillRow(
-                leftLabel = stringResource(R.string.surface_style_solid),
-                rightLabel = stringResource(R.string.surface_style_liquid_glass),
-                leftSelected = !isLiquidGlass,
-                onLeftClick = { onSurfaceStyleChange(SurfaceStyle.SOLID) },
-                onRightClick = { onSurfaceStyleChange(SurfaceStyle.LIQUID_GLASS) },
+            // 3-pill toggle: Solid vs Liquid Glass vs Luminous glass
+            SurfaceStylePillRow(
+                selectedStyle = surfaceStyle,
+                onStyleSelected = onSurfaceStyleChange,
                 accent = activeFill,
                 accentContent = activeContent,
+                rawAccent = accent,
                 trackBg = trackBg,
-                isLiquidGlass = isLiquidGlass,
                 darkTheme = darkTheme,
-                showCheckmark = true,
                 height = 46.dp,
             )
 
@@ -271,7 +269,7 @@ private fun SurfaceStyleControlCard(
                                 .size(26.dp)
                                 .clip(CircleShape)
                                 .clickable {
-                                    if (isLiquidGlass) {
+                                    if (isGlass) {
                                         onGlassLightPassChange(defaultPercent)
                                     } else {
                                         onSolidTransparencyChange(defaultPercent)
@@ -295,11 +293,13 @@ private fun SurfaceStyleControlCard(
                 VolumePillSlider(
                     value = activePercent,
                     onValueChange = { next ->
-                        if (isLiquidGlass) onGlassLightPassChange(next) else onSolidTransparencyChange(next)
+                        if (isGlass) onGlassLightPassChange(next) else onSolidTransparencyChange(next)
                     },
                     activeColor = activeFill,
                     trackColor = trackBg,
-                    isLiquidGlass = isLiquidGlass,
+                    isLiquidGlass = isGlass,
+                    isLuminousGlass = isLuminousGlass,
+                    rawAccent = accent,
                     darkTheme = darkTheme,
                 )
             }
@@ -320,12 +320,57 @@ private fun SurfaceStyleControlCard(
                     accent = activeFill,
                     accentContent = activeContent,
                     trackBg = trackBg,
-                    isLiquidGlass = isLiquidGlass,
+                    isLiquidGlass = isGlass,
+                    isLuminousGlass = isLuminousGlass,
+                    rawAccent = accent,
                     darkTheme = darkTheme,
                     showCheckmark = false,
                     height = 44.dp,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SurfaceStylePillRow(
+    selectedStyle: SurfaceStyle,
+    onStyleSelected: (SurfaceStyle) -> Unit,
+    accent: Color,
+    accentContent: Color,
+    rawAccent: Color,
+    trackBg: Color,
+    darkTheme: Boolean,
+    height: androidx.compose.ui.unit.Dp,
+) {
+    val isGlass = selectedStyle != SurfaceStyle.SOLID
+    val isLuminous = selectedStyle == SurfaceStyle.LUMINOUS_GLASS
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(CircleShape)
+            .background(trackBg)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        SurfaceStyle.entries.forEach { style ->
+            SegmentedPillOption(
+                label = stringResource(style.titleResId),
+                selected = style == selectedStyle,
+                showCheckmark = false,
+                accent = accent,
+                accentContent = accentContent,
+                unselectedContent = MaterialTheme.colorScheme.onSurface,
+                isLiquidGlass = isGlass,
+                isLuminousGlass = isLuminous,
+                rawAccent = rawAccent,
+                darkTheme = darkTheme,
+                onClick = { onStyleSelected(style) },
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
         }
     }
 }
@@ -341,6 +386,8 @@ private fun SegmentedPillRow(
     accentContent: Color,
     trackBg: Color,
     isLiquidGlass: Boolean,
+    isLuminousGlass: Boolean = false,
+    rawAccent: Color = Color.Unspecified,
     darkTheme: Boolean,
     showCheckmark: Boolean,
     height: androidx.compose.ui.unit.Dp,
@@ -362,6 +409,8 @@ private fun SegmentedPillRow(
             accentContent = accentContent,
             unselectedContent = MaterialTheme.colorScheme.onSurface,
             isLiquidGlass = isLiquidGlass,
+            isLuminousGlass = isLuminousGlass,
+            rawAccent = rawAccent,
             darkTheme = darkTheme,
             onClick = onLeftClick,
             modifier = Modifier
@@ -376,6 +425,8 @@ private fun SegmentedPillRow(
             accentContent = accentContent,
             unselectedContent = MaterialTheme.colorScheme.onSurface,
             isLiquidGlass = isLiquidGlass,
+            isLuminousGlass = isLuminousGlass,
+            rawAccent = rawAccent,
             darkTheme = darkTheme,
             onClick = onRightClick,
             modifier = Modifier
@@ -394,6 +445,8 @@ private fun SegmentedPillOption(
     accentContent: Color,
     unselectedContent: Color,
     isLiquidGlass: Boolean,
+    isLuminousGlass: Boolean = false,
+    rawAccent: Color = Color.Unspecified,
     darkTheme: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -408,7 +461,13 @@ private fun SegmentedPillOption(
         animationSpec = tween(180),
         label = "pillContent",
     )
-    val rimModifier = if (selected && isLiquidGlass) {
+    val rimModifier = if (selected && isLuminousGlass) {
+        Modifier.border(
+            width = 0.8.dp,
+            brush = luminousGlassRimBrush(rawAccent),
+            shape = CircleShape,
+        )
+    } else if (selected && isLiquidGlass) {
         Modifier.border(
             width = 0.75.dp,
             brush = activeGlassRimBrush(darkTheme),
@@ -423,7 +482,7 @@ private fun SegmentedPillOption(
             .background(bgColor)
             .then(rimModifier)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp),
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center,
     ) {
@@ -440,8 +499,8 @@ private fun SegmentedPillOption(
             text = label,
             style = MaterialTheme.typography.labelLarge.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                fontSize = 13.sp,
-                lineHeight = 15.sp,
+                fontSize = 11.5.sp,
+                lineHeight = 13.5.sp,
             ),
             color = contentColor,
             textAlign = TextAlign.Center,
@@ -462,6 +521,8 @@ private fun VolumePillSlider(
     activeColor: Color,
     trackColor: Color,
     isLiquidGlass: Boolean,
+    isLuminousGlass: Boolean = false,
+    rawAccent: Color = Color.Unspecified,
     darkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
@@ -519,7 +580,9 @@ private fun VolumePillSlider(
                     .clip(CircleShape)
                     .background(activeColor)
                     .let { m ->
-                        if (isLiquidGlass) {
+                        if (isLuminousGlass) {
+                            m.border(0.8.dp, luminousGlassRimBrush(rawAccent), CircleShape)
+                        } else if (isLiquidGlass) {
                             m.border(0.75.dp, activeGlassRimBrush(darkTheme), CircleShape)
                         } else m
                     },
@@ -545,16 +608,12 @@ private fun SurfaceStyleLivePreviewCard(
     } else {
         config.entireUi
     }
-    val activePercent = if (activeProfile.isLiquidGlass) {
+    val activePercent = if (activeProfile.isGlass) {
         activeProfile.glassLightPass
     } else {
         activeProfile.solidTransparency
     }
-    val statusText = if (activeProfile.isLiquidGlass) {
-        "${stringResource(R.string.surface_style_liquid_glass)} · $activePercent%"
-    } else {
-        "${stringResource(R.string.surface_style_solid)} · $activePercent%"
-    }
+    val statusText = "${stringResource(activeProfile.style.titleResId)} · $activePercent%"
 
     // Real Favourites surface base colors
     val railBaseColor = if (darkTheme) {
@@ -650,7 +709,7 @@ private fun SurfaceStyleLivePreviewCard(
                             val previewEntireContent = activeGlassContentColor(
                                 accent = accent,
                                 darkTheme = darkTheme,
-                                isLiquidGlass = config.entireUi.isLiquidGlass,
+                                style = config.entireUi.style,
                             )
                             Row(
                                 modifier = Modifier
@@ -797,7 +856,7 @@ private fun SurfaceStyleLivePreviewCard(
                             val activeFavContent = activeGlassContentColor(
                                 accent = accent,
                                 darkTheme = darkTheme,
-                                isLiquidGlass = config.entireUi.isLiquidGlass,
+                                style = config.entireUi.style,
                             )
                             Row(
                                 modifier = Modifier
@@ -881,7 +940,7 @@ private fun SurfaceStyleLivePreviewCard(
                     val navActiveContent = activeGlassContentColor(
                         accent = accent,
                         darkTheme = darkTheme,
-                        isLiquidGlass = config.navBar.isLiquidGlass,
+                        style = config.navBar.style,
                     )
                     Row(
                         modifier = Modifier

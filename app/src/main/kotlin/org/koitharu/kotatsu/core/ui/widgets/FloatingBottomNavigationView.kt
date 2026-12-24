@@ -93,7 +93,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	private val sourceLocation = IntArray(2)
 	private val barLocation = IntArray(2)
 	private val prefs by lazy { PreferenceManager.getDefaultSharedPreferences(context) }
-	private var isNavLiquidGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isLiquidGlass
+	private var isNavGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isGlass
 	private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
 		when (key) {
 			VisualEffectPreferences.KEY_NAV_BAR_STYLE,
@@ -104,8 +104,8 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 			VisualEffectPreferences.KEY_SURFACE_STYLE,
 			VisualEffectPreferences.KEY_GLASS_LIGHT_PASS,
 			VisualEffectPreferences.KEY_SOLID_TRANSPARENCY -> {
-				isNavLiquidGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isLiquidGlass
-				if (!isNavLiquidGlass) {
+				isNavGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isGlass
+				if (!isNavGlass) {
 					backdropImageState.value = null
 				} else {
 					captureBackdropIfNeeded(force = true)
@@ -241,7 +241,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 								onPillBounds = { bounds ->
 									if (!bounds.isEmpty && bounds != pillWindowBounds) {
 										pillWindowBounds = bounds
-										if (isNavLiquidGlass) {
+										if (isNavGlass) {
 											captureBackdropIfNeeded(force = true)
 										}
 									}
@@ -397,6 +397,16 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 		sharedHazeStateFlow.value = hazeState
 	}
 
+	private var backdropBackgroundView: View? = null
+	private val bgLocation = IntArray(2)
+
+	fun setBackdropBackgroundView(view: View?) {
+		backdropBackgroundView = view
+		if (isAttachedToWindow && isNavGlass) {
+			captureBackdropIfNeeded(force = true)
+		}
+	}
+
 	fun setBackdropSource(sourceView: View?) {
 		if (backdropSourceView === sourceView) return
 		backdropSourceView?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnPreDrawListener(preDrawListener)
@@ -408,7 +418,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	}
 
 	private fun captureBackdropIfNeeded(force: Boolean) {
-		if (isCapturingBackdrop || !isNavLiquidGlass || solidBackgroundState.value || !isShown) return
+		if (isCapturingBackdrop || !isNavGlass || solidBackgroundState.value || !isShown) return
 		val source = backdropSourceView ?: return
 		if (source.width <= 0 || source.height <= 0 || width <= 0 || height <= 0) return
 		val now = android.os.SystemClock.uptimeMillis()
@@ -419,14 +429,13 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 			val usePill = !pillWindowBounds.isEmpty
 			val capW = if (usePill) pillWindowBounds.width else width.toFloat()
 			val capH = if (usePill) pillWindowBounds.height else height.toFloat()
-			val scale = 0.18f
+			val scale = 0.22f
 			val targetW = (capW * scale).toInt().coerceAtLeast(16)
 			val targetH = (capH * scale).toInt().coerceAtLeast(16)
 			val bmp = backdropBitmap?.takeIf { it.width == targetW && it.height == targetH && !it.isRecycled }
 				?: Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888).also {
 					backdropBitmap = it
 				}
-			source.getLocationInWindow(sourceLocation)
 			val targetLeft: Float
 			val targetTop: Float
 			if (usePill) {
@@ -437,13 +446,24 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 				targetLeft = barLocation[0].toFloat()
 				targetTop = barLocation[1].toFloat()
 			}
-			val dx = sourceLocation[0].toFloat() - targetLeft
-			val dy = sourceLocation[1].toFloat() - targetTop
 			bmp.eraseColor(Color.TRANSPARENT)
 			val canvas = Canvas(bmp)
 			canvas.scale(scale, scale)
-			canvas.translate(dx, dy)
+
+			// 1) Draw custom wallpaper background if visible so blur reacts to wallpaper + covers together.
+			backdropBackgroundView?.takeIf { it.isShown && it.width > 0 && it.height > 0 }?.let { bg ->
+				bg.getLocationInWindow(bgLocation)
+				canvas.save()
+				canvas.translate(bgLocation[0].toFloat() - targetLeft, bgLocation[1].toFloat() - targetTop)
+				bg.draw(canvas)
+				canvas.restore()
+			}
+
+			// 2) Draw scrolling fragment content (manga covers/grids).
+			source.getLocationInWindow(sourceLocation)
+			canvas.translate(sourceLocation[0].toFloat() - targetLeft, sourceLocation[1].toFloat() - targetTop)
 			source.draw(canvas)
+
 			// Refresh the ImageBitmap wrapper reference so Compose and hazeSource invalidate immediately.
 			backdropImageState.value = bmp.asImageBitmap()
 			backdropFrameState.intValue++
@@ -457,7 +477,7 @@ class FloatingBottomNavigationView @JvmOverloads constructor(
 	override fun onAttachedToWindow() {
 		super.onAttachedToWindow()
 		prefs.registerOnSharedPreferenceChangeListener(prefListener)
-		isNavLiquidGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isLiquidGlass
+		isNavGlass = SurfaceStyleConfig.fromPreferences(context).navBar.isGlass
 		backdropSourceView?.viewTreeObserver?.takeIf { it.isAlive }?.addOnPreDrawListener(preDrawListener)
 		captureBackdropIfNeeded(force = true)
 	}

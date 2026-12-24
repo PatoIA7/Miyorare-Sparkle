@@ -125,7 +125,7 @@ fun SettingsItem(
 		.let {
 			if (modern && surfaceOverride != null) {
 				surfaceOverride(it, shape, highlight.value)
-			} else if (surfaceStyleConfig.entireUi.isLiquidGlass) {
+			} else if (surfaceStyleConfig.entireUi.isGlass) {
 				it.clip(shape).surfaceStyleFinish(
 					config = surfaceStyleConfig,
 					baseColor = baseCardColor,
@@ -160,7 +160,7 @@ fun SettingsItem(
 	Surface(
 		modifier = surfaceModifier,
 		shape = shape,
-		color = if (modern || surfaceStyleConfig.entireUi.isLiquidGlass || surfaceStyleConfig.entireUi.solidTransparency > 0) {
+		color = if (modern || surfaceStyleConfig.entireUi.isGlass || surfaceStyleConfig.entireUi.solidTransparency > 0) {
 			Color.Transparent
 		} else {
 			containerColor

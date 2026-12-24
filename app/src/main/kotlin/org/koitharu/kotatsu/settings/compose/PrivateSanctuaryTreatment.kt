@@ -116,6 +116,7 @@ internal class PrivateSanctuaryTreatment(
 		val selectedSurface = lerp(high, primary, 0.23f)
 		val fillAlpha = when {
 			!surfaceStyle.appliesTo(isFloatingNavBar = false) -> 1f
+			surfaceStyle.isLuminousGlass -> surfaceStyle.entireUi.luminousBaseAlpha(0.36f)
 			surfaceStyle.isLiquidGlass -> surfaceStyle.glassTintAlpha(darkTheme = true)
 			else -> surfaceStyle.solidAlpha(minSolidAlpha = 0.55f)
 		}
@@ -126,7 +127,9 @@ internal class PrivateSanctuaryTreatment(
 				end.copy(alpha = fillAlpha),
 			),
 		)
-		val outline = if (surfaceStyle.appliesTo(isFloatingNavBar = false) && surfaceStyle.isLiquidGlass) {
+		val outline = if (surfaceStyle.appliesTo(isFloatingNavBar = false) && surfaceStyle.isLuminousGlass) {
+			org.koitharu.kotatsu.core.ui.luminousGlassRimBrush(accent = edge)
+		} else if (surfaceStyle.appliesTo(isFloatingNavBar = false) && surfaceStyle.isLiquidGlass) {
 			org.koitharu.kotatsu.core.ui.liquidGlassRimBrush(darkTheme = true, accent = edge)
 		} else {
 			Brush.linearGradient(

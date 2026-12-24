@@ -153,6 +153,7 @@ class SettingsSearchHelper @Inject constructor(
                     keywordRes = intArrayOf(
                         R.string.surface_style_solid,
                         R.string.surface_style_liquid_glass,
+                        R.string.surface_style_luminous_glass,
                         R.string.surface_style_transparency,
                         R.string.surface_style_light_pass,
                         R.string.surface_style_apply_to,

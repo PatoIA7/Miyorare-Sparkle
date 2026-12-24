@@ -173,6 +173,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewBinding.fab?.setOnClickListener(this)
 		viewBinding.navRail?.headerView?.findViewById<View>(R.id.railFab)?.setOnClickListener(this)
 		viewBinding.bottomNav?.setHazeState(sharedHazeState)
+		viewBinding.bottomNav?.setBackdropBackgroundView(viewBinding.appBackground)
 		viewBinding.bottomNav?.setBackdropSource(viewBinding.container)
 		viewBinding.bottomNav?.setOnContinueClickListener { viewModel.openLastReader() }
 		viewBinding.bottomNav?.setOnContinueLongClickListener { viewModel.openLastDetails() }

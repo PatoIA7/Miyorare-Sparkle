@@ -43,7 +43,8 @@ enum class SurfaceStyle(
 	@StringRes val titleResId: Int,
 ) {
 	SOLID("solid", R.string.surface_style_solid),
-	LIQUID_GLASS("liquid_glass", R.string.surface_style_liquid_glass);
+	LIQUID_GLASS("liquid_glass", R.string.surface_style_liquid_glass),
+	LUMINOUS_GLASS("luminous_glass", R.string.surface_style_luminous_glass);
 
 	companion object {
 		fun fromKey(raw: String?): SurfaceStyle =
@@ -73,6 +74,8 @@ data class SurfaceProfile(
 	val glassLightPass: Int = VisualEffectPreferences.DEFAULT_GLASS_LIGHT_PASS,
 ) {
 	val isLiquidGlass: Boolean get() = style == SurfaceStyle.LIQUID_GLASS
+	val isLuminousGlass: Boolean get() = style == SurfaceStyle.LUMINOUS_GLASS
+	val isGlass: Boolean get() = isLiquidGlass || isLuminousGlass
 
 	/**
 	 * Solid mode alpha: 1.0f at 0% transparency down to [minSolidAlpha] at 100%.
@@ -96,11 +99,35 @@ data class SurfaceProfile(
 	}
 
 	/**
-	 * Liquid Glass backdrop blur radius scaling smoothly with [glassLightPass] around ColorOS 17's 26.dp.
+	 * Light-pass scaling factor for Luminous Glass (0.65f at 0% .. 1.35f at 100%, 1.0f around 50%).
+	 * Higher light pass reduces the dark frosted veil and increases the luminous accent/white pass.
+	 */
+	fun luminousBaseAlpha(baseAlpha: Float): Float {
+		val t = glassLightPass.coerceIn(0, 100) / 100f
+		val scale = 1.35f - t * 0.70f
+		return (baseAlpha * scale).coerceIn(0.06f, 0.45f)
+	}
+
+	/**
+	 * Accent tint alpha for Luminous Glass scaled by [glassLightPass].
+	 */
+	fun luminousAccentAlpha(baseAlpha: Float = 0.12f): Float {
+		val t = glassLightPass.coerceIn(0, 100) / 100f
+		val scale = 0.75f + t * 0.50f
+		return (baseAlpha * scale).coerceIn(0.04f, 0.24f)
+	}
+
+	/**
+	 * Liquid / Luminous Glass backdrop blur radius scaling smoothly between 24.dp and 30.dp
+	 * (preserving the high-radius frosted look across light-pass settings).
 	 */
 	fun glassBlurRadiusFloatDp(): Float {
 		val t = glassLightPass.coerceIn(0, 100) / 100f
-		return 18f + t * 16f
+		return if (isLuminousGlass) {
+			24f + t * 6f
+		} else {
+			18f + t * 16f
+		}
 	}
 }
 

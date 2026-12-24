@@ -1697,6 +1697,7 @@
     <string name="surface_style_title">Surface style</string>
     <string name="surface_style_solid">Solid</string>
     <string name="surface_style_liquid_glass">Liquid Glass</string>
+    <string name="surface_style_luminous_glass">Luminous glass</string>
     <string name="surface_style_transparency">Transparency</string>
     <string name="surface_style_light_pass">Light pass</string>
     <string name="surface_style_apply_to">Apply to</string>

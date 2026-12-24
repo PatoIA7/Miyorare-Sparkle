@@ -422,8 +422,8 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				intArrayOf(-android.R.attr.state_enabled),
 				intArrayOf(),
 			)
-			val selectedFill = activeGlassFillColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.isLiquidGlass)
-			val selectedForeground = activeGlassContentColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.isLiquidGlass)
+			val selectedFill = activeGlassFillColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.style)
+			val selectedForeground = activeGlassContentColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.style)
 			val fills = ColorStateList(
 				states,
 				intArrayOf(
@@ -440,6 +440,8 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 					if (isNightMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
 				),
 			)
+			val luminousTopRim = ColorUtils.setAlphaComponent(luminousAccentOrWhiteInt(palette.primary), 97)
+			val luminousBottomRim = ColorUtils.setAlphaComponent(Color.WHITE, 15)
 			for (index in 0 until childCount) {
 				(getChildAt(index) as? MaterialButton)?.apply {
 					setTextColor(text)
@@ -448,7 +450,22 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 					iconTint = text
 					this.strokeWidth = 0
 					strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-					foreground = if (surfaceStyleConfig.entireUi.isLiquidGlass) {
+					foreground = if (surfaceStyleConfig.entireUi.isLuminousGlass) {
+						StateListDrawable().apply {
+							addState(
+								intArrayOf(android.R.attr.state_checked),
+								LiquidGlassSurfaceDrawable(
+									fillColor = Color.TRANSPARENT,
+									cornerRadiusPx = controlRadius.toFloat(),
+									strokeWidthPx = (0.8f * density).coerceAtLeast(1f),
+									darkTheme = isNightMode,
+									elevated = true,
+									rimTopColor = luminousTopRim,
+									rimBottomColor = luminousBottomRim,
+								),
+							)
+						}
+					} else if (surfaceStyleConfig.entireUi.isLiquidGlass) {
 						StateListDrawable().apply {
 							addState(
 								intArrayOf(android.R.attr.state_checked),
@@ -478,12 +495,12 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				val container = palette.primaryContainer
 				ColorUtils.blendARGB(surface, container, 0.52f)
 			} else {
-				activeGlassFillColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.isLiquidGlass)
+				activeGlassFillColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.style)
 			}
 			val selectedTabFg = if (privateFavourites) {
 				dynamicContentColorInt(selectedTabFill)
 			} else {
-				activeGlassContentColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.isLiquidGlass)
+				activeGlassContentColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.style)
 			}
 			setSelectedTabIndicatorColor(Color.TRANSPARENT)
 			setTabTextColors(
@@ -911,14 +928,22 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		val neutralIcon = if (darkMode) Color.parseColor("#F2F2F2") else palette.onSurface
 		val surfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context)
 		val entireUiProfile = surfaceStyleConfig.entireUi
-		val searchBgColor = if (entireUiProfile.isLiquidGlass) {
-			val smoked = smokedGlassBaseColorInt(neutralFill, palette.primary, darkMode)
-			val alphaInt = (entireUiProfile.glassTintAlpha(darkMode) * 255f).toInt().coerceIn(40, 235)
-			ColorUtils.setAlphaComponent(smoked, alphaInt)
-		} else {
-			val alphaInt = (entireUiProfile.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
-			ColorUtils.setAlphaComponent(neutralFill, alphaInt)
+		val searchBgColor = when {
+			entireUiProfile.isLuminousGlass -> {
+				luminousGlassTintColorInt(entireUiProfile, palette.primary, darkMode)
+			}
+			entireUiProfile.isLiquidGlass -> {
+				val smoked = smokedGlassBaseColorInt(neutralFill, palette.primary, darkMode)
+				val alphaInt = (entireUiProfile.glassTintAlpha(darkMode) * 255f).toInt().coerceIn(40, 235)
+				ColorUtils.setAlphaComponent(smoked, alphaInt)
+			}
+			else -> {
+				val alphaInt = (entireUiProfile.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
+				ColorUtils.setAlphaComponent(neutralFill, alphaInt)
+			}
 		}
+		val luminousTopRim = ColorUtils.setAlphaComponent(luminousAccentOrWhiteInt(palette.primary), 97)
+		val luminousBottomRim = ColorUtils.setAlphaComponent(Color.WHITE, 15)
 		searchBar?.apply {
 			val visualHeight = dp(MiyorareFavouritesVisualSpec.SEARCH_VISUAL_HEIGHT_DP)
 			(layoutParams as? ViewGroup.MarginLayoutParams)?.let { params ->
@@ -936,7 +961,16 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			}
 			minimumHeight = visualHeight
 			backgroundTintList = ColorStateList.valueOf(searchBgColor)
-			foreground = if (entireUiProfile.isLiquidGlass) {
+			foreground = if (entireUiProfile.isLuminousGlass) {
+				LiquidGlassSurfaceDrawable(
+					fillColor = Color.TRANSPARENT,
+					cornerRadiusPx = visualHeight / 2f,
+					strokeWidthPx = (0.8f * density).coerceAtLeast(1f),
+					darkTheme = darkMode,
+					rimTopColor = luminousTopRim,
+					rimBottomColor = luminousBottomRim,
+				)
+			} else if (entireUiProfile.isLiquidGlass) {
 				LiquidGlassSurfaceDrawable(
 					fillColor = Color.TRANSPARENT,
 					cornerRadiusPx = visualHeight / 2f,
@@ -963,7 +997,16 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				cornerRadius = dp(MiyorareFavouritesVisualSpec.SEARCH_RADIUS_DP)
 				strokeWidth = 0
 				strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-				foreground = if (entireUiProfile.isLiquidGlass) {
+				foreground = if (entireUiProfile.isLuminousGlass) {
+					LiquidGlassSurfaceDrawable(
+						fillColor = Color.TRANSPARENT,
+						cornerRadiusPx = visualSize / 2f,
+						strokeWidthPx = (0.8f * density).coerceAtLeast(1f),
+						darkTheme = darkMode,
+						rimTopColor = luminousTopRim,
+						rimBottomColor = luminousBottomRim,
+					)
+				} else if (entireUiProfile.isLiquidGlass) {
 					LiquidGlassSurfaceDrawable(
 						fillColor = Color.TRANSPARENT,
 						cornerRadiusPx = visualSize / 2f,

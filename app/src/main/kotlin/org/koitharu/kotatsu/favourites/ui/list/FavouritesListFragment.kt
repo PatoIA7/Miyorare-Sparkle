@@ -401,7 +401,7 @@ class FavouritesListFragment : MangaListFragment() {
 				.roundToInt()
 		val bars = ViewCompat.getRootWindowInsets(recyclerView)
 			?.getInsets(WindowInsetsCompat.Type.systemBars())
-		val glassTopPadding = if (org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.fromPreferences(requireContext()).entireUi.isLiquidGlass) {
+		val glassTopPadding = if (org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.fromPreferences(requireContext()).entireUi.isGlass) {
 			(8f * density).roundToInt()
 		} else {
 			0

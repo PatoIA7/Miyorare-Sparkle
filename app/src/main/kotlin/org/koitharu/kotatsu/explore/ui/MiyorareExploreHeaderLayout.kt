@@ -21,6 +21,7 @@ import org.koitharu.kotatsu.core.ui.activeGlassFillColorInt
 import org.koitharu.kotatsu.core.ui.createActiveGlassDrawable
 import org.koitharu.kotatsu.core.ui.createSurfaceDrawable
 import org.koitharu.kotatsu.core.ui.explicitPrivateViewPaletteFromPreferences
+import org.koitharu.kotatsu.core.ui.luminousGlassTintColorInt
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.smokedGlassBaseColorInt
 import kotlin.math.roundToInt
@@ -67,16 +68,22 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 		val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
 		val entireUi = surfaceConfig.entireUi
 		val baseFill = if (darkTheme) Color.parseColor("#141418") else palette.surfaceContainer
-		val neutralFill = if (entireUi.isLiquidGlass) {
-			val smoked = smokedGlassBaseColorInt(baseFill, palette.primary, darkTheme)
-			val alphaInt = ((entireUi.glassTintAlpha(darkTheme) + 0.12f).coerceIn(0.24f, 0.68f) * 255f).toInt()
-			ColorUtils.setAlphaComponent(smoked, alphaInt)
-		} else {
-			val alphaInt = (entireUi.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
-			ColorUtils.setAlphaComponent(baseFill, alphaInt)
+		val neutralFill = when {
+			entireUi.isLuminousGlass -> {
+				luminousGlassTintColorInt(entireUi, palette.primary, darkTheme)
+			}
+			entireUi.isLiquidGlass -> {
+				val smoked = smokedGlassBaseColorInt(baseFill, palette.primary, darkTheme)
+				val alphaInt = ((entireUi.glassTintAlpha(darkTheme) + 0.12f).coerceIn(0.24f, 0.68f) * 255f).toInt()
+				ColorUtils.setAlphaComponent(smoked, alphaInt)
+			}
+			else -> {
+				val alphaInt = (entireUi.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
+				ColorUtils.setAlphaComponent(baseFill, alphaInt)
+			}
 		}
-		val selectedFill = activeGlassFillColorInt(palette.primary, darkTheme, entireUi.isLiquidGlass)
-		val activeText = activeGlassContentColorInt(palette.primary, darkTheme, entireUi.isLiquidGlass)
+		val selectedFill = activeGlassFillColorInt(palette.primary, darkTheme, entireUi.style)
+		val activeText = activeGlassContentColorInt(palette.primary, darkTheme, entireUi.style)
 		val neutralText = if (darkTheme) Color.parseColor("#F2F2F2") else palette.onSurface
 		val neutralMuted = if (darkTheme) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant
 

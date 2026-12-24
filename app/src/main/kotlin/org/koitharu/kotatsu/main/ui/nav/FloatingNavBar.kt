@@ -89,6 +89,7 @@ import org.koitharu.kotatsu.core.ui.activeGlassContentColor
 import org.koitharu.kotatsu.core.ui.activeGlassFillColor
 import org.koitharu.kotatsu.core.ui.activeGlassRimBrush
 import org.koitharu.kotatsu.core.ui.liquidGlassRimBrush
+import org.koitharu.kotatsu.core.ui.luminousGlassTintColor
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.normalFavouritesLuminousAccent
 import org.koitharu.kotatsu.core.ui.smokedGlassBaseColor
@@ -163,8 +164,8 @@ fun FloatingNavBar(
 	val effectiveColors = if (isMiyorareModern) {
 		val neutralContainer = if (lightMode) Color(0xFFF2F2F2).toArgb() else Color(0xFF141418).toArgb()
 		val neutralUnselected = if (lightMode) Color(0xFF6B6B6B).toArgb() else Color(0xFFB0B0B8).toArgb()
-		val pillColor = activeGlassFillColor(cs.primary, darkTheme = !lightMode, isLiquidGlass = navProfile.isLiquidGlass)
-		val selectedFgColor = activeGlassContentColor(cs.primary, darkTheme = !lightMode, isLiquidGlass = navProfile.isLiquidGlass)
+		val pillColor = activeGlassFillColor(cs.primary, darkTheme = !lightMode, style = navProfile.style)
+		val selectedFgColor = activeGlassContentColor(cs.primary, darkTheme = !lightMode, style = navProfile.style)
 		FloatingNavBarColors(
 			container = neutralContainer,
 			selectedContainer = pillColor.toArgb(),
@@ -174,8 +175,8 @@ fun FloatingNavBar(
 	} else {
 		val neutralContainer = if (lightMode) colors.container else Color(0xFF141418).toArgb()
 		val neutralUnselected = if (lightMode) colors.unselectedContent else Color(0xFFB0B0B8).toArgb()
-		val pillColor = if (lightMode) Color(colors.selectedContainer) else activeGlassFillColor(cs.primary, darkTheme = true, isLiquidGlass = navProfile.isLiquidGlass)
-		val selectedFgColor = if (lightMode) Color(colors.selectedContent) else activeGlassContentColor(cs.primary, darkTheme = true, isLiquidGlass = navProfile.isLiquidGlass)
+		val pillColor = if (lightMode) Color(colors.selectedContainer) else activeGlassFillColor(cs.primary, darkTheme = true, style = navProfile.style)
+		val selectedFgColor = if (lightMode) Color(colors.selectedContent) else activeGlassContentColor(cs.primary, darkTheme = true, style = navProfile.style)
 		FloatingNavBarColors(
 			container = neutralContainer,
 			selectedContainer = pillColor.toArgb(),
@@ -193,21 +194,36 @@ fun FloatingNavBar(
 	}
 	val hazeState = LocalHazeState.current
 	val applyBarStyle = !solidBackground
-	val isGlass = applyBarStyle && navProfile.isLiquidGlass
+	val isGlass = applyBarStyle && navProfile.isGlass
 	val useLiveHaze = isGlass && hazeState != null && backdropBitmap != null
 	val barBaseColor = Color(effectiveColors.container)
-	val barOutline: BorderStroke? = null
+	val barOutline: BorderStroke? = if (applyBarStyle && navProfile.isLuminousGlass && !useLiveHaze) {
+		BorderStroke(0.8.dp, org.koitharu.kotatsu.core.ui.luminousGlassRimBrush(cs.primary))
+	} else {
+		null
+	}
 	val barContainerColor = if (applyBarStyle) {
-		if (navProfile.isLiquidGlass) {
-			val tintAlpha = navProfile.glassTintAlpha(darkTheme = !lightMode)
-			val smokedBase = smokedGlassBaseColor(
-				baseColor = barBaseColor,
-				accent = cs.primary,
-				darkTheme = !lightMode,
-			)
-			smokedBase.copy(alpha = if (useLiveHaze) tintAlpha * 0.45f else tintAlpha)
-		} else {
-			barBaseColor.copy(alpha = navProfile.solidAlpha(minSolidAlpha = 0.55f))
+		when {
+			navProfile.isLuminousGlass -> {
+				luminousGlassTintColor(
+					profile = navProfile,
+					accent = cs.primary,
+					darkTheme = !lightMode,
+					forLiveHaze = useLiveHaze,
+				)
+			}
+			navProfile.isLiquidGlass -> {
+				val tintAlpha = navProfile.glassTintAlpha(darkTheme = !lightMode)
+				val smokedBase = smokedGlassBaseColor(
+					baseColor = barBaseColor,
+					accent = cs.primary,
+					darkTheme = !lightMode,
+				)
+				smokedBase.copy(alpha = if (useLiveHaze) tintAlpha * 0.45f else tintAlpha)
+			}
+			else -> {
+				barBaseColor.copy(alpha = navProfile.solidAlpha(minSolidAlpha = 0.55f))
+			}
 		}
 	} else {
 		barBaseColor
