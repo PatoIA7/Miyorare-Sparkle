@@ -1246,6 +1246,11 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	fun attachTabsToAppBar() {
 		val header = viewBinding?.layoutCategoryHeader ?: return
 		val appBar = (activity as? AppBarOwner)?.appBar ?: return
+		(activity as? MainActivity)?.let { host ->
+			header.setHazeState(host.sharedHazeState)
+			header.setBackdropBackgroundView(host.backdropBackgroundView)
+			header.setBackdropSource(host.backdropSourceView)
+		}
 		if (header.parent !== appBar) {
 			(header.parent as? ViewGroup)?.removeView(header)
 			appBar.addView(
@@ -1264,7 +1269,8 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	}
 
 	private fun applyHeaderScrollMode(appBar: AppBarLayout, header: View) {
-		val pinned = FavouriteHeaderScrollMode.current(requireContext()) == FavouriteHeaderScrollMode.PINNED
+		val pinned = settings.isBottomNavPinned ||
+			FavouriteHeaderScrollMode.current(requireContext()) == FavouriteHeaderScrollMode.PINNED
 		val flags = if (pinned) 0 else DEFAULT_APP_BAR_SCROLL_FLAGS
 		val host = activity
 		for (view in arrayOf(
@@ -1286,11 +1292,12 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 
 	private fun restoreHostAppBarScrollMode() {
 		val host = activity ?: return
+		val flags = if (settings.isBottomNavPinned) 0 else DEFAULT_APP_BAR_SCROLL_FLAGS
 		for (id in intArrayOf(R.id.insetsHolder, R.id.layout_search, R.id.layout_update_prompt)) {
 			val view = host.findViewById<View>(id) ?: continue
 			(view.layoutParams as? AppBarLayout.LayoutParams)?.let { params ->
-				if (params.scrollFlags != DEFAULT_APP_BAR_SCROLL_FLAGS) {
-					params.scrollFlags = DEFAULT_APP_BAR_SCROLL_FLAGS
+				if (params.scrollFlags != flags) {
+					params.scrollFlags = flags
 					view.layoutParams = params
 				}
 			}

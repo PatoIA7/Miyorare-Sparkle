@@ -134,7 +134,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private val backgroundWarmupRunnable = Runnable { runBackgroundWarmupIfIdle() }
 
 
-	private val sharedHazeState = HazeState()
+	internal val sharedHazeState = HazeState()
+	internal val backdropBackgroundView: View get() = viewBinding.appBackground
+	internal val backdropSourceView: View get() = viewBinding.container
 
 	override val appBar: AppBarLayout
 		get() = viewBinding.appbar
@@ -822,7 +824,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private fun adjustSearchUI(isOpened: Boolean) {
-		val appBarScrollFlags = if (isOpened) {
+		val appBarScrollFlags = if (isOpened || settings.isBottomNavPinned) {
 			SCROLL_FLAG_NO_SCROLL
 		} else {
 			SCROLL_FLAG_SCROLL or SCROLL_FLAG_ENTER_ALWAYS or SCROLL_FLAG_SNAP
@@ -886,17 +888,21 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		// Unpinning the bar must not undo the independently pinned Favorites header.
 		val favouritesHeaderPinned = navigationDelegate.primaryFragment is FavouritesContainerFragment &&
 			FavouriteHeaderScrollMode.current(this) == FavouriteHeaderScrollMode.PINNED
+		val pinned = isPinned || favouritesHeaderPinned
+		val targetFlags = if (pinned) {
+			0
+		} else {
+			SCROLL_FLAG_SCROLL or SCROLL_FLAG_ENTER_ALWAYS or SCROLL_FLAG_SNAP
+		}
 		for (view in viewBinding.appbar.children) {
 			val lp = view.layoutParams as? AppBarLayout.LayoutParams ?: continue
-			val scrollFlags = if (isPinned || favouritesHeaderPinned) {
-				lp.scrollFlags and SCROLL_FLAG_SCROLL.inv()
-			} else {
-				lp.scrollFlags or SCROLL_FLAG_SCROLL
-			}
-			if (scrollFlags != lp.scrollFlags) {
-				lp.scrollFlags = scrollFlags
+			if (lp.scrollFlags != targetFlags) {
+				lp.scrollFlags = targetFlags
 				view.layoutParams = lp
 			}
+		}
+		if (pinned) {
+			viewBinding.appbar.setExpanded(true, false)
 		}
 		updateContainerBottomMargin()
 		// Re-dispatch window insets so child fragments update their RecyclerView bottom padding.
