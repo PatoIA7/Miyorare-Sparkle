@@ -132,7 +132,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
 			setContent {
 				val surfaceConfig by SurfaceStyleStore.observe(context).collectAsState()
-				val effectiveConfig = if (surfaceConfig.applyScope == SurfaceApplyScope.NAV_BAR_ONLY) {
+				val effectiveConfig = if (surfaceConfig.applyScope == SurfaceApplyScope.FLOATING_ONLY) {
 					surfaceConfig.copy(entireUi = SurfaceProfile(style = SurfaceStyle.SOLID))
 				} else {
 					surfaceConfig
@@ -162,7 +162,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 					Box(
 						modifier = Modifier
 							.fillMaxSize()
-							.surfaceStyleEffect(
+							.surfaceStyleFinish(
 								config = effectiveConfig,
 								baseColor = baseColor,
 								shape = shape,
@@ -190,7 +190,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			VisualEffectPreferences.KEY_GLASS_TRANSPARENCY -> {
 				SurfaceStyleStore.refresh(context)
 				val config = SurfaceStyleConfig.fromPreferences(context)
-				val effectiveGlass = config.applyScope != SurfaceApplyScope.NAV_BAR_ONLY && config.entireUi.isGlass
+				val effectiveGlass = config.applyScope != SurfaceApplyScope.FLOATING_ONLY && config.entireUi.isGlass
 				if (!effectiveGlass) {
 					backdropImageState.value = null
 				} else {
@@ -354,7 +354,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	private fun captureBackdropIfNeeded(force: Boolean) {
 		if (isCapturingBackdrop || !isShown || isPrivateFavouritesHost()) return
 		val config = SurfaceStyleConfig.fromPreferences(context)
-		if (config.applyScope == SurfaceApplyScope.NAV_BAR_ONLY || !config.entireUi.isGlass) return
+		if (config.applyScope == SurfaceApplyScope.FLOATING_ONLY || !config.entireUi.isGlass) return
 		val source = backdropSourceView ?: return
 		if (source.width <= 0 || source.height <= 0 || width <= 0 || height <= 0) return
 		val now = android.os.SystemClock.uptimeMillis()
