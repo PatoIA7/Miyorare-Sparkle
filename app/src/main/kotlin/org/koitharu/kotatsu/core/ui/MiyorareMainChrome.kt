@@ -34,10 +34,20 @@ fun View.applyMiyorareSharedMainChrome() {
 
     val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
         Configuration.UI_MODE_NIGHT_YES
-    val fill = if (darkTheme) {
-        Color.parseColor("#1A1A1A")
+    val surfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context)
+    val entireUiProfile = surfaceStyleConfig.entireUi
+    val baseFill = if (darkTheme) {
+        Color.parseColor("#141418")
     } else {
         palette.surfaceContainer
+    }
+    val fill = if (entireUiProfile.isLiquidGlass) {
+        val smokedBase = smokedGlassBaseColorInt(baseFill, palette.primary, darkTheme)
+        val alphaInt = ((entireUiProfile.glassTintAlpha(darkTheme) + 0.12f).coerceIn(0.24f, 0.68f) * 255f).toInt()
+        ColorUtils.setAlphaComponent(smokedBase, alphaInt)
+    } else {
+        val alphaInt = (entireUiProfile.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
+        ColorUtils.setAlphaComponent(baseFill, alphaInt)
     }
     val sideControlSize = dp(MiyorareFavouritesVisualSpec.SEARCH_SIDE_BUTTON_DP)
     val radius = dp(MiyorareFavouritesVisualSpec.SEARCH_RADIUS_DP).toFloat()
@@ -85,7 +95,16 @@ fun View.applyMiyorareSharedMainChrome() {
         // this Material version may leave the internal ColorStateList null until later, and its
         // setter dereferences getDefaultColor(), crashing MainActivity during startup.
         setStrokeWidth(0f)
-        foreground = null
+        foreground = if (entireUiProfile.isLiquidGlass) {
+            LiquidGlassSurfaceDrawable(
+                fillColor = Color.TRANSPARENT,
+                cornerRadiusPx = visualHeight / 2f,
+                strokeWidthPx = dp(1f).coerceAtLeast(1).toFloat(),
+                darkTheme = darkTheme,
+            )
+        } else {
+            null
+        }
         elevation = 0f
     }
 
@@ -105,7 +124,16 @@ fun View.applyMiyorareSharedMainChrome() {
             cornerRadius = radius.roundToInt()
             strokeWidth = 0
             strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-            foreground = null
+            foreground = if (entireUiProfile.isLiquidGlass) {
+                LiquidGlassSurfaceDrawable(
+                    fillColor = Color.TRANSPARENT,
+                    cornerRadiusPx = sideControlSize / 2f,
+                    strokeWidthPx = dp(1f).coerceAtLeast(1).toFloat(),
+                    darkTheme = darkTheme,
+                )
+            } else {
+                null
+            }
             elevation = 0f
         }
     }

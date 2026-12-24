@@ -340,7 +340,10 @@ internal fun DetailsExpressiveScreen(
 		val screenBackground = if (material == null) {
 			Modifier.background(if (palette.isModern) Color.Transparent else screenSurface)
 		} else {
-			Modifier.background(material.background.copy(alpha = if (palette.adaptiveCustomBackground) 0.82f else 1f))
+			Modifier.background(
+				if (palette.isModern) Color.Transparent
+				else material.background.copy(alpha = if (palette.adaptiveCustomBackground) 0.82f else 1f),
+			)
 		}
 		Box(
 			modifier = Modifier

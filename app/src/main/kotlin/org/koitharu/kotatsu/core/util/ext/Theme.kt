@@ -131,7 +131,7 @@ private fun Context.getMiyorareModernThemeColors(): MiyorareThemeColors? {
 	val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
 	val designStyle = prefs.getString(
 		MiyorareAppearance.KEY_DESIGN_STYLE,
-		MiyorareDesignStyle.CLASSIC.name,
+		MiyorareDesignStyle.MODERN.name,
 	)
 	if (designStyle != MiyorareDesignStyle.MODERN.name) return null
 

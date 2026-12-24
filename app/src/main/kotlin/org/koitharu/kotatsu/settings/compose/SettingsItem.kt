@@ -289,15 +289,16 @@ fun SwitchSettingsItem(
 			val switchColors = if (isDark) {
 				val primary = colorScheme.primary
 				val lowPrimary = primary.luminance() < 0.25f
-				val checkedTrack = if (lowPrimary) lerp(primary, Color.White, 0.35f) else primary
+				val checkedTrack = if (lowPrimary) Color.White.copy(alpha = 0.28f) else primary
 				val checkedThumb = if (lowPrimary) Color.White else colorScheme.onPrimary
+				val checkedBorder = if (lowPrimary) Color.White.copy(alpha = 0.22f) else Color.Transparent
 				SwitchDefaults.colors(
 					checkedThumbColor = checkedThumb,
 					checkedTrackColor = checkedTrack,
-					checkedBorderColor = Color.Transparent,
-					uncheckedThumbColor = Color(0xFFB0B0B0),
-					uncheckedTrackColor = Color(0xFF2E2E2E),
-					uncheckedBorderColor = Color(0xFF4A4A4A),
+					checkedBorderColor = checkedBorder,
+					uncheckedThumbColor = Color(0xFFB8B8C0),
+					uncheckedTrackColor = Color.White.copy(alpha = 0.08f),
+					uncheckedBorderColor = Color.White.copy(alpha = 0.14f),
 				)
 			} else {
 				SwitchDefaults.colors()

@@ -292,12 +292,13 @@ fun smokedGlassBaseColorInt(
 }
 
 /**
- * ColorOS 17 Directional Bevel Rim: linear diagonal specular gradient from top-left to bottom-right.
+ * Prism-style Directional Bevel Rim: subtle low-contrast specular hairline that blends naturally
+ * with dark/AMOLED themes instead of harsh bright white outlines.
  */
 fun liquidGlassRimBrush(darkTheme: Boolean, accent: Color = Color.Unspecified): Brush {
-	val topLeftAlpha = if (darkTheme) 0.28f else 0.60f
-	val centerAlpha = if (darkTheme) 0.06f else 0.12f
-	val bottomRightAlpha = if (darkTheme) 0.14f else 0.25f
+	val topLeftAlpha = if (darkTheme) 0.13f else 0.48f
+	val centerAlpha = if (darkTheme) 0.02f else 0.10f
+	val bottomRightAlpha = if (darkTheme) 0.06f else 0.20f
 	return Brush.linearGradient(
 		colors = listOf(
 			Color.White.copy(alpha = topLeftAlpha),
@@ -310,7 +311,105 @@ fun liquidGlassRimBrush(darkTheme: Boolean, accent: Color = Color.Unspecified): 
 }
 
 /**
- * Applies the ColorOS 17 glass-on-glass elevated finish for nested/unselected chips, secondary tabs,
+ * Elevated specular rim for the **active/selected** floating glass layer sitting on top of a
+ * darker base glass container. Slightly brighter than the base rim so selections read as a
+ * distinct upper glass plane without looking opaque or outlined.
+ */
+fun activeGlassRimBrush(darkTheme: Boolean): Brush {
+	val topLeftAlpha = if (darkTheme) 0.24f else 0.62f
+	val centerAlpha = if (darkTheme) 0.04f else 0.12f
+	val bottomRightAlpha = if (darkTheme) 0.10f else 0.24f
+	return Brush.linearGradient(
+		colors = listOf(
+			Color.White.copy(alpha = topLeftAlpha),
+			Color.White.copy(alpha = centerAlpha),
+			Color.White.copy(alpha = bottomRightAlpha),
+		),
+		start = Offset.Zero,
+		end = Offset.Infinite,
+	)
+}
+
+/**
+ * Returns whether [accent] is effectively black/very dark monochrome (e.g. `#000000` custom accent).
+ */
+private fun isVeryDarkMonochrome(accent: Color): Boolean {
+	val max = maxOf(accent.red, accent.green, accent.blue)
+	val min = minOf(accent.red, accent.green, accent.blue)
+	val saturation = if (max == 0f) 0f else (max - min) / max
+	return saturation <= 0.10f && accent.luminance() < 0.12f
+}
+
+/**
+ * Resolves the **active/selected pill fill color** for the two-layer Liquid Glass system.
+ * - In Liquid Glass mode, NEVER returns a flat opaque color:
+ *   - For `#000000` / dark monochrome accents in dark mode, returns a translucent frosted light-dark
+ *     glass tint (`White @ 0.22f`) that floats cleanly above the darker base glass container.
+ *   - For chromatic accents, returns a translucent higher-luminance accent tint (`alpha ~0.52f`).
+ * - In Solid mode, returns a crisp opaque fill (elevated charcoal for `#000000` in dark mode).
+ */
+fun activeGlassFillColor(
+	accent: Color,
+	darkTheme: Boolean,
+	isLiquidGlass: Boolean,
+): Color {
+	val darkMono = isVeryDarkMonochrome(accent)
+	return if (isLiquidGlass) {
+		if (darkMono) {
+			if (darkTheme) Color.White.copy(alpha = 0.22f) else Color.Black.copy(alpha = 0.14f)
+		} else {
+			val lifted = lerp(accent, Color.White, if (darkTheme) 0.16f else 0.0f)
+			lifted.copy(alpha = if (darkTheme) 0.50f else 0.38f)
+		}
+	} else {
+		if (darkMono && darkTheme) Color(0xFF34343A) else accent
+	}
+}
+
+/**
+ * Crisp high-contrast text/icon color paired with [activeGlassFillColor].
+ */
+fun activeGlassContentColor(
+	accent: Color,
+	darkTheme: Boolean,
+	isLiquidGlass: Boolean,
+): Color {
+	if (darkTheme && isLiquidGlass) return Color.White
+	val fill = activeGlassFillColor(accent, darkTheme, isLiquidGlass)
+	return if (fill.luminance() < 0.5f) Color.White else Color(0xFF111111)
+}
+
+/**
+ * Applies the elevated **active/selected** Liquid Glass layer for selected tab pills, active
+ * filter chips, active segmented buttons, and the bottom navigation indicator sitting on top of
+ * a darker glass base container.
+ */
+fun Modifier.activeGlassPill(
+	config: SurfaceStyleConfig,
+	accent: Color,
+	shape: Shape,
+	darkTheme: Boolean,
+	isFloatingNavBar: Boolean = false,
+): Modifier {
+	val profile = config.profileFor(isFloatingNavBar)
+	val fillColor = activeGlassFillColor(accent, darkTheme, profile.isLiquidGlass)
+	if (!profile.isLiquidGlass) {
+		return this.background(fillColor, shape)
+	}
+	val innerSheen = Brush.verticalGradient(
+		colors = listOf(
+			Color.White.copy(alpha = if (darkTheme) 0.16f else 0.32f),
+			Color.Transparent,
+		),
+	)
+	return this
+		.background(fillColor, shape)
+		.background(innerSheen, shape)
+		.border(width = 0.75.dp, brush = activeGlassRimBrush(darkTheme), shape = shape)
+}
+
+/**
+ * Applies the subtle glass-on-glass finish for nested/unselected chips, secondary tabs,
  * and inner controls sitting on top of a Liquid Glass card. In Solid mode, returns [this] unchanged.
  */
 fun Modifier.glassOnGlassSurface(
@@ -322,25 +421,25 @@ fun Modifier.glassOnGlassSurface(
 	val profile = config.profileFor(isFloatingNavBar)
 	if (!profile.isLiquidGlass) return this
 	val fillColor = if (darkTheme) {
-		Color.White.copy(alpha = 0.11f)
+		Color.White.copy(alpha = 0.07f)
 	} else {
-		Color.Black.copy(alpha = 0.06f)
+		Color.Black.copy(alpha = 0.05f)
 	}
 	val topEdgeBrush = Brush.verticalGradient(
 		colors = listOf(
-			Color.White.copy(alpha = 0.20f),
+			Color.White.copy(alpha = if (darkTheme) 0.11f else 0.22f),
 			Color.Transparent,
 		),
 	)
 	return this
 		.background(fillColor, shape)
-		.border(width = 0.75.dp, brush = topEdgeBrush, shape = shape)
+		.border(width = 0.5.dp, brush = topEdgeBrush, shape = shape)
 }
 
 /**
  * Applies the selected [SurfaceStyleConfig] profile finish to a Compose surface modifier.
  * When the target profile is Liquid Glass and a [hazeState] is provided, real-time Haze backdrop blur is
- * applied behind the smoked translucent adaptive tint and 1.dp directional bevel rim.
+ * applied behind the smoked translucent adaptive tint and subtle 0.75.dp Prism-style bevel rim.
  * In Solid mode, no blur, no bevel rim, and no highlight are applied.
  */
 fun Modifier.surfaceStyleFinish(
@@ -359,9 +458,9 @@ fun Modifier.surfaceStyleFinish(
 		val smokedBase = smokedGlassBaseColor(baseColor = baseColor, accent = accent, darkTheme = darkTheme)
 		val sheenBrush = Brush.linearGradient(
 			colors = listOf(
-				Color.White.copy(alpha = if (darkTheme) 0.10f else 0.24f),
+				Color.White.copy(alpha = if (darkTheme) 0.07f else 0.20f),
 				Color.White.copy(alpha = 0.0f),
-				Color.White.copy(alpha = if (darkTheme) 0.04f else 0.10f),
+				Color.White.copy(alpha = if (darkTheme) 0.025f else 0.08f),
 			),
 			start = Offset.Zero,
 			end = Offset.Infinite,
@@ -373,17 +472,17 @@ fun Modifier.surfaceStyleFinish(
 					backgroundColor = smokedBase,
 					tint = HazeTint(smokedBase.copy(alpha = tintAlpha)),
 					blurRadius = profile.glassBlurRadiusFloatDp().dp,
-					noiseFactor = 0.04f,
+					noiseFactor = 0.03f,
 				),
 			)
 		} else {
-			Modifier.background(smokedBase.copy(alpha = (tintAlpha + 0.14f).coerceIn(0.28f, 0.72f)), shape)
+			Modifier.background(smokedBase.copy(alpha = (tintAlpha + 0.12f).coerceIn(0.24f, 0.68f)), shape)
 		}
 		this
 			.then(baseLayer)
 			.background(sheenBrush, shape)
 			.border(
-				width = 1.dp,
+				width = 0.75.dp,
 				brush = liquidGlassRimBrush(darkTheme = darkTheme, accent = accent),
 				shape = shape,
 			)
@@ -393,14 +492,15 @@ fun Modifier.surfaceStyleFinish(
 }
 
 /**
- * Custom Android View [Drawable] that renders ColorOS 17 smoked translucent glass
- * with a true diagonal white specular bevel rim (0.28f -> 0.06f -> 0.14f in dark mode).
+ * Custom Android View [Drawable] that renders smoked translucent glass with a subtle
+ * Prism-style diagonal specular hairline rim.
  */
 class LiquidGlassSurfaceDrawable(
 	private val fillColor: Int,
 	private val cornerRadiusPx: Float,
 	private val strokeWidthPx: Float,
 	private val darkTheme: Boolean,
+	private val elevated: Boolean = false,
 ) : Drawable() {
 
 	private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -430,9 +530,24 @@ class LiquidGlassSurfaceDrawable(
 		if (b.width() != lastWidth || b.height() != lastHeight) {
 			lastWidth = b.width()
 			lastHeight = b.height()
-			val topLeftAlpha = if (darkTheme) 72 else 153     // ~0.28f / ~0.60f
-			val centerAlpha = if (darkTheme) 15 else 31       // ~0.06f / ~0.12f
-			val bottomRightAlpha = if (darkTheme) 36 else 64  // ~0.14f / ~0.25f
+			val topLeftAlpha = when {
+				elevated && darkTheme -> 61     // ~0.24f active glass rim
+				elevated -> 158                 // ~0.62f
+				darkTheme -> 34                 // ~0.13f subtle Prism base rim
+				else -> 122                     // ~0.48f
+			}
+			val centerAlpha = when {
+				elevated && darkTheme -> 10     // ~0.04f
+				elevated -> 31                  // ~0.12f
+				darkTheme -> 5                  // ~0.02f
+				else -> 26                      // ~0.10f
+			}
+			val bottomRightAlpha = when {
+				elevated && darkTheme -> 26     // ~0.10f
+				elevated -> 61                  // ~0.24f
+				darkTheme -> 15                 // ~0.06f
+				else -> 51                      // ~0.20f
+			}
 			rimPaint.shader = LinearGradient(
 				b.left.toFloat(),
 				b.top.toFloat(),
@@ -467,6 +582,56 @@ class LiquidGlassSurfaceDrawable(
 }
 
 /**
+ * Android View equivalent of [activeGlassFillColor].
+ */
+fun activeGlassFillColorInt(
+	accentColor: Int,
+	darkTheme: Boolean,
+	isLiquidGlass: Boolean,
+): Int {
+	val r = AndroidColor.red(accentColor) / 255f
+	val g = AndroidColor.green(accentColor) / 255f
+	val b = AndroidColor.blue(accentColor) / 255f
+	val max = maxOf(r, g, b)
+	val min = minOf(r, g, b)
+	val sat = if (max == 0f) 0f else (max - min) / max
+	val lum = ColorUtils.calculateLuminance(accentColor)
+	val darkMono = sat <= 0.10f && lum < 0.12
+	return if (isLiquidGlass) {
+		if (darkMono) {
+			if (darkTheme) ColorUtils.setAlphaComponent(AndroidColor.WHITE, 56) // ~0.22f
+			else ColorUtils.setAlphaComponent(AndroidColor.BLACK, 36)           // ~0.14f
+		} else {
+			val lifted = ColorUtils.blendARGB(
+				ColorUtils.setAlphaComponent(accentColor, 255),
+				AndroidColor.WHITE,
+				if (darkTheme) 0.16f else 0f,
+			)
+			ColorUtils.setAlphaComponent(lifted, if (darkTheme) 128 else 97)    // ~0.50f / ~0.38f
+		}
+	} else {
+		if (darkMono && darkTheme) AndroidColor.parseColor("#34343A") else ColorUtils.setAlphaComponent(accentColor, 255)
+	}
+}
+
+/**
+ * Android View equivalent of [activeGlassContentColor].
+ */
+fun activeGlassContentColorInt(
+	accentColor: Int,
+	darkTheme: Boolean,
+	isLiquidGlass: Boolean,
+): Int {
+	if (darkTheme && isLiquidGlass) return AndroidColor.WHITE
+	val fill = activeGlassFillColorInt(accentColor, darkTheme, isLiquidGlass)
+	return if (ColorUtils.calculateLuminance(ColorUtils.setAlphaComponent(fill, 255)) < 0.5) {
+		AndroidColor.WHITE
+	} else {
+		AndroidColor.parseColor("#111111")
+	}
+}
+
+/**
  * Creates a matching Android View [Drawable] for cards, search bars, sticky headers, bottom sheets,
  * and popup menus using the independent **Entire UI** profile.
  */
@@ -480,18 +645,48 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 	val profile = entireUi
 	return if (profile.isLiquidGlass) {
 		val smokedBase = smokedGlassBaseColorInt(baseColor, accentColor, darkTheme)
-		val alphaInt = ((profile.glassTintAlpha(darkTheme) + 0.14f).coerceIn(0.28f, 0.72f) * 255f).toInt()
+		val alphaInt = ((profile.glassTintAlpha(darkTheme) + 0.12f).coerceIn(0.24f, 0.68f) * 255f).toInt()
 		LiquidGlassSurfaceDrawable(
 			fillColor = ColorUtils.setAlphaComponent(smokedBase, alphaInt),
 			cornerRadiusPx = cornerRadiusPx,
 			strokeWidthPx = strokeWidthPx.coerceAtLeast(1).toFloat(),
 			darkTheme = darkTheme,
+			elevated = false,
 		)
 	} else {
 		GradientDrawable().apply {
 			cornerRadius = cornerRadiusPx
 			val alphaInt = (profile.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
 			setColor(ColorUtils.setAlphaComponent(baseColor, alphaInt))
+		}
+	}
+}
+
+/**
+ * Creates an elevated **active/selected** Android View [Drawable] for active pills, tabs, and chips
+ * sitting on top of a darker glass base container.
+ */
+fun SurfaceStyleConfig.createActiveGlassDrawable(
+	accentColor: Int,
+	cornerRadiusPx: Float,
+	darkTheme: Boolean,
+	strokeWidthPx: Int = 1,
+	isFloatingNavBar: Boolean = false,
+): Drawable {
+	val profile = profileFor(isFloatingNavBar)
+	val fill = activeGlassFillColorInt(accentColor, darkTheme, profile.isLiquidGlass)
+	return if (profile.isLiquidGlass) {
+		LiquidGlassSurfaceDrawable(
+			fillColor = fill,
+			cornerRadiusPx = cornerRadiusPx,
+			strokeWidthPx = strokeWidthPx.coerceAtLeast(1).toFloat(),
+			darkTheme = darkTheme,
+			elevated = true,
+		)
+	} else {
+		GradientDrawable().apply {
+			cornerRadius = cornerRadiusPx
+			setColor(fill)
 		}
 	}
 }

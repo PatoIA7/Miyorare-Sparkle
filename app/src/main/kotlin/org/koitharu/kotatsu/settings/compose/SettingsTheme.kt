@@ -217,7 +217,7 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 
 	val designStyleValue by rememberStringPref(
 		MiyorareAppearance.KEY_DESIGN_STYLE,
-		MiyorareDesignStyle.CLASSIC.name,
+		MiyorareDesignStyle.MODERN.name,
 	)
 	val iconStyleValue by rememberStringPref(
 		MiyorareAppearance.KEY_SETTINGS_ICON_STYLE,

@@ -49,6 +49,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.compose.ui.graphics.Color as ComposeColor
+import androidx.compose.ui.graphics.luminance
+import org.koitharu.kotatsu.core.ui.LocalHazeState
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import org.koitharu.kotatsu.core.util.ext.findActivity
 import org.koitharu.kotatsu.settings.compose.MiyorareTheme
 
@@ -107,6 +112,10 @@ fun ExpressiveDialogCard(
 	messageModifier: Modifier = Modifier,
 	content: @Composable ColumnScope.() -> Unit,
 ) {
+	val surfaceStyleConfig = LocalSurfaceStyleConfig.current
+	val hazeState = LocalHazeState.current
+	val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+	val dialogShape = RoundedCornerShape(28.dp)
 	Box(
 		modifier = Modifier
 			.fillMaxWidth()
@@ -114,11 +123,22 @@ fun ExpressiveDialogCard(
 		contentAlignment = Alignment.Center,
 	) {
 		Surface(
-			shape = RoundedCornerShape(28.dp),
-			color = MaterialTheme.colorScheme.surfaceContainerHigh,
+			shape = dialogShape,
+			color = ComposeColor.Transparent,
 			modifier = Modifier
 				.fillMaxWidth()
-				.widthIn(max = 400.dp),
+				.widthIn(max = 400.dp)
+				.clip(dialogShape)
+				.surfaceStyleFinish(
+					config = surfaceStyleConfig,
+					baseColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+					shape = dialogShape,
+					darkTheme = darkTheme,
+					accent = MaterialTheme.colorScheme.primary,
+					isFloatingNavBar = false,
+					minSolidAlpha = 0.92f,
+					hazeState = hazeState,
+				),
 		) {
 			Column(
 				modifier = Modifier.padding(24.dp),

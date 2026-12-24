@@ -960,7 +960,8 @@ class ExploreFragment :
 					val states = arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf())
 					chipBackgroundColor = ColorStateList(states, intArrayOf(active.primaryContainer, active.surfaceContainerHigh))
 					setTextColor(ColorStateList(states, intArrayOf(active.onPrimaryContainer, active.onSurface)))
-					chipStrokeColor = ColorStateList.valueOf(active.outlineVariant)
+					chipStrokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(Color.WHITE, 22))
+					chipStrokeWidth = 0.5f * resources.displayMetrics.density
 				}
 				id = View.generateViewId()
 				text = label

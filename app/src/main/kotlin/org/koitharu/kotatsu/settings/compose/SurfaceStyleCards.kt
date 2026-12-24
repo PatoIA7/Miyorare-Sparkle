@@ -62,6 +62,10 @@ import org.koitharu.kotatsu.core.prefs.SurfaceProfile
 import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.activeGlassContentColor
+import org.koitharu.kotatsu.core.ui.activeGlassFillColor
+import org.koitharu.kotatsu.core.ui.activeGlassPill
+import org.koitharu.kotatsu.core.ui.activeGlassRimBrush
 import org.koitharu.kotatsu.core.ui.glassOnGlassSurface
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import kotlin.math.roundToInt
@@ -164,6 +168,8 @@ private fun SurfaceStyleControlCard(
     val trackBg = colorScheme.surfaceContainerHighest.copy(alpha = 0.7f)
 
     val isLiquidGlass = surfaceStyle == SurfaceStyle.LIQUID_GLASS
+    val activeFill = activeGlassFillColor(accent, darkTheme = darkTheme, isLiquidGlass = isLiquidGlass)
+    val activeContent = activeGlassContentColor(accent, darkTheme = darkTheme, isLiquidGlass = isLiquidGlass)
     val activePercent = if (isLiquidGlass) glassLightPass else solidTransparency
     val sliderLabel = if (isLiquidGlass) {
         stringResource(R.string.surface_style_light_pass)
@@ -230,9 +236,11 @@ private fun SurfaceStyleControlCard(
                 leftSelected = !isLiquidGlass,
                 onLeftClick = { onSurfaceStyleChange(SurfaceStyle.SOLID) },
                 onRightClick = { onSurfaceStyleChange(SurfaceStyle.LIQUID_GLASS) },
-                accent = accent,
-                accentContent = accentContent,
+                accent = activeFill,
+                accentContent = activeContent,
                 trackBg = trackBg,
+                isLiquidGlass = isLiquidGlass,
+                darkTheme = darkTheme,
                 showCheckmark = true,
                 height = 46.dp,
             )
@@ -289,8 +297,10 @@ private fun SurfaceStyleControlCard(
                     onValueChange = { next ->
                         if (isLiquidGlass) onGlassLightPassChange(next) else onSolidTransparencyChange(next)
                     },
-                    activeColor = accent,
+                    activeColor = activeFill,
                     trackColor = trackBg,
+                    isLiquidGlass = isLiquidGlass,
+                    darkTheme = darkTheme,
                 )
             }
 
@@ -307,9 +317,11 @@ private fun SurfaceStyleControlCard(
                     leftSelected = applyScope == SurfaceApplyScope.ENTIRE_UI,
                     onLeftClick = { onApplyScopeChange(SurfaceApplyScope.ENTIRE_UI) },
                     onRightClick = { onApplyScopeChange(SurfaceApplyScope.FLOATING_ONLY) },
-                    accent = accent,
-                    accentContent = accentContent,
+                    accent = activeFill,
+                    accentContent = activeContent,
                     trackBg = trackBg,
+                    isLiquidGlass = isLiquidGlass,
+                    darkTheme = darkTheme,
                     showCheckmark = false,
                     height = 44.dp,
                 )
@@ -328,6 +340,8 @@ private fun SegmentedPillRow(
     accent: Color,
     accentContent: Color,
     trackBg: Color,
+    isLiquidGlass: Boolean,
+    darkTheme: Boolean,
     showCheckmark: Boolean,
     height: androidx.compose.ui.unit.Dp,
 ) {
@@ -347,6 +361,8 @@ private fun SegmentedPillRow(
             accent = accent,
             accentContent = accentContent,
             unselectedContent = MaterialTheme.colorScheme.onSurface,
+            isLiquidGlass = isLiquidGlass,
+            darkTheme = darkTheme,
             onClick = onLeftClick,
             modifier = Modifier
                 .weight(1f)
@@ -359,6 +375,8 @@ private fun SegmentedPillRow(
             accent = accent,
             accentContent = accentContent,
             unselectedContent = MaterialTheme.colorScheme.onSurface,
+            isLiquidGlass = isLiquidGlass,
+            darkTheme = darkTheme,
             onClick = onRightClick,
             modifier = Modifier
                 .weight(1f)
@@ -375,6 +393,8 @@ private fun SegmentedPillOption(
     accent: Color,
     accentContent: Color,
     unselectedContent: Color,
+    isLiquidGlass: Boolean,
+    darkTheme: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -388,10 +408,20 @@ private fun SegmentedPillOption(
         animationSpec = tween(180),
         label = "pillContent",
     )
+    val rimModifier = if (selected && isLiquidGlass) {
+        Modifier.border(
+            width = 0.75.dp,
+            brush = activeGlassRimBrush(darkTheme),
+            shape = CircleShape,
+        )
+    } else {
+        Modifier
+    }
     Row(
         modifier = modifier
             .clip(CircleShape)
             .background(bgColor)
+            .then(rimModifier)
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -431,6 +461,8 @@ private fun VolumePillSlider(
     onValueChange: (Int) -> Unit,
     activeColor: Color,
     trackColor: Color,
+    isLiquidGlass: Boolean,
+    darkTheme: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val clamped = value.coerceIn(0, 100)
@@ -485,7 +517,12 @@ private fun VolumePillSlider(
                     .fillMaxWidth(fillFraction)
                     .fillMaxHeight()
                     .clip(CircleShape)
-                    .background(activeColor),
+                    .background(activeColor)
+                    .let { m ->
+                        if (isLiquidGlass) {
+                            m.border(0.75.dp, activeGlassRimBrush(darkTheme), CircleShape)
+                        } else m
+                    },
             )
         }
     }
@@ -610,19 +647,30 @@ private fun SurfaceStyleLivePreviewCard(
                                 .padding(3.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
+                            val previewEntireContent = activeGlassContentColor(
+                                accent = accent,
+                                darkTheme = darkTheme,
+                                isLiquidGlass = config.entireUi.isLiquidGlass,
+                            )
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .clip(CircleShape)
-                                    .background(accent),
+                                    .activeGlassPill(
+                                        config = config,
+                                        accent = accent,
+                                        shape = CircleShape,
+                                        darkTheme = darkTheme,
+                                        isFloatingNavBar = false,
+                                    ),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center,
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_book_page),
                                     contentDescription = null,
-                                    tint = accentContent,
+                                    tint = previewEntireContent,
                                     modifier = Modifier.size(14.dp),
                                 )
                                 Spacer(Modifier.width(6.dp))
@@ -632,7 +680,7 @@ private fun SurfaceStyleLivePreviewCard(
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 12.sp,
                                     ),
-                                    color = accentContent,
+                                    color = previewEntireContent,
                                     maxLines = 1,
                                 )
                             }
@@ -746,12 +794,23 @@ private fun SurfaceStyleLivePreviewCard(
                             )
 
                             // Active pill: ♡ All favourites
+                            val activeFavContent = activeGlassContentColor(
+                                accent = accent,
+                                darkTheme = darkTheme,
+                                isLiquidGlass = config.entireUi.isLiquidGlass,
+                            )
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(accent)
+                                    .activeGlassPill(
+                                        config = config,
+                                        accent = accent,
+                                        shape = RoundedCornerShape(12.dp),
+                                        darkTheme = darkTheme,
+                                        isFloatingNavBar = false,
+                                    )
                                     .padding(horizontal = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.Center,
@@ -759,7 +818,7 @@ private fun SurfaceStyleLivePreviewCard(
                                 Icon(
                                     painter = painterResource(R.drawable.ic_heart_outline),
                                     contentDescription = null,
-                                    tint = accentContent,
+                                    tint = activeFavContent,
                                     modifier = Modifier.size(11.dp),
                                 )
                                 Spacer(Modifier.width(3.dp))
@@ -769,7 +828,7 @@ private fun SurfaceStyleLivePreviewCard(
                                         fontWeight = FontWeight.SemiBold,
                                         fontSize = 9.5.sp,
                                     ),
-                                    color = accentContent,
+                                    color = activeFavContent,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -819,6 +878,11 @@ private fun SurfaceStyleLivePreviewCard(
                     }
 
                     // Bottom: Real FloatingNavBar miniature (always reacts in both scopes)
+                    val navActiveContent = activeGlassContentColor(
+                        accent = accent,
+                        darkTheme = darkTheme,
+                        isLiquidGlass = config.navBar.isLiquidGlass,
+                    )
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -842,7 +906,13 @@ private fun SurfaceStyleLivePreviewCard(
                             modifier = Modifier
                                 .height(38.dp)
                                 .clip(CircleShape)
-                                .background(accent)
+                                .activeGlassPill(
+                                    config = config,
+                                    accent = accent,
+                                    shape = CircleShape,
+                                    darkTheme = darkTheme,
+                                    isFloatingNavBar = true,
+                                )
                                 .padding(horizontal = 14.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -850,7 +920,7 @@ private fun SurfaceStyleLivePreviewCard(
                             Icon(
                                 painter = painterResource(R.drawable.ic_heart),
                                 contentDescription = null,
-                                tint = accentContent,
+                                tint = navActiveContent,
                                 modifier = Modifier.size(15.dp),
                             )
                             Text(
@@ -859,7 +929,7 @@ private fun SurfaceStyleLivePreviewCard(
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 12.sp,
                                 ),
-                                color = accentContent,
+                                color = navActiveContent,
                                 maxLines = 1,
                             )
                         }

@@ -173,7 +173,7 @@ fun Context.miyorareViewPaletteFromPreferences(
 	val prefs = PreferenceManager.getDefaultSharedPreferences(applicationContext)
 	val designStyle = prefs.getString(MiyorareAppearance.KEY_DESIGN_STYLE, null)
 		?.let { value -> MiyorareDesignStyle.entries.firstOrNull { it.name == value } }
-		?: MiyorareDesignStyle.CLASSIC
+		?: MiyorareDesignStyle.MODERN
 	if (designStyle != MiyorareDesignStyle.MODERN) return null
 
 	val normalPreset = MiyorareThemePreset.resolve(

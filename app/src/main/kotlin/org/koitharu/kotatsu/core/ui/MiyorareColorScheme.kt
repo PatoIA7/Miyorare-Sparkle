@@ -129,9 +129,22 @@ fun miyorareThemeColors(
 		darkTheme -> Color(0xFF121218)
 		else -> Color.White
 	}
-	val primary = ensureVisibleAgainst(rawSeeds.primary, contrastSurface, darkTheme)
-	val secondary = ensureVisibleAgainst(rawSeeds.secondary, contrastSurface, darkTheme)
-	val accent = ensureVisibleAgainst(rawSeeds.accent, contrastSurface, darkTheme)
+	val isDarkNeutralAccent = darkTheme && isDarkNeutralSeed(rawSeeds.primary)
+	val primary = if (isDarkNeutralAccent) {
+		Color(0xFF2B2B30)
+	} else {
+		ensureVisibleAgainst(rawSeeds.primary, contrastSurface, darkTheme)
+	}
+	val secondary = if (isDarkNeutralAccent) {
+		Color(0xFF3A3A40)
+	} else {
+		ensureVisibleAgainst(rawSeeds.secondary, contrastSurface, darkTheme)
+	}
+	val accent = if (isDarkNeutralAccent) {
+		Color(0xFF4A4A52)
+	} else {
+		ensureVisibleAgainst(rawSeeds.accent, contrastSurface, darkTheme)
+	}
 	val tint = effectLevel.surfaceTintFraction.coerceIn(0f, 0.24f)
 	val gradientStrength = when (effectLevel) {
 		VisualEffectLevel.LIGHT -> MiyorareVisualTokens.GRADIENT_STRENGTH_LIGHT
@@ -156,25 +169,29 @@ fun miyorareThemeColors(
 	if (darkTheme) {
 		val background = if (useAmoled) Color.Black else Color(0xFF121212)
 		val surface = if (useAmoled) Color.Black else Color(0xFF121212)
-		val surfaceVariant = Color(0xFF222222)
-		selectedSurface = ensurePillSurfaceContrast(
-			candidate = lerp(Color(0xFF202020), primary, 0.25f + tint * 0.20f),
-			baseSurface = Color(0xFF1A1A1A),
-			darkTheme = true,
-		)
-		chip = Color(0xFF1A1A1A)
-		border = Color(0xFF2E2E2E)
+		val surfaceVariant = Color(0xFF1C1C20)
+		selectedSurface = if (isDarkNeutralAccent) {
+			Color(0xFF2E2E34)
+		} else {
+			ensurePillSurfaceContrast(
+				candidate = lerp(Color(0xFF202020), primary, 0.25f + tint * 0.20f),
+				baseSurface = Color(0xFF1A1A1A),
+				darkTheme = true,
+			)
+		}
+		chip = Color(0xFF1A1A1E)
+		border = Color(0xFF222226)
 		colorScheme = darkColorScheme(
 			primary = primary,
-			onPrimary = bestContentColor(primary),
+			onPrimary = if (isDarkNeutralAccent) Color.White else bestContentColor(primary),
 			primaryContainer = selectedSurface,
-			onPrimaryContainer = bestContentColor(selectedSurface),
+			onPrimaryContainer = if (isDarkNeutralAccent) Color.White else bestContentColor(selectedSurface),
 			secondary = secondary,
-			onSecondary = bestContentColor(secondary),
+			onSecondary = if (isDarkNeutralAccent) Color.White else bestContentColor(secondary),
 			secondaryContainer = chip,
 			onSecondaryContainer = bestContentColor(chip),
 			tertiary = accent,
-			onTertiary = bestContentColor(accent),
+			onTertiary = if (isDarkNeutralAccent) Color.White else bestContentColor(accent),
 			background = background,
 			onBackground = Color(0xFFF2F2F2),
 			surface = surface,
@@ -182,9 +199,10 @@ fun miyorareThemeColors(
 			surfaceVariant = surfaceVariant,
 			onSurfaceVariant = Color(0xFFB3B3B3),
 			outline = border,
-			outlineVariant = Color(0xFF262626),
-			surfaceContainer = if (useAmoled) Color.Black else Color(0xFF1A1A1A),
-			surfaceContainerHigh = if (useAmoled) Color(0xFF141414) else Color(0xFF202020),
+			outlineVariant = Color(0xFF1A1A1D),
+			surfaceContainer = if (useAmoled) Color(0xFF0A0A0C) else Color(0xFF1A1A1A),
+			surfaceContainerHigh = if (useAmoled) Color(0xFF141416) else Color(0xFF202024),
+			surfaceContainerHighest = if (useAmoled) Color(0xFF1C1C20) else Color(0xFF28282C),
 		)
 	} else {
 		val background = lerp(Color(0xFFFAF9FC), primary, tint * 0.045f)
@@ -402,6 +420,11 @@ private fun hslColor(hue: Float, saturation: Float, lightness: Float): Color {
 		blue = (b1 + m).coerceIn(0f, 1f),
 		alpha = 1f,
 	)
+}
+
+internal fun isDarkNeutralSeed(color: Color): Boolean {
+	val hsl = color.toHsl()
+	return hsl.saturation <= CUSTOM_NEUTRAL_SATURATION_THRESHOLD && color.luminance() < 0.10f
 }
 
 private fun ensureVisibleAgainst(accent: Color, surface: Color, darkTheme: Boolean): Color {

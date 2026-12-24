@@ -169,9 +169,22 @@ class MiyorareHeaderShapeDrawable(
 		// Light mode keeps the same visible blurred-wallpaper character as dark mode, but lifts it
 		// with a restrained bright veil instead of burying it under white. The artwork remains clearly
 		// present as soft colour/light while dark mode keeps the existing treatment unchanged.
-		val topAlpha = if (lightBackground) LIGHT_BACKGROUND_WASH_TOP_ALPHA else 0.46f
-		val middleAlpha = if (lightBackground) LIGHT_BACKGROUND_WASH_MIDDLE_ALPHA else 0.38f
-		val bottomAlpha = if (lightBackground) LIGHT_BACKGROUND_WASH_BOTTOM_ALPHA else 0.50f
+		val hasCustomWallpaper = palette.customBackgroundBlurPath != null
+		val topAlpha = when {
+			lightBackground -> LIGHT_BACKGROUND_WASH_TOP_ALPHA
+			hasCustomWallpaper -> 0.22f
+			else -> 0.36f
+		}
+		val middleAlpha = when {
+			lightBackground -> LIGHT_BACKGROUND_WASH_MIDDLE_ALPHA
+			hasCustomWallpaper -> 0.16f
+			else -> 0.28f
+		}
+		val bottomAlpha = when {
+			lightBackground -> LIGHT_BACKGROUND_WASH_BOTTOM_ALPHA
+			hasCustomWallpaper -> 0.26f
+			else -> 0.40f
+		}
 		val washColor = if (lightBackground) Color.WHITE else palette.background
 		fillPaint.shader = LinearGradient(
 			0f,

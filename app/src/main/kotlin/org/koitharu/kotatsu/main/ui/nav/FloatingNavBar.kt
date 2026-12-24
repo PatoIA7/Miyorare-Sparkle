@@ -85,6 +85,9 @@ import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.MiyorareFavouritesVisualSpec
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
+import org.koitharu.kotatsu.core.ui.activeGlassContentColor
+import org.koitharu.kotatsu.core.ui.activeGlassFillColor
+import org.koitharu.kotatsu.core.ui.activeGlassRimBrush
 import org.koitharu.kotatsu.core.ui.liquidGlassRimBrush
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.normalFavouritesLuminousAccent
@@ -152,31 +155,31 @@ fun FloatingNavBar(
 	val isMiyorareModern = remember(context) {
 		PreferenceManager.getDefaultSharedPreferences(context).getEnumValue(
 			MiyorareAppearance.KEY_DESIGN_STYLE,
-			MiyorareDesignStyle.CLASSIC,
+			MiyorareDesignStyle.MODERN,
 		) == MiyorareDesignStyle.MODERN
 	}
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val navProfile = surfaceConfig.navBar
 	val effectiveColors = if (isMiyorareModern) {
-		val primary = cs.primary.toArgb()
-		val neutralContainer = if (lightMode) Color(0xFFF2F2F2).toArgb() else Color(0xFF141414).toArgb()
-		val neutralUnselected = if (lightMode) Color(0xFF6B6B6B).toArgb() else Color(0xFF9E9E9E).toArgb()
-		val pill = primary
-		val selectedFg = if (Color(pill).luminance() < 0.5f) Color.White.toArgb() else Color(0xFF111111).toArgb()
+		val neutralContainer = if (lightMode) Color(0xFFF2F2F2).toArgb() else Color(0xFF141418).toArgb()
+		val neutralUnselected = if (lightMode) Color(0xFF6B6B6B).toArgb() else Color(0xFFB0B0B8).toArgb()
+		val pillColor = activeGlassFillColor(cs.primary, darkTheme = !lightMode, isLiquidGlass = navProfile.isLiquidGlass)
+		val selectedFgColor = activeGlassContentColor(cs.primary, darkTheme = !lightMode, isLiquidGlass = navProfile.isLiquidGlass)
 		FloatingNavBarColors(
 			container = neutralContainer,
-			selectedContainer = pill,
-			selectedContent = selectedFg,
+			selectedContainer = pillColor.toArgb(),
+			selectedContent = selectedFgColor.toArgb(),
 			unselectedContent = neutralUnselected,
 		)
 	} else {
-		val primary = cs.primary.toArgb()
-		val neutralContainer = if (lightMode) colors.container else Color(0xFF141414).toArgb()
-		val neutralUnselected = if (lightMode) colors.unselectedContent else Color(0xFF9E9E9E).toArgb()
-		val pill = if (lightMode) colors.selectedContainer else primary
-		val selectedFg = if (Color(pill).luminance() < 0.5f) Color.White.toArgb() else Color(0xFF111111).toArgb()
+		val neutralContainer = if (lightMode) colors.container else Color(0xFF141418).toArgb()
+		val neutralUnselected = if (lightMode) colors.unselectedContent else Color(0xFFB0B0B8).toArgb()
+		val pillColor = if (lightMode) Color(colors.selectedContainer) else activeGlassFillColor(cs.primary, darkTheme = true, isLiquidGlass = navProfile.isLiquidGlass)
+		val selectedFgColor = if (lightMode) Color(colors.selectedContent) else activeGlassContentColor(cs.primary, darkTheme = true, isLiquidGlass = navProfile.isLiquidGlass)
 		FloatingNavBarColors(
 			container = neutralContainer,
-			selectedContainer = pill,
-			selectedContent = selectedFg,
+			selectedContainer = pillColor.toArgb(),
+			selectedContent = selectedFgColor.toArgb(),
 			unselectedContent = neutralUnselected,
 		)
 	}
@@ -188,8 +191,6 @@ fun FloatingNavBar(
 	} else {
 		RoundedCornerShape(50)
 	}
-	val surfaceConfig = LocalSurfaceStyleConfig.current
-	val navProfile = surfaceConfig.navBar
 	val hazeState = LocalHazeState.current
 	val applyBarStyle = !solidBackground
 	val isGlass = applyBarStyle && navProfile.isLiquidGlass
@@ -439,12 +440,26 @@ private fun FloatingNavItem(
 	} else {
 		CircleShape
 	}
-	val selectedChrome = Modifier
+	val selectedChrome = if (selected && showSelectionChrome && colors.selectedContainer != 0) {
+		val navConfig = LocalSurfaceStyleConfig.current
+		if (navConfig.navBar.isLiquidGlass) {
+			Modifier
+				.background(container, itemShape)
+				.border(
+					width = 0.75.dp,
+					brush = activeGlassRimBrush(darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f),
+					shape = itemShape,
+				)
+		} else {
+			Modifier.background(container, itemShape)
+		}
+	} else {
+		Modifier
+	}
 	val selectedBrush: Brush? = null
 
 	Box(
 		modifier = modifier
-			.then(selectedChrome)
 			.height(
 				if (isMiyorareModern && emphasizeFavourites) {
 					MiyorareFavouritesVisualSpec.BOTTOM_NAV_SELECTED_HEIGHT_DP.dp
@@ -454,10 +469,7 @@ private fun FloatingNavItem(
 					48.dp
 				},
 			)
-			.then(
-				if (selectedBrush != null) Modifier.background(selectedBrush, itemShape)
-				else Modifier.background(if (showSelectionChrome) container else Color.Transparent, itemShape),
-			)
+			.then(selectedChrome)
 			.combinedClickable(onClick = onClick, onLongClick = onLongClick)
 			.semantics {
 				this.selected = selected

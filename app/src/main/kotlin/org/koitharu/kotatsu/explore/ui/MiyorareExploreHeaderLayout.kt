@@ -14,12 +14,14 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.tabs.TabLayout
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.ui.MiyorareNeonGlassColors
-import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
-import org.koitharu.kotatsu.core.ui.dynamicContentColorInt
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.activeGlassContentColorInt
+import org.koitharu.kotatsu.core.ui.activeGlassFillColorInt
+import org.koitharu.kotatsu.core.ui.createActiveGlassDrawable
+import org.koitharu.kotatsu.core.ui.createSurfaceDrawable
 import org.koitharu.kotatsu.core.ui.explicitPrivateViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
-import org.koitharu.kotatsu.core.ui.neonGlass
+import org.koitharu.kotatsu.core.ui.smokedGlassBaseColorInt
 import kotlin.math.roundToInt
 
 /**
@@ -58,9 +60,22 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 		val palette = privatePalette ?: context.miyorareViewPaletteFromPreferences() ?: return
 		val density = resources.displayMetrics.density
 		val radius = MiyorareVisualTokens.RADIUS_CONTROL_DP * density
+		val strokeWidth = density.roundToInt().coerceAtLeast(1)
 		val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
 			Configuration.UI_MODE_NIGHT_YES
-		val neutralFill = if (darkTheme) Color.parseColor("#1A1A1A") else palette.surfaceContainer
+		val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
+		val entireUi = surfaceConfig.entireUi
+		val baseFill = if (darkTheme) Color.parseColor("#141418") else palette.surfaceContainer
+		val neutralFill = if (entireUi.isLiquidGlass) {
+			val smoked = smokedGlassBaseColorInt(baseFill, palette.primary, darkTheme)
+			val alphaInt = ((entireUi.glassTintAlpha(darkTheme) + 0.12f).coerceIn(0.24f, 0.68f) * 255f).toInt()
+			ColorUtils.setAlphaComponent(smoked, alphaInt)
+		} else {
+			val alphaInt = (entireUi.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
+			ColorUtils.setAlphaComponent(baseFill, alphaInt)
+		}
+		val selectedFill = activeGlassFillColorInt(palette.primary, darkTheme, entireUi.isLiquidGlass)
+		val activeText = activeGlassContentColorInt(palette.primary, darkTheme, entireUi.isLiquidGlass)
 		val neutralText = if (darkTheme) Color.parseColor("#F2F2F2") else palette.onSurface
 		val neutralMuted = if (darkTheme) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant
 
@@ -71,11 +86,16 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 
 		styleContentFilter(
 			findViewById(R.id.toggle_content_filter),
+			surfaceConfig = surfaceConfig,
+			baseFill = baseFill,
+			accentColor = palette.primary,
 			neutralFill = neutralFill,
-			selectedFill = palette.primary,
-			activeText = dynamicContentColorInt(palette.primary),
+			selectedFill = selectedFill,
+			activeText = activeText,
 			inactiveText = neutralMuted,
-			radius = radius.roundToInt(),
+			darkTheme = darkTheme,
+			radius = radius,
+			strokeWidth = strokeWidth,
 		)
 
 		val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -87,10 +107,13 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 					layoutParams = params
 				}
 			}
-		}
-		findViewById<LinearLayout>(R.id.kind_rail)?.background = GradientDrawable().apply {
-			setColor(neutralFill)
-			cornerRadius = radius
+			background = surfaceConfig.createSurfaceDrawable(
+				baseColor = baseFill,
+				cornerRadiusPx = radius,
+				darkTheme = darkTheme,
+				strokeWidthPx = strokeWidth,
+				accentColor = palette.primary,
+			)
 		}
 		findViewById<TabLayout>(R.id.tabs_kind)?.apply {
 			// Expand the two reading tabs horizontally in landscape; Extensions remains independently clickable.
@@ -103,10 +126,28 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 					}
 				}
 			}
-			setSelectedTabIndicatorColor(palette.primary)
-			setTabTextColors(neutralMuted, palette.primary)
-			setTabRippleColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 32)))
+			setSelectedTabIndicatorColor(Color.TRANSPARENT)
+			setTabTextColors(neutralMuted, activeText)
+			setTabRippleColor(ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 28)))
 			background = ColorDrawable(Color.TRANSPARENT)
+			for (i in 0 until tabCount) {
+				val tabView = getTabAt(i)?.view ?: continue
+				val activeBg = surfaceConfig.createActiveGlassDrawable(
+					accentColor = palette.primary,
+					cornerRadiusPx = (MiyorareVisualTokens.RADIUS_SMALL_DP * density),
+					darkTheme = darkTheme,
+					strokeWidthPx = strokeWidth,
+					isFloatingNavBar = false,
+				)
+				val states = android.graphics.drawable.StateListDrawable().apply {
+					addState(intArrayOf(android.R.attr.state_selected), activeBg)
+					addState(intArrayOf(), ColorDrawable(Color.TRANSPARENT))
+				}
+				val insetPx = (3f * density).roundToInt()
+				tabView.background = android.graphics.drawable.InsetDrawable(states, insetPx, insetPx, insetPx, insetPx)
+				tabView.refreshDrawableState()
+				tabView.invalidate()
+			}
 		}
 
 		findViewById<MaterialButton>(R.id.button_manage)?.apply {
@@ -122,25 +163,22 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 
 	private fun styleContentFilter(
 		group: MaterialButtonToggleGroup?,
+		surfaceConfig: SurfaceStyleConfig,
+		baseFill: Int,
+		accentColor: Int,
 		neutralFill: Int,
 		selectedFill: Int,
 		activeText: Int,
 		inactiveText: Int,
-		radius: Int,
+		darkTheme: Boolean,
+		radius: Float,
+		strokeWidth: Int,
 	) {
 		if (group == null) return
 		val states = arrayOf(
 			intArrayOf(android.R.attr.state_checked, android.R.attr.state_enabled),
 			intArrayOf(-android.R.attr.state_enabled),
 			intArrayOf(),
-		)
-		val backgrounds = ColorStateList(
-			states,
-			intArrayOf(
-				selectedFill,
-				ColorUtils.setAlphaComponent(neutralFill, 128),
-				neutralFill,
-			),
 		)
 		val textColors = ColorStateList(
 			states,
@@ -150,6 +188,21 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 				inactiveText,
 			),
 		)
+		group.background = surfaceConfig.createSurfaceDrawable(
+			baseColor = baseFill,
+			cornerRadiusPx = radius,
+			darkTheme = darkTheme,
+			strokeWidthPx = strokeWidth,
+			accentColor = accentColor,
+		)
+		val backgrounds = ColorStateList(
+			states,
+			intArrayOf(
+				selectedFill,
+				Color.TRANSPARENT,
+				Color.TRANSPARENT,
+			),
+		)
 		for (index in 0 until group.childCount) {
 			(group.getChildAt(index) as? MaterialButton)?.apply {
 				backgroundTintList = backgrounds
@@ -157,7 +210,7 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 				iconTint = textColors
 				strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
 				this.strokeWidth = 0
-				cornerRadius = radius
+				cornerRadius = radius.roundToInt()
 				elevation = 0f
 			}
 		}

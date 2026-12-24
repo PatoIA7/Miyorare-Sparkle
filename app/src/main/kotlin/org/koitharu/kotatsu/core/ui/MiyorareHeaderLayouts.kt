@@ -422,8 +422,8 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				intArrayOf(-android.R.attr.state_enabled),
 				intArrayOf(),
 			)
-			val selectedFill = palette.primary
-			val selectedForeground = dynamicContentColorInt(selectedFill)
+			val selectedFill = activeGlassFillColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.isLiquidGlass)
+			val selectedForeground = activeGlassContentColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.isLiquidGlass)
 			val fills = ColorStateList(
 				states,
 				intArrayOf(
@@ -448,7 +448,22 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 					iconTint = text
 					this.strokeWidth = 0
 					strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-					foreground = null
+					foreground = if (surfaceStyleConfig.entireUi.isLiquidGlass) {
+						StateListDrawable().apply {
+							addState(
+								intArrayOf(android.R.attr.state_checked),
+								LiquidGlassSurfaceDrawable(
+									fillColor = Color.TRANSPARENT,
+									cornerRadiusPx = controlRadius.toFloat(),
+									strokeWidthPx = strokeWidth.toFloat(),
+									darkTheme = isNightMode,
+									elevated = true,
+								),
+							)
+						}
+					} else {
+						null
+					}
 					insetTop = 0
 					insetBottom = 0
 					stateListAnimator = null
@@ -463,9 +478,13 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				val container = palette.primaryContainer
 				ColorUtils.blendARGB(surface, container, 0.52f)
 			} else {
-				palette.primary
+				activeGlassFillColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.isLiquidGlass)
 			}
-			val selectedTabFg = dynamicContentColorInt(selectedTabFill)
+			val selectedTabFg = if (privateFavourites) {
+				dynamicContentColorInt(selectedTabFill)
+			} else {
+				activeGlassContentColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.isLiquidGlass)
+			}
 			setSelectedTabIndicatorColor(Color.TRANSPARENT)
 			setTabTextColors(
 				if (isNightMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
@@ -479,22 +498,21 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 			if (!privateFavourites) {
 				for (i in 0 until tabCount) {
 					val tabView = getTabAt(i)?.view ?: continue
-					val selectedOverlay = com.google.android.material.shape.MaterialShapeDrawable(
-						com.google.android.material.shape.ShapeAppearanceModel.builder()
-							.setAllCornerSizes(MiyorareVisualTokens.RADIUS_SMALL_DP * density)
-							.build(),
-					).apply {
-						fillColor = ColorStateList(
-							arrayOf(intArrayOf(android.R.attr.state_selected), intArrayOf()),
-							intArrayOf(selectedTabFill, Color.TRANSPARENT),
-						)
-						setStroke(0f, Color.TRANSPARENT)
-						state = tabView.drawableState
+					val activeDrawable = surfaceStyleConfig.createActiveGlassDrawable(
+						accentColor = palette.primary,
+						cornerRadiusPx = MiyorareVisualTokens.RADIUS_SMALL_DP * density,
+						darkTheme = isNightMode,
+						strokeWidthPx = strokeWidth,
+						isFloatingNavBar = false,
+					)
+					val tabStates = StateListDrawable().apply {
+						addState(intArrayOf(android.R.attr.state_selected), activeDrawable)
+						addState(intArrayOf(), android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
 					}
 					val bg = RippleDrawable(
 						ColorStateList.valueOf(glass?.glow ?: ColorUtils.setAlphaComponent(palette.primary, 16)),
 						InsetDrawable(
-							selectedOverlay,
+							tabStates,
 							0,
 							(1f * density).roundToInt(),
 							0,
