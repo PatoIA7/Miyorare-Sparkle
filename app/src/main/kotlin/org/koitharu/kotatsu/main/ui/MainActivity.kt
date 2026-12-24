@@ -134,9 +134,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private val backgroundWarmupRunnable = Runnable { runBackgroundWarmupIfIdle() }
 
 
-	internal val sharedHazeState = HazeState()
-	internal val backdropBackgroundView: View get() = viewBinding.appBackground
-	internal val backdropSourceView: View get() = viewBinding.container
+	private val sharedHazeState = HazeState()
 
 	override val appBar: AppBarLayout
 		get() = viewBinding.appbar

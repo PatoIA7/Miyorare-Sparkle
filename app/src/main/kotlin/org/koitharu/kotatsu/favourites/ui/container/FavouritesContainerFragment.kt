@@ -1246,11 +1246,6 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	fun attachTabsToAppBar() {
 		val header = viewBinding?.layoutCategoryHeader ?: return
 		val appBar = (activity as? AppBarOwner)?.appBar ?: return
-		(activity as? MainActivity)?.let { host ->
-			header.setHazeState(host.sharedHazeState)
-			header.setBackdropBackgroundView(host.backdropBackgroundView)
-			header.setBackdropSource(host.backdropSourceView)
-		}
 		if (header.parent !== appBar) {
 			(header.parent as? ViewGroup)?.removeView(header)
 			appBar.addView(
