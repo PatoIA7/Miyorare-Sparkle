@@ -84,8 +84,14 @@ import org.koitharu.kotatsu.favourites.domain.FavouriteTitleMotion
 import org.koitharu.kotatsu.favourites.domain.FavouriteTitleVisit
 import org.koitharu.kotatsu.favourites.domain.DOWNLOADED_FAVOURITES_CATEGORY_ID
 import kotlinx.coroutines.flow.filterNotNull
+import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.favourites.ui.list.FavouritesListFragment
 import org.koitharu.kotatsu.favourites.ui.list.FavouritesListWorkOwner
+import org.koitharu.kotatsu.list.domain.ListFilterOption
+import org.koitharu.kotatsu.list.ui.adapter.ExtensionFilterPopup
+import org.koitharu.kotatsu.list.ui.adapter.applyMiyorareModernQuickFilterStyle
+import org.koitharu.kotatsu.list.ui.model.ExtensionFilter
+import org.koitharu.kotatsu.list.ui.model.QuickFilter
 import org.koitharu.kotatsu.main.ui.MainActivity
 import org.koitharu.kotatsu.main.ui.installSharedSearchBarOwner
 import org.koitharu.kotatsu.main.ui.releaseSharedSearchBarOwner
@@ -221,6 +227,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 				rememberCurrentCategory()
 			}
 			updateCategoryPickerLabel()
+			syncDockedQuickFilter()
 			activity?.invalidateOptionsMenu()
 		}
 
@@ -348,6 +355,13 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		}
 
 		setupPrivateHub(binding)
+		binding.favouritesQuickFilter.chipsTags.onChipClickListener = ChipsView.OnChipClickListener { chip, data ->
+			val listener = currentFavouritesList() ?: return@OnChipClickListener
+			when (data) {
+				is ListFilterOption -> listener.onFilterOptionClick(data)
+				is ExtensionFilter -> ExtensionFilterPopup.show(chip, data, listener)
+			}
+		}
 		binding.textFavouritesTitle.setOnClickListener { switchFavouritesSpace() }
 		binding.stubEmpty.setOnInflateListener(this)
 		binding.toggleContentType.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -492,6 +506,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		searchScopeActive.value = true
 		attachTabsToAppBar()
 		viewBinding?.layoutCategoryHeader?.refreshModernPresentation()
+		syncDockedQuickFilter()
 		startTitleLoop()
 		installFavouriteSearchHandler()
 		onContentTypeChanged(contentTypeStore.selectedType.value)
@@ -517,6 +532,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			restoreGlobalSearchHandler()
 		} else {
 			attachTabsToAppBar()
+			syncDockedQuickFilter()
 			startTitleLoop()
 			installFavouriteSearchHandler()
 			onContentTypeChanged(contentTypeStore.selectedType.value)
@@ -687,6 +703,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 				viewBinding?.let(::syncSelectedCategoryTab)
 			}
 		}
+		syncDockedQuickFilter()
 		PerformanceDiagnostics.milestone(this, "favourites_set_tabs_committed")
 		if (PerformanceDiagnostics.enabled) {
 			logPagerDiagnostic(
@@ -730,8 +747,12 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			stubEmpty.isVisible = isEmpty && !isPrivate
 			toggleContentType.isVisible = true
 			privateHubContainer.isVisible = isPrivate
+			if (isEmpty && !isPrivate) {
+				favouritesQuickFilter.root.isVisible = false
+			}
 		}
 		applyCategoryNavigation(displayPreferences.current(contentTypeStore.selectedType.value))
+		if (!isEmpty) syncDockedQuickFilter()
 	}
 
 	private fun applyCategoryNavigation(options: FavouriteDisplayPreferences.Options) {
@@ -1056,6 +1077,41 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	private fun currentFavouritesList(): FavouritesListFragment? =
 		findCurrentFragment() as? FavouritesListFragment
 
+	internal fun onChildQuickFilterChanged(child: FavouritesListFragment, quickFilter: QuickFilter?) {
+		if (viewBinding == null || child !== currentFavouritesList()) return
+		renderDockedQuickFilter(quickFilter)
+	}
+
+	private fun syncDockedQuickFilter() {
+		if (viewBinding == null) return
+		val active = currentFavouritesList()
+		val filter = if (active?.usesDockedQuickFilter == true) active.currentQuickFilter else null
+		renderDockedQuickFilter(filter)
+	}
+
+	private fun renderDockedQuickFilter(quickFilter: QuickFilter?) {
+		val binding = viewBinding ?: return
+		val quickFilterBinding = binding.favouritesQuickFilter
+		val shouldShow = quickFilter != null &&
+			quickFilter.items.isNotEmpty() &&
+			settings.miyorareDesignStyle == MiyorareDesignStyle.MODERN &&
+			viewModel.favouriteSpace == FavouriteSpace.NORMAL &&
+			!isEmptyState
+		if (!shouldShow || quickFilter == null) {
+			if (quickFilterBinding.root.isVisible) {
+				quickFilterBinding.root.isVisible = false
+				binding.layoutCategoryHeader.requestLayout()
+			}
+			return
+		}
+		quickFilterBinding.chipsTags.setChips(quickFilter.items)
+		quickFilterBinding.applyMiyorareModernQuickFilterStyle(quickFilter)
+		if (!quickFilterBinding.root.isVisible) {
+			quickFilterBinding.root.isVisible = true
+			binding.layoutCategoryHeader.requestLayout()
+		}
+	}
+
 	private fun installFavouriteSearchHandler() {
 		val hint = getString(if (contentTypeStore.selectedType.value == FavouriteContentType.NOVEL) {
 			R.string.search_novel
@@ -1280,6 +1336,9 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 					view.layoutParams = params
 				}
 			}
+		}
+		if (header is org.koitharu.kotatsu.core.ui.MiyorareFavouritesHeaderLayout) {
+			header.syncGlassBackdropScrollFlags(flags)
 		}
 		if (pinned) appBar.setExpanded(true, false)
 		appBar.requestLayout()

@@ -63,7 +63,7 @@ fun quickFilterAD(
  * geometry, while Updates/History/Feed preserve their natural scrolling widths and only inherit the
  * approved glass shape, border, glow and state colors.
  */
-private fun ItemQuickFilterBinding.applyMiyorareModernQuickFilterStyle(item: QuickFilter) {
+internal fun ItemQuickFilterBinding.applyMiyorareModernQuickFilterStyle(item: QuickFilter) {
 	val isFavouritesQuickFilter = item.items.any { it.titleResId == R.string.favorites_continue_reading } &&
 		item.items.any { it.titleResId == R.string.favorites_filter }
 

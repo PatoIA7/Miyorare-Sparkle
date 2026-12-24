@@ -310,13 +310,16 @@ abstract class MangaListFragment :
 		}
 	}
 
+	protected open fun transformListItems(list: List<ListModel>): List<ListModel> = list
+
 	private suspend fun onListChanged(list: List<ListModel>) {
 		if (guardsDiscoveryVisibility) {
 			submitDiscoveryContent(list)
 			return
 		}
-		PerformanceDiagnostics.measure("render", "adapter_emit", PerformanceDiagnostics.ownerTrace(this)) { listAdapter?.emit(list) }
-		onListCommitted(list)
+		val items = transformListItems(list)
+		PerformanceDiagnostics.measure("render", "adapter_emit", PerformanceDiagnostics.ownerTrace(this)) { listAdapter?.emit(items) }
+		onListCommitted(items)
 	}
 
 	private fun onListCommitted(list: List<ListModel>) {

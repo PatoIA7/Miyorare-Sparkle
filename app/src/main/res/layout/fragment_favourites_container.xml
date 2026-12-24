@@ -246,6 +246,15 @@
 
 			</org.koitharu.kotatsu.favourites.ui.container.CategoryNavigationRow>
 
+			<include
+				android:id="@+id/favourites_quick_filter"
+				layout="@layout/item_quick_filter"
+				android:layout_width="match_parent"
+				android:layout_height="wrap_content"
+				android:layout_marginHorizontal="10dp"
+				android:visibility="gone"
+				tools:visibility="visible" />
+
 		</org.koitharu.kotatsu.core.ui.MiyorareFavouritesHeaderLayout>
 
 		<androidx.viewpager2.widget.ViewPager2

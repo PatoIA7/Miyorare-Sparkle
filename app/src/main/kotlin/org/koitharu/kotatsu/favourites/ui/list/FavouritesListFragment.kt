@@ -105,6 +105,7 @@ import org.koitharu.kotatsu.list.ui.config.ListConfigSection
 import org.koitharu.kotatsu.list.ui.model.ListHeader
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.list.ui.model.MangaListModel
+import org.koitharu.kotatsu.list.ui.model.QuickFilter
 import org.koitharu.kotatsu.list.ui.size.DynamicItemSizeResolver
 import org.koitharu.kotatsu.local.domain.DeleteLocalMangaUseCase
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -201,6 +202,25 @@ class FavouritesListFragment : MangaListFragment() {
 
 	val isSimilarTitleScanAvailable: Boolean
 		get() = viewModel.isSimilarTitleScanAvailable
+
+	internal val usesDockedQuickFilter: Boolean
+		get() = settings.miyorareDesignStyle == MiyorareDesignStyle.MODERN &&
+			viewModel.favouriteSpace == FavouriteSpace.NORMAL &&
+			parentFragment is FavouritesContainerFragment
+
+	internal var currentQuickFilter: QuickFilter? = null
+		private set
+
+	override fun transformListItems(list: List<ListModel>): List<ListModel> {
+		if (!usesDockedQuickFilter) {
+			currentQuickFilter = null
+			return list
+		}
+		val quickFilter = list.firstOrNull { it is QuickFilter } as? QuickFilter
+		currentQuickFilter = quickFilter
+		(parentFragment as? FavouritesContainerFragment)?.onChildQuickFilterChanged(this, quickFilter)
+		return if (quickFilter != null) list.filterNot { it is QuickFilter } else list
+	}
 
 	override fun onViewBindingCreated(binding: FragmentListBinding, savedInstanceState: Bundle?) {
 		super.onViewBindingCreated(binding, savedInstanceState)

@@ -120,6 +120,13 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	private val sourceLocation = IntArray(2)
 	private val bgLocation = IntArray(2)
 	private val headerLocation = IntArray(2)
+	private var glassHostAppBar: AppBarLayout? = null
+	private val appBarLayoutChangeListener = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+		val appBar = view as? AppBarLayout ?: return@OnLayoutChangeListener
+		if (appBar === glassHostAppBar && glassBackdropView.parent === appBar) {
+			syncGlassBackdropBounds(appBar)
+		}
+	}
 	private val backdropPreDrawListener = ViewTreeObserver.OnPreDrawListener {
 		captureBackdropIfNeeded(force = false)
 		true
@@ -321,14 +328,67 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		}
 	}
 
-	private fun ensureGlassBackdropAttached() {
-		if (glassBackdropView.parent !== this) {
-			(glassBackdropView.parent as? ViewGroup)?.removeView(glassBackdropView)
-			addView(glassBackdropView, 0, LayoutParams(0, 0))
-		} else if (indexOfChild(glassBackdropView) != 0) {
-			removeView(glassBackdropView)
-			addView(glassBackdropView, 0, LayoutParams(0, 0))
+	internal fun syncGlassBackdropScrollFlags(scrollFlags: Int) {
+		val params = glassBackdropView.layoutParams as? AppBarLayout.LayoutParams ?: return
+		if (params.scrollFlags != scrollFlags) {
+			params.scrollFlags = scrollFlags
+			glassBackdropView.layoutParams = params
 		}
+	}
+
+	private fun syncGlassBackdropBounds(appBar: AppBarLayout) {
+		if (glassBackdropView.parent !== appBar || appBar.width <= 0 || appBar.height <= 0) return
+		// Compute and cache totalScrollRange while glassBackdropView still has measuredHeight == 0
+		// so AppBarLayout never double-counts the full-height backdrop overlay.
+		@Suppress("UNUSED_EXPRESSION")
+		appBar.totalScrollRange
+		glassBackdropView.measure(
+			MeasureSpec.makeMeasureSpec(appBar.width, MeasureSpec.EXACTLY),
+			MeasureSpec.makeMeasureSpec(appBar.height, MeasureSpec.EXACTLY),
+		)
+		glassBackdropView.layout(0, 0, appBar.width, appBar.height)
+	}
+
+	private fun ensureGlassBackdropAttached(targetAppBar: AppBarLayout? = rootView.findViewById(R.id.appbar)) {
+		if (targetAppBar == null || !usesSharedNormalFavouritesBackdrop(isPrivateFavouritesHost())) {
+			detachGlassBackdrop()
+			return
+		}
+		if (glassHostAppBar !== targetAppBar) {
+			glassHostAppBar?.removeOnLayoutChangeListener(appBarLayoutChangeListener)
+			glassHostAppBar = targetAppBar
+			targetAppBar.addOnLayoutChangeListener(appBarLayoutChangeListener)
+		}
+		val currentScrollFlags = (layoutParams as? AppBarLayout.LayoutParams)?.scrollFlags ?: 0
+		val backdropParams = (glassBackdropView.layoutParams as? AppBarLayout.LayoutParams)?.apply {
+			width = ViewGroup.LayoutParams.MATCH_PARENT
+			height = 0
+			scrollFlags = currentScrollFlags
+		} ?: AppBarLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0).apply {
+			scrollFlags = currentScrollFlags
+		}
+		if (glassBackdropView.parent !== targetAppBar) {
+			(glassBackdropView.parent as? ViewGroup)?.removeView(glassBackdropView)
+			targetAppBar.addView(glassBackdropView, 0, backdropParams)
+		} else if (targetAppBar.indexOfChild(glassBackdropView) != 0) {
+			targetAppBar.removeView(glassBackdropView)
+			targetAppBar.addView(glassBackdropView, 0, backdropParams)
+		} else if (glassBackdropView.layoutParams !== backdropParams) {
+			glassBackdropView.layoutParams = backdropParams
+		}
+		if (targetAppBar.width > 0 && targetAppBar.height > 0) {
+			syncGlassBackdropBounds(targetAppBar)
+		}
+	}
+
+	private fun detachGlassBackdrop() {
+		glassHostAppBar?.let { host ->
+			host.removeOnLayoutChangeListener(appBarLayoutChangeListener)
+			if (glassBackdropView.parent === host) {
+				host.removeView(glassBackdropView)
+			}
+		}
+		glassHostAppBar = null
 	}
 
 	private fun attachBackdropSources() {
@@ -356,20 +416,21 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		val config = SurfaceStyleConfig.fromPreferences(context)
 		if (config.applyScope == SurfaceApplyScope.FLOATING_ONLY || !config.entireUi.isGlass) return
 		val source = backdropSourceView ?: return
-		if (source.width <= 0 || source.height <= 0 || width <= 0 || height <= 0) return
+		val targetView = glassHostAppBar ?: this
+		if (source.width <= 0 || source.height <= 0 || targetView.width <= 0 || targetView.height <= 0) return
 		val now = android.os.SystemClock.uptimeMillis()
 		if (!force && now - lastCaptureTimeMs < 8L) return
 		lastCaptureTimeMs = now
 		isCapturingBackdrop = true
 		try {
 			val scale = 0.22f
-			val targetW = (width * scale).toInt().coerceAtLeast(16)
-			val targetH = (height * scale).toInt().coerceAtLeast(16)
+			val targetW = (targetView.width * scale).toInt().coerceAtLeast(16)
+			val targetH = (targetView.height * scale).toInt().coerceAtLeast(16)
 			val bmp = backdropBitmap?.takeIf { it.width == targetW && it.height == targetH && !it.isRecycled }
 				?: Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888).also {
 					backdropBitmap = it
 				}
-			getLocationInWindow(headerLocation)
+			targetView.getLocationInWindow(headerLocation)
 			val targetLeft = headerLocation[0].toFloat()
 			val targetTop = headerLocation[1].toFloat()
 			bmp.eraseColor(Color.TRANSPARENT)
@@ -399,12 +460,10 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 
 	override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
 		super.onLayout(changed, l, t, r, b)
-		if (glassBackdropView.parent === this && width > 0 && height > 0) {
-			glassBackdropView.measure(
-				MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
-				MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY),
-			)
-			glassBackdropView.layout(0, 0, width, height)
+		glassHostAppBar?.let { appBar ->
+			if (glassBackdropView.parent === appBar) {
+				syncGlassBackdropBounds(appBar)
+			}
 		}
 	}
 
@@ -439,6 +498,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	override fun onDetachedFromWindow() {
 		surfacePrefs.unregisterOnSharedPreferenceChangeListener(surfacePrefListener)
 		detachBackdropSources()
+		detachGlassBackdrop()
 		stopTitleMotion()
 		headingControls.detach()
 		restoreGlobalAppBarChrome()
@@ -1103,11 +1163,15 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		// Keep the header docked cleanly at the top (0dp top and horizontal margins) with rounded
 		// corners only at the bottom 24dp, rendered by the real-time Haze glassBackdropView at index 0.
 		if (sharedNormalBackdrop) {
-			ensureGlassBackdropAttached()
+			ensureGlassBackdropAttached(appBar)
 			attachBackdropSources()
 			captureBackdropIfNeeded(force = true)
 			appBar.background = null
 			appBar.elevation = 0f
+			appBar.findViewById<MaterialToolbar>(R.id.toolbar)?.apply {
+				background = null
+				setBackgroundColor(Color.TRANSPARENT)
+			}
 		}
 
 		// Use the inner layer contrast fill for controls inside the unified Header Card
@@ -1196,6 +1260,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	}
 
 	private fun restoreGlobalAppBarChrome() {
+		detachGlassBackdrop()
 		decoratedAppBar?.background = originalAppBarBackground
 		decoratedSearchBar?.apply {
 			backgroundTintList = originalSearchBackgroundTint
