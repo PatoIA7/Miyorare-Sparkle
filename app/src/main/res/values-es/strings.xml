@@ -1668,6 +1668,7 @@
     <string name="surface_style_title">Estilo de superficie</string>
     <string name="surface_style_solid">Sólido</string>
     <string name="surface_style_liquid_glass">Cristal líquido</string>
+    <string name="surface_style_luminous_glass">Cristal luminoso</string>
     <string name="surface_style_transparency">Transparencia</string>
     <string name="surface_style_light_pass">Paso de luz</string>
     <string name="surface_style_apply_to">Aplicar en</string>
