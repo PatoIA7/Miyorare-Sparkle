@@ -415,10 +415,10 @@ internal fun DetailsExpressiveScreen(
 				idx
 			}
 			if (chapterOffset >= 0 && matchedKey != null) {
-				pendingScrollChapterId = null
 				listState.animateScrollToItem(headerCount + chapterOffset)
 				highlightedChapterKey = matchedKey
 				highlightTrigger += 1
+				pendingScrollChapterId = null
 			} else {
 				pendingScrollChapterId = null
 				Toast.makeText(screenContext, R.string.chapter_hidden_by_filters, Toast.LENGTH_SHORT).show()
