@@ -103,7 +103,7 @@ internal fun CoverCard(
 	}
 	Surface(
 		shape = shape,
-		color = MaterialTheme.colorScheme.surfaceVariant,
+		color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
 		border = if (material != null) {
 			BorderStroke(1.5.dp, Brush.linearGradient(
 				listOf(material.edge, material.edge.copy(alpha = 0.38f), material.decoration),
@@ -158,7 +158,7 @@ internal fun CoverCard(
 				model = coverRequest,
 				imageLoader = imageLoader,
 				contentDescription = null,
-				contentScale = ContentScale.Crop,
+				contentScale = ContentScale.Fit,
 				modifier = Modifier
 					.fillMaxSize()
 					.clickable { actions.onCoverClick(manga) },
