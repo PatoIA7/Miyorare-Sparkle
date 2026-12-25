@@ -18,6 +18,7 @@ import android.view.MenuInflater
 import android.view.MenuItem
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Toast
@@ -28,6 +29,7 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.ViewCompat
 import androidx.core.view.ancestors
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.viewModels
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -73,7 +75,9 @@ import org.koitharu.kotatsu.core.ui.list.ListSelectionController
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.miyorareViewPalette
 import org.koitharu.kotatsu.core.ui.neonGlass
+import org.koitharu.kotatsu.core.util.ext.animatorDurationScale
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
+import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.mangaExtra
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.stableMangaCoverKey
@@ -94,11 +98,13 @@ import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroup
 import org.koitharu.kotatsu.favourites.groups.ui.LibraryGroupCoverActions
 import org.koitharu.kotatsu.favourites.groups.ui.LibraryGroupManageAdapter
 import org.koitharu.kotatsu.favourites.groups.ui.LibraryGroupManageItem
+import org.koitharu.kotatsu.favourites.groups.ui.LibraryGroupUiModel
 import org.koitharu.kotatsu.favourites.groups.ui.libraryGroupAD
 import org.koitharu.kotatsu.favourites.groups.ui.libraryGroupGridAD
 import org.koitharu.kotatsu.list.ui.MangaListFragment
 import org.koitharu.kotatsu.list.ui.adapter.ListItemType
 import org.koitharu.kotatsu.list.ui.adapter.configureCoverGlow
+import org.koitharu.kotatsu.list.ui.model.EmptyState
 import org.koitharu.kotatsu.list.ui.model.ModernCoverContext
 import org.koitharu.kotatsu.list.ui.adapter.MangaListAdapter
 import org.koitharu.kotatsu.list.ui.config.ListConfigSection
@@ -193,6 +199,9 @@ class FavouritesListFragment : MangaListFragment() {
 	private var pendingScrollPosition: PendingScroll? = null
 	private var modernSurfaceDecoration: ModernLibrarySurfaceDecoration? = null
 	private var modernChildAttachListener: RecyclerView.OnChildAttachStateChangeListener? = null
+	private var hasPlayedInitialEntrance = false
+	private val entranceAnimatedChildren = mutableSetOf<View>()
+	private var entranceChildAttachListener: RecyclerView.OnChildAttachStateChangeListener? = null
 	private var selectAllJob: Job? = null
 	private var modernSelectionPopupItems: List<MenuItem> = emptyList()
 	private val listWorkOwner = FavouritesListWorkOwner()
@@ -224,9 +233,21 @@ class FavouritesListFragment : MangaListFragment() {
 
 	override fun onViewBindingCreated(binding: FragmentListBinding, savedInstanceState: Bundle?) {
 		super.onViewBindingCreated(binding, savedInstanceState)
+		hasPlayedInitialEntrance = savedInstanceState != null
 		binding.recyclerView.isVP2BugWorkaroundEnabled = true
 		binding.recyclerView.addOnScrollListener(coverPrefetchScrollListener)
 		binding.recyclerView.addOnLayoutChangeListener(diagnosticLayoutListener)
+		entranceChildAttachListener = object : RecyclerView.OnChildAttachStateChangeListener {
+			override fun onChildViewAttachedToWindow(view: View) = Unit
+
+			override fun onChildViewDetachedFromWindow(view: View) {
+				if (entranceAnimatedChildren.remove(view)) {
+					view.animate().cancel()
+					view.alpha = 1f
+					view.translationY = 0f
+				}
+			}
+		}.also(binding.recyclerView::addOnChildAttachStateChangeListener)
 		logListGeometry("view_created", binding.recyclerView)
 		if (settings.miyorareDesignStyle == MiyorareDesignStyle.MODERN) {
 			modernSurfaceDecoration = ModernLibrarySurfaceDecoration().also { decoration ->
@@ -276,20 +297,93 @@ class FavouritesListFragment : MangaListFragment() {
 		}
 	}
 
+	override fun onListCommitted(list: List<ListModel>) {
+		super.onListCommitted(list)
+		if (hasPlayedInitialEntrance) return
+		val hasItems = list.any { it is MangaListModel || it is LibraryGroupUiModel }
+		if (!hasItems && list.none { it is EmptyState }) return
+		hasPlayedInitialEntrance = true
+		if (hasItems) {
+			viewBinding?.recyclerView?.let(::playInitialEntranceAnimation)
+		}
+	}
+
+	private fun playInitialEntranceAnimation(recyclerView: RecyclerView) {
+		val context = recyclerView.context
+		if (!context.isAnimationsEnabled) return
+		val scale = context.animatorDurationScale
+		val duration = (INITIAL_ENTRANCE_DURATION_MS * scale).toLong().coerceAtLeast(1L)
+		val interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+		val slideDistancePx = INITIAL_ENTRANCE_SLIDE_DP * recyclerView.resources.displayMetrics.density
+
+		recyclerView.animate().cancel()
+		// Hide briefly until the newly committed items are laid out so there is no snap frame.
+		if (recyclerView.childCount == 0) {
+			recyclerView.alpha = 0f
+		}
+		recyclerView.doOnPreDraw {
+			if (viewBinding?.recyclerView !== recyclerView) return@doOnPreDraw
+			recyclerView.alpha = 1f
+			val childCount = recyclerView.childCount
+			if (childCount == 0) {
+				recyclerView.alpha = 0f
+				recyclerView.animate()
+					.alpha(1f)
+					.setDuration(duration)
+					.setInterpolator(interpolator)
+					.withEndAction { recyclerView.alpha = 1f }
+					.start()
+				return@doOnPreDraw
+			}
+			for (index in 0 until childCount) {
+				val child = recyclerView.getChildAt(index) ?: continue
+				val staggerDelay = (index.coerceAtMost(MAX_ENTRANCE_STAGGER_ITEMS) * INITIAL_ENTRANCE_STAGGER_MS * scale)
+					.toLong()
+				child.animate().cancel()
+				child.alpha = 0f
+				child.translationY = slideDistancePx
+				entranceAnimatedChildren += child
+				child.animate()
+					.alpha(1f)
+					.translationY(0f)
+					.setDuration(duration)
+					.setStartDelay(staggerDelay)
+					.setInterpolator(interpolator)
+					.withEndAction {
+						entranceAnimatedChildren.remove(child)
+						child.alpha = 1f
+						child.translationY = 0f
+					}
+					.start()
+			}
+		}
+	}
+
 	override fun onDestroyView() {
 		listWorkOwner.onDestroyView()
 		updateWorkActivity()
+		for (child in entranceAnimatedChildren) {
+			child.animate().cancel()
+			child.alpha = 1f
+			child.translationY = 0f
+		}
+		entranceAnimatedChildren.clear()
 		viewBinding?.recyclerView?.let { recyclerView ->
 			logListGeometry("view_destroyed", recyclerView)
+			recyclerView.animate().cancel()
+			recyclerView.alpha = 1f
+			recyclerView.translationY = 0f
 			recyclerView.removeCallbacks(coverPrefetchRunnable)
 			recyclerView.removeOnScrollListener(coverPrefetchScrollListener)
 			recyclerView.removeOnLayoutChangeListener(diagnosticLayoutListener)
+			entranceChildAttachListener?.let(recyclerView::removeOnChildAttachStateChangeListener)
 			modernChildAttachListener?.let(recyclerView::removeOnChildAttachStateChangeListener)
 			modernSurfaceDecoration?.let(recyclerView::removeItemDecoration)
 		}
 		coverPrefetchJob?.cancel()
 		coverPrefetchJob = null
 		pendingCoverPrefetchItems = null
+		entranceChildAttachListener = null
 		modernChildAttachListener = null
 		modernSurfaceDecoration = null
 		super.onDestroyView()
@@ -1639,6 +1733,10 @@ class FavouritesListFragment : MangaListFragment() {
 		private const val COVER_PREFETCH_BATCH = 12
 		private const val MAX_REMEMBERED_COVERS = 256
 		private const val COVER_PREFETCH_IDLE_DELAY_MS = 450L
+		private const val INITIAL_ENTRANCE_DURATION_MS = 260L
+		private const val INITIAL_ENTRANCE_STAGGER_MS = 22L
+		private const val MAX_ENTRANCE_STAGGER_ITEMS = 10
+		private const val INITIAL_ENTRANCE_SLIDE_DP = 14f
 		private const val MIN_CARD_HEIGHT_DP = 56f
 		private const val MODERN_EMPTY_STATE_ICON_DP = 220f
 		private const val MODERN_SELECTION_MORE_ID = 0x6D6979

@@ -322,7 +322,8 @@ abstract class MangaListFragment :
 		onListCommitted(items)
 	}
 
-	private fun onListCommitted(list: List<ListModel>) {
+	@CallSuper
+	protected open fun onListCommitted(list: List<ListModel>) {
 		PerformanceDiagnostics.milestone(this, "adapter_ready")
 		if (offersContinueReadingInSelection && selectionController?.count == 1) {
 			selectionController?.invalidateActionMode()

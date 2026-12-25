@@ -11,6 +11,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup.MarginLayoutParams
+import android.view.ViewTreeObserver
+import android.view.animation.PathInterpolator
 import android.widget.LinearLayout
 import androidx.activity.viewModels
 import androidx.appcompat.view.ActionMode
@@ -76,9 +78,11 @@ import org.koitharu.kotatsu.core.ui.util.StatusBarScrim
 import org.koitharu.kotatsu.core.ui.widgets.SlidingBottomNavigationView
 import dev.chrisbanes.haze.HazeState
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
+import org.koitharu.kotatsu.core.util.ext.animatorDurationScale
 import org.koitharu.kotatsu.core.util.ext.applySystemAnimatorScale
 import org.koitharu.kotatsu.core.util.ext.consume
 import org.koitharu.kotatsu.core.util.ext.end
+import org.koitharu.kotatsu.core.util.ext.isAnimationsEnabled
 import org.koitharu.kotatsu.core.util.ext.hapticFeedback
 import org.koitharu.kotatsu.core.util.ext.observe
 import org.koitharu.kotatsu.core.util.ext.observeEvent
@@ -132,6 +136,16 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private var defaultLandscapeSearchBottomPadding = 0
 	private val exploreWarmupRunnable = Runnable { runExploreWarmupIfIdle() }
 	private val backgroundWarmupRunnable = Runnable { runBackgroundWarmupIfIdle() }
+	private var isStartupContentReady = false
+	private var isSplashTimeoutReached = false
+	private var splashPreDrawListener: ViewTreeObserver.OnPreDrawListener? = null
+	private val splashReadyTimeoutRunnable = Runnable {
+		isSplashTimeoutReached = true
+		isStartupContentReady = true
+		if (::navigationDelegate.isInitialized) {
+			viewBinding.root.postInvalidateOnAnimation()
+		}
+	}
 
 
 	private val sharedHazeState = HazeState()
@@ -254,6 +268,9 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		viewBinding.searchView.addTransitionListener(exitCallback)
 		observeFoldHinge()
 		initSearch()
+		if (savedInstanceState == null) {
+			setupColdStartSplashTransition()
+		}
 	}
 
 	/** B22: the update bubble is native XML; its Material tokens predate the selected Modern preset. */
@@ -368,7 +385,18 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	override fun onDestroy() {
+		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+			splashScreen.clearOnExitAnimationListener()
+		}
 		if (::navigationDelegate.isInitialized) {
+			viewBinding.root.removeCallbacks(splashReadyTimeoutRunnable)
+			splashPreDrawListener?.let { listener ->
+				val observer = viewBinding.root.viewTreeObserver
+				if (observer.isAlive) {
+					observer.removeOnPreDrawListener(listener)
+				}
+			}
+			splashPreDrawListener = null
 			viewBinding.container.removeCallbacks(exploreWarmupRunnable)
 			viewBinding.container.removeCallbacks(backgroundWarmupRunnable)
 		}
@@ -604,6 +632,65 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 
 	private fun onResumeEnabledChanged(isEnabled: Boolean) {
 		adjustFabVisibility(isResumeEnabled = isEnabled)
+	}
+
+	private fun setupColdStartSplashTransition() {
+		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+		val root = viewBinding.root
+		splashScreen.setOnExitAnimationListener { splashScreenView ->
+			if (!isAnimationsEnabled || isFinishing || isDestroyed) {
+				splashScreenView.remove()
+				return@setOnExitAnimationListener
+			}
+			val duration = (SPLASH_EXIT_DURATION_MS * animatorDurationScale).toLong()
+				.coerceAtLeast(1L)
+			val interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+			splashScreenView.iconView?.animate()?.apply {
+				cancel()
+				alpha(0f)
+				scaleX(0.92f)
+				scaleY(0.92f)
+				setDuration((duration * 0.7f).toLong().coerceAtLeast(1L))
+				setInterpolator(interpolator)
+				start()
+			}
+			splashScreenView.animate().apply {
+				cancel()
+				alpha(0f)
+				setDuration(duration)
+				setInterpolator(interpolator)
+				withEndAction {
+					splashScreenView.remove()
+				}
+				start()
+			}
+		}
+		isStartupContentReady = false
+		isSplashTimeoutReached = false
+		val listener = object : ViewTreeObserver.OnPreDrawListener {
+			override fun onPreDraw(): Boolean {
+				val ready = isSplashTimeoutReached || (
+					isStartupContentReady &&
+						viewBinding.appbar.isLaidOut &&
+						viewBinding.container.isLaidOut
+					)
+				if (!ready) return false
+				root.removeCallbacks(splashReadyTimeoutRunnable)
+				if (root.viewTreeObserver.isAlive) {
+					root.viewTreeObserver.removeOnPreDrawListener(this)
+				}
+				splashPreDrawListener = null
+				return true
+			}
+		}
+		splashPreDrawListener = listener
+		root.viewTreeObserver.addOnPreDrawListener(listener)
+		// Queued after navigationDelegate.onCreate()'s posted applyMiyorareSharedMainChrome() pass.
+		root.post {
+			isStartupContentReady = true
+			root.postInvalidateOnAnimation()
+		}
+		root.postDelayed(splashReadyTimeoutRunnable, SPLASH_READY_MAX_WAIT_MS)
 	}
 
 	private fun onFirstStart() {
@@ -1024,6 +1111,8 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		private const val ACTION_MODE_TOP_BAR_FADE_DURATION_MS = 150L
 		private const val EXPLORE_WARMUP_IDLE_DELAY_MS = 900L
 		private const val BACKGROUND_WARMUP_IDLE_DELAY_MS = 2500L
+		private const val SPLASH_EXIT_DURATION_MS = 260L
+		private const val SPLASH_READY_MAX_WAIT_MS = 350L
 	}
 }
 
