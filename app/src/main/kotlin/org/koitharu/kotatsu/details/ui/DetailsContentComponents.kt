@@ -67,12 +67,15 @@ import androidx.compose.ui.unit.sp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import org.koitharu.kotatsu.R
+import dev.chrisbanes.haze.HazeState
 import org.koitharu.kotatsu.core.prefs.AppSettings
+import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
+import org.koitharu.kotatsu.core.ui.liquidGlassRimBrush
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
@@ -93,6 +96,7 @@ internal fun DescriptionCard(
 	accent: Color,
 	fullExhentaiTitle: Boolean = false,
 	onToggleExhentaiTitle: () -> Unit = {},
+	hazeState: HazeState? = null,
 ) {
 	val text = description?.toString()?.trim().orEmpty()
 	val displayText = text.ifEmpty { stringResource(R.string.no_description) }
@@ -110,9 +114,12 @@ internal fun DescriptionCard(
 	var expanded by rememberSaveable(collapseEnabled) { mutableStateOf(!collapseEnabled) }
 	var canExpand by remember { mutableStateOf(false) }
 	val palette = LocalMiyorareVisualPalette.current
+	val material = LocalMangaDetailsMaterial.current
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val applyPilotGlass = material == null && surfaceConfig.appliesToDetailsUi()
 	val actionColor = accent
 
-	SectionCard(verticalPadding = 8.dp) {
+	val cardBody: @Composable ColumnScope.() -> Unit = {
 		val locale = details?.getLocale()
 		Row(
 			modifier = Modifier.fillMaxWidth(),
@@ -197,6 +204,57 @@ internal fun DescriptionCard(
 				)
 			}
 		}
+	}
+
+	if (applyPilotGlass) {
+		val shape = if (palette.isModern) {
+			RoundedCornerShape(MiyorareVisualTokens.RADIUS_SURFACE_DP.dp)
+		} else {
+			RoundedCornerShape(CARD_CORNER)
+		}
+		val darkTheme = !MaterialTheme.colorScheme.background.luminanceIsLight()
+		val isAmoledBlack = darkTheme && MaterialTheme.colorScheme.background == Color.Black
+		val baseColor = when {
+			isAmoledBlack -> Color(0xFF0A0A0C)
+			else -> MaterialTheme.colorScheme.surfaceContainerHigh
+		}
+		val effectiveHaze = hazeState ?: LocalHazeState.current
+		val liquidRim = if (surfaceConfig.entireUi.style == SurfaceStyle.LIQUID_GLASS) {
+			Modifier.border(
+				width = 0.75.dp,
+				brush = liquidGlassRimBrush(darkTheme = darkTheme, accent = accent),
+				shape = shape,
+			)
+		} else {
+			Modifier
+		}
+		val horizontalPadding = if (palette.isModern) 12.dp else 20.dp
+		Box(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(
+					horizontal = SCREEN_PADDING,
+					vertical = if (palette.isModern) 3.dp else 4.dp,
+				)
+				.clip(shape)
+				.surfaceStyleFinish(
+					config = surfaceConfig,
+					baseColor = baseColor,
+					shape = shape,
+					darkTheme = darkTheme,
+					accent = accent,
+					isFloatingNavBar = false,
+					hazeState = effectiveHaze,
+				)
+				.then(liquidRim),
+		) {
+			Column(
+				modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp),
+				content = cardBody,
+			)
+		}
+	} else {
+		SectionCard(verticalPadding = 8.dp, content = cardBody)
 	}
 }
 

@@ -106,6 +106,8 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.MangaDetailsVisualStyle
 import org.koitharu.kotatsu.core.prefs.DetailsUiMode
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import org.koitharu.kotatsu.core.ui.util.StatusBarScrim
@@ -457,6 +459,8 @@ internal fun DetailsExpressiveScreen(
 				else material.background.copy(alpha = if (palette.adaptiveCustomBackground) 0.82f else 1f),
 			)
 		}
+		val detailsHazeState = remember { HazeState() }
+		val pilotHazeState = if (material == null) detailsHazeState else null
 		Box(
 			modifier = Modifier
 				.fillMaxSize()
@@ -471,6 +475,7 @@ internal fun DetailsExpressiveScreen(
 					surface = screenSurface,
 					blurAmount = backdropBlurAmount,
 					material = material,
+					hazeState = pilotHazeState,
 				)
 			}
 
@@ -600,6 +605,7 @@ internal fun DetailsExpressiveScreen(
 							accent = accentColor,
 							fullExhentaiTitle = fullExhentaiTitle,
 							onToggleExhentaiTitle = { fullExhentaiTitle = !fullExhentaiTitle },
+							hazeState = pilotHazeState,
 						)
 					}
 
@@ -1413,6 +1419,7 @@ private fun ExpressiveBackdrop(
 	surface: Color,
 	blurAmount: Int,
 	material: MangaDetailsMaterial?,
+	hazeState: HazeState? = null,
 ) {
 	val context = LocalContext.current
 	val palette = LocalMiyorareVisualPalette.current
@@ -1645,7 +1652,11 @@ private fun ExpressiveBackdrop(
 			1f to bottomTint.copy(alpha = bottomAlpha),
 		)
 	}
-	Box(modifier = Modifier.fillMaxSize()) {
+	Box(
+		modifier = Modifier
+			.fillMaxSize()
+			.then(if (hazeState != null) Modifier.hazeSource(state = hazeState) else Modifier),
+	) {
 		AsyncImage(
 			model = request,
 			imageLoader = imageLoader,
