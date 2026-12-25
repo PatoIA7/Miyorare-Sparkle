@@ -561,19 +561,6 @@ internal fun DetailsExpressiveScreen(
 					}
 
 
-					item(contentType = "progress") {
-						Spacer(Modifier.height(if (palette.isModern) 4.dp else 8.dp))
-						ProgressCard(
-							historyInfo = historyInfo,
-							isLoading = isLoading,
-							accent = accentColor,
-							onClick = actions.onChaptersClick,
-							showHeaderExpansion = showHeroExpansion,
-							headerExpanded = heroExpanded,
-							onHeaderExpansionClick = { heroExpanded = !heroExpanded },
-						)
-					}
-
 					val trimmedMangaNote = note?.trim()?.takeIf { it.isNotEmpty() }
 					if (trimmedMangaNote != null || chapterNotesSummary.entries.isNotEmpty()) {
 						item(key = "manga-note:${manga.id}", contentType = "note") {
@@ -648,6 +635,7 @@ internal fun DetailsExpressiveScreen(
 
 					if (details.isLoaded || historyInfo.totalChapters > 0 || chapters.isNotEmpty()) {
 						item(contentType = "chapters-header") {
+							val estimatedTimeText = historyInfo.estimatedTime?.formatShort(LocalContext.current.resources)
 							InlineChapterHeader(
 								visibleCount = chapters.size,
 								totalCount = historyInfo.totalChapters.coerceAtLeast(chapters.size),
@@ -662,6 +650,7 @@ internal fun DetailsExpressiveScreen(
 								expanded = chaptersExpanded,
 								onToggleExpanded = { chaptersExpanded = !chaptersExpanded },
 								prediction = chapterReleasePrediction,
+								estimatedTimeText = estimatedTimeText,
 								onPredictionClick = actions.onReleasePredictionClick,
 								onSearchNotes = actions.onChapterNotesSearchClick,
 							)

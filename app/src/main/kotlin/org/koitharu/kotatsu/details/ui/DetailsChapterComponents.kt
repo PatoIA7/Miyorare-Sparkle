@@ -959,6 +959,7 @@ internal fun ChapterHeaderTitle(
 	title: String,
 	prediction: NextChapterReleasePrediction?,
 	modifier: Modifier = Modifier,
+	estimatedTimeText: String? = null,
 	onPredictionClick: () -> Unit = {},
 ) {
 	val titleStyle = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold)
@@ -966,20 +967,23 @@ internal fun ChapterHeaderTitle(
 	val measurer = rememberTextMeasurer()
 	val density = LocalDensity.current
 	val days = prediction?.daysUntilNext ?: 0L
-	val label = when (prediction?.state) {
-		null -> stringResource(R.string.unknown)
-		org.koitharu.kotatsu.details.domain.NextChapterReleaseState.OVERDUE_GRACE -> stringResource(R.string.chapter_release_expected_overdue)
-		org.koitharu.kotatsu.details.domain.NextChapterReleaseState.EXPECTED_TODAY -> stringResource(R.string.chapter_release_expected_today)
-		org.koitharu.kotatsu.details.domain.NextChapterReleaseState.UPCOMING -> when {
+	val cleanTimeText = estimatedTimeText?.takeIf { it.isNotBlank() }
+	val label = when {
+		cleanTimeText != null -> cleanTimeText
+		prediction?.state == org.koitharu.kotatsu.details.domain.NextChapterReleaseState.OVERDUE_GRACE -> stringResource(R.string.chapter_release_expected_overdue)
+		prediction?.state == org.koitharu.kotatsu.details.domain.NextChapterReleaseState.EXPECTED_TODAY -> stringResource(R.string.chapter_release_expected_today)
+		prediction?.state == org.koitharu.kotatsu.details.domain.NextChapterReleaseState.UPCOMING -> when {
 			days >= 14L -> stringResource(R.string.chapter_release_expected_weeks, (days + 3L) / 7L)
 			else -> stringResource(R.string.chapter_release_expected_days, days)
 		}
+		else -> stringResource(R.string.unknown)
 	}
-	val description = when (prediction?.state) {
-		null -> stringResource(R.string.unknown)
-		org.koitharu.kotatsu.details.domain.NextChapterReleaseState.OVERDUE_GRACE -> stringResource(R.string.chapter_release_accessibility_overdue)
-		org.koitharu.kotatsu.details.domain.NextChapterReleaseState.EXPECTED_TODAY -> stringResource(R.string.chapter_release_accessibility_today)
-		org.koitharu.kotatsu.details.domain.NextChapterReleaseState.UPCOMING -> pluralStringResource(R.plurals.chapter_release_accessibility_days, days.toInt(), days)
+	val description = when {
+		cleanTimeText != null -> cleanTimeText
+		prediction?.state == org.koitharu.kotatsu.details.domain.NextChapterReleaseState.OVERDUE_GRACE -> stringResource(R.string.chapter_release_accessibility_overdue)
+		prediction?.state == org.koitharu.kotatsu.details.domain.NextChapterReleaseState.EXPECTED_TODAY -> stringResource(R.string.chapter_release_accessibility_today)
+		prediction?.state == org.koitharu.kotatsu.details.domain.NextChapterReleaseState.UPCOMING -> pluralStringResource(R.plurals.chapter_release_accessibility_days, days.toInt(), days)
+		else -> stringResource(R.string.unknown)
 	}
 	BoxWithConstraints(modifier) {
 		val titleWidth = measurer.measure(title, titleStyle, maxLines = 1).size.width
@@ -1061,6 +1065,7 @@ internal fun InlineChapterHeader(
 	expanded: Boolean,
 	onToggleExpanded: () -> Unit,
 	prediction: NextChapterReleasePrediction? = null,
+	estimatedTimeText: String? = null,
 	onPredictionClick: () -> Unit = {},
 	onSearchNotes: () -> Unit = {},
 ) {
@@ -1100,7 +1105,7 @@ internal fun InlineChapterHeader(
 					modifier = Modifier.rotate(if (expanded) 90f else 0f),
 				)
 			}
-			ChapterHeaderTitle(title, prediction, Modifier.weight(1f), onPredictionClick)
+			ChapterHeaderTitle(title, prediction, Modifier.weight(1f), estimatedTimeText, onPredictionClick)
 			Text(
 				text = stringResource(R.string.manage),
 				color = toolbarAccent,
