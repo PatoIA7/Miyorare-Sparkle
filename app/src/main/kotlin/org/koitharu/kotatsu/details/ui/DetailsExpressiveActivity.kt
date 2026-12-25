@@ -530,6 +530,7 @@ class DetailsExpressiveActivity :
 			onChapterNotesSearchClick = { viewModel.performChapterNoteSearch("") },
 			onChapterNotesQueryChange = viewModel::performChapterNoteSearch,
 			onChapterNotesSearchExit = viewModel::exitChapterNoteSearch,
+			onNoteEditClick = ::showNoteDialog,
 			onChapterRangeToggle = viewModel::toggleChapterRange,
 			onReleasePredictionClick = { predictionCalendarVisible.value = true },
 			onChapterDownloadClick = { item ->

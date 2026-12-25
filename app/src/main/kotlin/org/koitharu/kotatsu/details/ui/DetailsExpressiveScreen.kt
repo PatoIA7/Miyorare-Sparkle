@@ -32,6 +32,7 @@ import org.koitharu.kotatsu.local.data.isEpub
 import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -48,9 +49,14 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
@@ -167,6 +173,7 @@ class DetailsExpressiveActions(
 	val onChapterNotesSearchClick: () -> Unit = {},
 	val onChapterNotesQueryChange: (String) -> Unit = {},
 	val onChapterNotesSearchExit: () -> Unit = {},
+	val onNoteEditClick: () -> Unit = {},
 	val onChapterRangeToggle: (ChapterRange) -> Unit = {},
 	val onChapterMarkRead: (ChapterListItem) -> Unit = {},
 	val onChapterMarkUnread: (ChapterListItem) -> Unit = {},
@@ -568,6 +575,7 @@ internal fun DetailsExpressiveScreen(
 								note = trimmedMangaNote,
 								chapterNotes = chapterNotesSummary,
 								accent = accentColor,
+								onEditClick = actions.onNoteEditClick,
 								onCollapse = {
 									val index = listState.firstVisibleItemIndex
 									if (listState.firstVisibleItemScrollOffset > 0 &&
@@ -1069,6 +1077,7 @@ internal fun NoteCard(
 	note: String?,
 	chapterNotes: ChapterNotesSummary = ChapterNotesSummary(),
 	accent: Color,
+	onEditClick: () -> Unit = {},
 	onCollapse: () -> Unit = {},
 	onChapterClick: (ChapterListItem) -> Unit = {},
 	onChapterLongClick: (ChapterListItem) -> Unit = {},
@@ -1077,6 +1086,7 @@ internal fun NoteCard(
 	val hasChapterNotes = chapterNotes.entries.isNotEmpty()
 	if (!hasGeneralNote && !hasChapterNotes) return
 
+	var isExpanded by rememberSaveable { mutableStateOf(true) }
 	var expanded by rememberSaveable(note.orEmpty(), chapterNotes.entries.size > COLLAPSED_CHAPTER_NOTE_CAPSULES) {
 		mutableStateOf(false)
 	}
@@ -1103,85 +1113,124 @@ internal fun NoteCard(
 				horizontalArrangement = Arrangement.SpaceBetween,
 				verticalAlignment = Alignment.CenterVertically,
 			) {
-				Text(
-					text = stringResource(R.string.details_notes),
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.Bold,
-					color = scheme.onSurface,
-				)
-				chapterNotes.averageRating?.let { average ->
-					Surface(
-						shape = RoundedCornerShape(8.dp),
-						color = accent.copy(alpha = 0.14f),
-						border = BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)),
+				Row(
+					modifier = Modifier
+						.weight(1f)
+						.clickable { isExpanded = !isExpanded },
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(8.dp),
+				) {
+					Text(
+						text = stringResource(R.string.details_notes),
+						style = MaterialTheme.typography.titleMedium,
+						fontWeight = FontWeight.Bold,
+						color = scheme.onSurface,
+					)
+					chapterNotes.averageRating?.let { average ->
+						Surface(
+							shape = RoundedCornerShape(8.dp),
+							color = accent.copy(alpha = 0.14f),
+							border = BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)),
+						) {
+							Text(
+								text = "★ ${String.format(locale, "%.1f", average)}",
+								style = MaterialTheme.typography.labelSmall.copy(
+									fontSize = 11.sp,
+									fontWeight = FontWeight.SemiBold,
+								),
+								color = accent,
+								maxLines = 1,
+								modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+							)
+						}
+					}
+				}
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(2.dp),
+				) {
+					IconButton(
+						onClick = onEditClick,
+						modifier = Modifier.size(32.dp),
 					) {
-						Text(
-							text = "★ ${String.format(locale, "%.1f", average)}",
-							style = MaterialTheme.typography.labelSmall.copy(
-								fontSize = 11.sp,
-								fontWeight = FontWeight.SemiBold,
-							),
-							color = accent,
-							maxLines = 1,
-							modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+						Icon(
+							imageVector = Icons.Rounded.Edit,
+							contentDescription = stringResource(R.string.edit),
+							tint = scheme.onSurfaceVariant,
+							modifier = Modifier.size(18.dp),
+						)
+					}
+					IconButton(
+						onClick = { isExpanded = !isExpanded },
+						modifier = Modifier.size(32.dp),
+					) {
+						Icon(
+							imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+							contentDescription = stringResource(if (isExpanded) R.string.collapse else R.string.expand),
+							tint = scheme.onSurfaceVariant,
+							modifier = Modifier.size(20.dp),
 						)
 					}
 				}
 			}
 
-			if (hasGeneralNote) {
-				Spacer(Modifier.height(10.dp))
-				ReadOnlyNoteText(
-					note = note.orEmpty(),
-					maxLines = if (expanded) Int.MAX_VALUE else 4,
-					onTextLayout = { if (!expanded) canExpandNote = it.hasVisualOverflow },
-				)
-			}
+			AnimatedVisibility(visible = isExpanded) {
+				Column(modifier = Modifier.fillMaxWidth()) {
+					if (hasGeneralNote) {
+						Spacer(Modifier.height(10.dp))
+						ReadOnlyNoteText(
+							note = note.orEmpty(),
+							maxLines = if (expanded) Int.MAX_VALUE else 4,
+							onTextLayout = { if (!expanded) canExpandNote = it.hasVisualOverflow },
+						)
+					}
 
-			if (hasGeneralNote && hasChapterNotes) {
-				HorizontalDivider(
-					modifier = Modifier.padding(vertical = 10.dp),
-					thickness = 0.75.dp,
-					color = scheme.outlineVariant.copy(alpha = 0.35f),
-				)
-			} else if (hasChapterNotes) {
-				Spacer(Modifier.height(10.dp))
-			}
+					if (hasGeneralNote && hasChapterNotes) {
+						HorizontalDivider(
+							modifier = Modifier.padding(vertical = 10.dp),
+							thickness = 0.75.dp,
+							color = scheme.outlineVariant.copy(alpha = 0.35f),
+						)
+					} else if (hasChapterNotes) {
+						Spacer(Modifier.height(10.dp))
+					}
 
-			if (hasChapterNotes) {
-				BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-					// Fit up to 4 compact capsules per row across the full card width.
-					val gap = 5.dp
-					val maxCapsuleWidth = ((maxWidth - gap * 3) / 4f).coerceAtLeast(68.dp)
-					FlowRow(
-						modifier = Modifier.fillMaxWidth(),
-						horizontalArrangement = Arrangement.spacedBy(gap),
-						verticalArrangement = Arrangement.spacedBy(7.dp),
-					) {
-						visibleChapters.forEach { entry ->
-							key(entry.detailsLazyListKey()) {
-								ChapterNoteCapsule(
-									item = entry,
-									accent = accent,
-									maxWidth = maxCapsuleWidth,
-									onClick = { onChapterClick(entry) },
-									onLongClick = { onChapterLongClick(entry) },
-								)
+					if (hasChapterNotes) {
+						BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+							// Fit up to 4 compact capsules per row across the full card width.
+							val gap = 5.dp
+							val maxCapsuleWidth = ((maxWidth - gap * 3) / 4f).coerceAtLeast(68.dp)
+							FlowRow(
+								modifier = Modifier.fillMaxWidth(),
+								horizontalArrangement = Arrangement.spacedBy(gap),
+								verticalArrangement = Arrangement.spacedBy(7.dp),
+							) {
+								visibleChapters.forEach { entry ->
+									key(entry.detailsLazyListKey()) {
+										ChapterNoteCapsule(
+											item = entry,
+											accent = accent,
+											maxWidth = maxCapsuleWidth,
+											onClick = { onChapterClick(entry) },
+											onLongClick = { onChapterLongClick(entry) },
+										)
+									}
+								}
 							}
 						}
 					}
-				}
-			}
 
-			if (canExpand || expanded) {
-				Spacer(Modifier.height(8.dp))
-				TagToggleChip(
-					text = stringResource(if (expanded) R.string.collapse else R.string.expand),
-					accent = accent,
-					expanded = expanded,
-				) {
-					if (expanded) onCollapse()
-					expanded = !expanded
+					if (canExpand || expanded) {
+						Spacer(Modifier.height(8.dp))
+						TagToggleChip(
+							text = stringResource(if (expanded) R.string.collapse else R.string.expand),
+							accent = accent,
+							expanded = expanded,
+						) {
+							if (expanded) onCollapse()
+							expanded = !expanded
+						}
+					}
 				}
 			}
 		}
