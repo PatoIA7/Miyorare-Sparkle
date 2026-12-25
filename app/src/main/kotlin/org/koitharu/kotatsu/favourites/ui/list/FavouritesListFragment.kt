@@ -235,6 +235,8 @@ class FavouritesListFragment : MangaListFragment() {
 		super.onViewBindingCreated(binding, savedInstanceState)
 		hasPlayedInitialEntrance = savedInstanceState != null
 		binding.recyclerView.isVP2BugWorkaroundEnabled = true
+		(binding.recyclerView.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)
+			?.supportsChangeAnimations = false
 		binding.recyclerView.addOnScrollListener(coverPrefetchScrollListener)
 		binding.recyclerView.addOnLayoutChangeListener(diagnosticLayoutListener)
 		entranceChildAttachListener = object : RecyclerView.OnChildAttachStateChangeListener {
@@ -262,7 +264,11 @@ class FavouritesListFragment : MangaListFragment() {
 				applyModernLibraryVisuals(binding, level)
 			}
 		}
-		viewModel.gridScale.observe(viewLifecycleOwner) {
+		var lastGridScale: Float? = null
+		viewModel.gridScale.observe(viewLifecycleOwner) { scale ->
+			val previous = lastGridScale
+			lastGridScale = scale
+			if (previous == null || previous == scale) return@observe
 			val adapter = binding.recyclerView.adapter ?: return@observe
 			if (adapter.itemCount > 0) {
 				// Mark the full adapter range changed so attached, cached, and recycled holders cannot
@@ -309,50 +315,15 @@ class FavouritesListFragment : MangaListFragment() {
 	}
 
 	private fun playInitialEntranceAnimation(recyclerView: RecyclerView) {
-		val context = recyclerView.context
-		if (!context.isAnimationsEnabled) return
-		val scale = context.animatorDurationScale
-		val duration = (INITIAL_ENTRANCE_DURATION_MS * scale).toLong().coerceAtLeast(1L)
-		val interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
-
 		recyclerView.animate().cancel()
-		// Hide briefly until the newly committed items are laid out so there is no snap frame.
-		if (recyclerView.childCount == 0) {
-			recyclerView.alpha = 0f
-		}
-		recyclerView.doOnPreDraw {
-			if (viewBinding?.recyclerView !== recyclerView) return@doOnPreDraw
-			recyclerView.alpha = 1f
-			val childCount = recyclerView.childCount
-			if (childCount == 0) {
-				recyclerView.alpha = 0f
-				recyclerView.animate()
-					.alpha(1f)
-					.setDuration(duration)
-					.setInterpolator(interpolator)
-					.withEndAction { recyclerView.alpha = 1f }
-					.start()
-				return@doOnPreDraw
-			}
-			for (index in 0 until childCount) {
-				val child = recyclerView.getChildAt(index) ?: continue
-				child.animate().cancel()
-				child.alpha = 0f
-				child.translationX = 0f
-				child.translationY = 0f
-				entranceAnimatedChildren += child
-				child.animate()
-					.alpha(1f)
-					.setDuration(duration)
-					.setInterpolator(interpolator)
-					.withEndAction {
-						entranceAnimatedChildren.remove(child)
-						child.alpha = 1f
-						child.translationX = 0f
-						child.translationY = 0f
-					}
-					.start()
-			}
+		recyclerView.alpha = 1f
+		recyclerView.translationY = 0f
+		for (index in 0 until recyclerView.childCount) {
+			val child = recyclerView.getChildAt(index) ?: continue
+			child.animate().cancel()
+			child.alpha = 1f
+			child.translationX = 0f
+			child.translationY = 0f
 		}
 	}
 
