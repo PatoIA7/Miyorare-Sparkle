@@ -318,12 +318,57 @@ class FavouritesListFragment : MangaListFragment() {
 		recyclerView.animate().cancel()
 		recyclerView.alpha = 1f
 		recyclerView.translationY = 0f
+		if (!recyclerView.context.isAnimationsEnabled) {
+			for (index in 0 until recyclerView.childCount) {
+				val child = recyclerView.getChildAt(index) ?: continue
+				child.animate().cancel()
+				child.alpha = 1f
+				child.translationX = 0f
+				child.translationY = 0f
+			}
+			return
+		}
+		val interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
+		val durationScale = recyclerView.context.animatorDurationScale
+		val duration = (INITIAL_ENTRANCE_DURATION_MS * durationScale).toLong().coerceAtLeast(0L)
+		val stagger = (INITIAL_ENTRANCE_STAGGER_MS * durationScale).toLong().coerceAtLeast(0L)
+		var animatedIndex = 0
 		for (index in 0 until recyclerView.childCount) {
 			val child = recyclerView.getChildAt(index) ?: continue
 			child.animate().cancel()
-			child.alpha = 1f
 			child.translationX = 0f
 			child.translationY = 0f
+			val viewType = recyclerView.getChildViewHolder(child)?.itemViewType
+			if (viewType == ListItemType.STATE_LOADING.ordinal ||
+				viewType == ListItemType.FOOTER_LOADING.ordinal ||
+				viewType == ListItemType.STATE_EMPTY.ordinal
+			) {
+				child.alpha = 1f
+				continue
+			}
+			val delay = animatedIndex.coerceAtMost(MAX_ENTRANCE_STAGGER_ITEMS) * stagger
+			animatedIndex++
+			entranceAnimatedChildren.add(child)
+			child.alpha = 0f
+			child.animate()
+				.alpha(1f)
+				.setStartDelay(delay)
+				.setDuration(duration)
+				.setInterpolator(interpolator)
+				.setListener(object : android.animation.AnimatorListenerAdapter() {
+					override fun onAnimationEnd(animation: android.animation.Animator) {
+						child.alpha = 1f
+						entranceAnimatedChildren.remove(child)
+						child.animate().setListener(null)
+					}
+
+					override fun onAnimationCancel(animation: android.animation.Animator) {
+						child.alpha = 1f
+						entranceAnimatedChildren.remove(child)
+						child.animate().setListener(null)
+					}
+				})
+				.start()
 		}
 	}
 
