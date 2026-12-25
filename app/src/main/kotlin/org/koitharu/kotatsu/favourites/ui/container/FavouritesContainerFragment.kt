@@ -362,6 +362,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 				is ExtensionFilter -> ExtensionFilterPopup.show(chip, data, listener)
 			}
 		}
+		seedInitialDockedQuickFilter(binding)
 		binding.textFavouritesTitle.setOnClickListener { switchFavouritesSpace() }
 		binding.stubEmpty.setOnInflateListener(this)
 		binding.toggleContentType.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -1084,6 +1085,60 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		val active = currentFavouritesList()
 		val filter = if (active?.usesDockedQuickFilter == true) active.currentQuickFilter else null
 		renderDockedQuickFilter(filter)
+	}
+
+	private fun seedInitialDockedQuickFilter(binding: FragmentFavouritesContainerBinding) {
+		val quickFilterBinding = binding.favouritesQuickFilter
+		if (
+			settings.miyorareDesignStyle != MiyorareDesignStyle.MODERN ||
+			viewModel.favouriteSpace != FavouriteSpace.NORMAL
+		) {
+			return
+		}
+		val initialItems = buildList {
+			add(
+				ChipsView.ChipModel(
+					titleResId = R.string.favorites_continue_reading,
+					isChecked = false,
+					isCheckedIconVisible = false,
+					data = ListFilterOption.ReadingProgress.IN_PROGRESS,
+				),
+			)
+			if (settings.isTrackerEnabled) {
+				add(
+					ChipsView.ChipModel(
+						titleResId = R.string.favorites_new_chapters,
+						icon = R.drawable.ic_updated,
+						isChecked = false,
+						isCheckedIconVisible = false,
+						data = ListFilterOption.Macro.NEW_CHAPTERS,
+					),
+				)
+			}
+			add(
+				ChipsView.ChipModel(
+					titleResId = R.string.favorites_filter,
+					icon = R.drawable.ic_filter_funnel,
+					counter = 0,
+					isChecked = false,
+					isCheckedIconVisible = false,
+					isDropdown = true,
+					data = ExtensionFilter(
+						options = emptyList(),
+						selectedOptions = emptySet(),
+						readingProgress = null,
+						publicationState = null,
+						downloadStatus = null,
+						isDownloadStatusAvailable = true,
+						isAdvanced = true,
+					),
+				),
+			)
+		}
+		val placeholderFilter = QuickFilter(initialItems)
+		quickFilterBinding.root.isVisible = true
+		quickFilterBinding.chipsTags.setChips(placeholderFilter.items)
+		quickFilterBinding.applyMiyorareModernQuickFilterStyle(placeholderFilter)
 	}
 
 	private fun renderDockedQuickFilter(quickFilter: QuickFilter?) {
