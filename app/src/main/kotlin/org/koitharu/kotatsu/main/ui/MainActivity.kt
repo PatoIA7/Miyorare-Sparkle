@@ -262,6 +262,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 				update != null && update.name != settings.dismissedUpdateVersion
 		}
 		viewModel.isBottomNavPinned.observe(this, ::setNavbarPinned)
+		viewModel.isAppBarPinned.observe(this, ::setAppBarPinned)
 		searchSuggestionViewModel.isIncognitoModeEnabled.observe(this, this::onIncognitoModeChanged)
 		setupContainerInsetsListener()
 		viewBinding.searchView.addTransitionListener(this)
@@ -909,7 +910,7 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	}
 
 	private fun adjustSearchUI(isOpened: Boolean) {
-		val appBarScrollFlags = if (isOpened || settings.isNavBarPinned) {
+		val appBarScrollFlags = if (isOpened || settings.isAppBarPinned) {
 			SCROLL_FLAG_NO_SCROLL
 		} else {
 			SCROLL_FLAG_SCROLL or SCROLL_FLAG_ENTER_ALWAYS or SCROLL_FLAG_SNAP
@@ -969,13 +970,19 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 	private fun setNavbarPinned(isPinned: Boolean) {
 		val bottomNavBar = viewBinding.bottomNav
 		bottomNavBar?.isPinned = isPinned
-		// The bottom-bar preference can emit after Favorites has attached its header.
-		// Unpinning the bar must not undo the independently pinned Favorites header.
+		updateContainerBottomMargin()
+		// Re-dispatch window insets so child fragments update their RecyclerView bottom padding.
+		ViewCompat.requestApplyInsets(viewBinding.container)
+	}
+
+	private fun setAppBarPinned(isPinned: Boolean) {
+		// Unpinning the global header must not undo an independently pinned Favourites header
+		// or allow the app bar to scroll while the search view is open.
 		val favouritesHeaderPinned = navigationDelegate.primaryFragment is FavouritesContainerFragment &&
 			FavouriteHeaderScrollMode.current(this) == FavouriteHeaderScrollMode.PINNED
-		val pinned = isPinned || favouritesHeaderPinned
+		val pinned = isPinned || favouritesHeaderPinned || viewBinding.searchView.isShowing
 		val targetFlags = if (pinned) {
-			0
+			SCROLL_FLAG_NO_SCROLL
 		} else {
 			SCROLL_FLAG_SCROLL or SCROLL_FLAG_ENTER_ALWAYS or SCROLL_FLAG_SNAP
 		}
@@ -989,9 +996,6 @@ class MainActivity : BaseActivity<ActivityMainBinding>(), AppBarOwner, BottomNav
 		if (pinned) {
 			viewBinding.appbar.setExpanded(true, false)
 		}
-		updateContainerBottomMargin()
-		// Re-dispatch window insets so child fragments update their RecyclerView bottom padding.
-		ViewCompat.requestApplyInsets(viewBinding.container)
 	}
 
 	private fun setupContainerInsetsListener() {

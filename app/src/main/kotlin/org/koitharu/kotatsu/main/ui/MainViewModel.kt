@@ -117,6 +117,12 @@ class MainViewModel @Inject constructor(
 		isNavBarPinned
 	}.flowOn(Dispatchers.Default)
 
+	val isAppBarPinned = settings.observeAsFlow(
+		AppSettings.KEY_APP_BAR_PINNED,
+	) {
+		isAppBarPinned
+	}.flowOn(Dispatchers.Default)
+
 	val isIncognitoModeEnabled = settings.observeAsStateFlow(
 		scope = viewModelScope + Dispatchers.Default,
 		key = AppSettings.KEY_INCOGNITO_MODE,

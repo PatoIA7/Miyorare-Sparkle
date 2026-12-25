@@ -9,12 +9,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
+import androidx.preference.PreferenceManager
 import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.os.AppShortcutManager
@@ -51,8 +55,11 @@ class AppearanceAdvancedSettingsFragment : BaseComposeSettingsFragment(R.string.
 
 @Composable
 private fun AppearanceAdvancedScreen(dynamicShortcutsAvailable: Boolean) {
+    val context = LocalContext.current
+    val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
     var hideStatusBar by rememberBooleanPref(AppSettings.KEY_HIDE_STATUS_BAR, false)
     var navPinned by rememberBooleanPref(AppSettings.KEY_NAV_PINNED, false)
+    var appBarPinned by rememberBooleanPref(AppSettings.KEY_APP_BAR_PINNED, navPinned)
     var navLegacy by rememberBooleanPref(AppSettings.KEY_NAV_LEGACY, false)
     var exitConfirm by rememberBooleanPref(AppSettings.KEY_EXIT_CONFIRM, false)
     var dynamicShortcuts by rememberBooleanPref(AppSettings.KEY_SHORTCUTS, true)
@@ -85,7 +92,22 @@ private fun AppearanceAdvancedScreen(dynamicShortcutsAvailable: Boolean) {
                         title = stringResource(R.string.pin_navigation_ui),
                         subtitle = stringResource(R.string.pin_navigation_ui_summary),
                         checked = navPinned,
-                        onCheckedChange = { navPinned = it },
+                        onCheckedChange = {
+                            if (!prefs.contains(AppSettings.KEY_APP_BAR_PINNED)) {
+                                prefs.edit { putBoolean(AppSettings.KEY_APP_BAR_PINNED, appBarPinned) }
+                            }
+                            navPinned = it
+                        },
+                        icon = R.drawable.ic_pin,
+                        shape = pos.shape,
+                    )
+                }
+                item { pos ->
+                    SwitchSettingsItem(
+                        title = stringResource(R.string.pin_app_bar),
+                        subtitle = stringResource(R.string.pin_app_bar_summary),
+                        checked = appBarPinned,
+                        onCheckedChange = { appBarPinned = it },
                         icon = R.drawable.ic_pin,
                         shape = pos.shape,
                     )

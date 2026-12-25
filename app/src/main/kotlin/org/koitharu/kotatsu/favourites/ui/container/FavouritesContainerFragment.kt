@@ -1322,7 +1322,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	}
 
 	private fun applyHeaderScrollMode(appBar: AppBarLayout, header: View) {
-		val pinned = settings.isNavBarPinned ||
+		val pinned = settings.isAppBarPinned ||
 			FavouriteHeaderScrollMode.current(requireContext()) == FavouriteHeaderScrollMode.PINNED
 		val flags = if (pinned) 0 else DEFAULT_APP_BAR_SCROLL_FLAGS
 		val host = activity
@@ -1348,7 +1348,7 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 
 	private fun restoreHostAppBarScrollMode() {
 		val host = activity ?: return
-		val flags = if (settings.isNavBarPinned) 0 else DEFAULT_APP_BAR_SCROLL_FLAGS
+		val flags = if (settings.isAppBarPinned) 0 else DEFAULT_APP_BAR_SCROLL_FLAGS
 		for (id in intArrayOf(R.id.insetsHolder, R.id.layout_search, R.id.layout_update_prompt)) {
 			val view = host.findViewById<View>(id) ?: continue
 			(view.layoutParams as? AppBarLayout.LayoutParams)?.let { params ->

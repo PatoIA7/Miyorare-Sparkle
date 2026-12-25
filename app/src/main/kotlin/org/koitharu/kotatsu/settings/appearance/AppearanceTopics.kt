@@ -93,7 +93,7 @@ private fun relatedLabels(control: Int): List<Int> = when (control) {
     R.string.settings_feed -> listOf(R.string.feed_swipe_gestures, R.string.feed_counter_dot)
     R.string.settings_advanced -> listOf(
         R.string.hide_status_bar, R.string.use_legacy_navigation_bar, R.string.pin_navigation_ui,
-        R.string.exit_confirmation, R.string.history_shortcuts,
+        R.string.pin_app_bar, R.string.exit_confirmation, R.string.history_shortcuts,
     )
     R.string.font_title -> listOf(R.string.appearance_topic_font)
     R.string.icon_title -> listOf(R.string.appearance_topic_icons)

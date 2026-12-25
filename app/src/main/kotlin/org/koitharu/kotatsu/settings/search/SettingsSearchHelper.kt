@@ -211,6 +211,7 @@ class SettingsSearchHelper @Inject constructor(
                 addItem(AppSettings.KEY_HIDE_STATUS_BAR, R.string.hide_status_bar, R.string.hide_status_bar_summary, advancedCrumbs, AppearanceAdvancedSettingsFragment::class.java)
                 addItem(AppSettings.KEY_NAV_LEGACY, R.string.use_legacy_navigation_bar, R.string.use_legacy_navigation_bar_summary, advancedCrumbs, AppearanceAdvancedSettingsFragment::class.java)
                 addItem(AppSettings.KEY_NAV_PINNED, R.string.pin_navigation_ui, R.string.pin_navigation_ui_summary, advancedCrumbs, AppearanceAdvancedSettingsFragment::class.java)
+                addItem(AppSettings.KEY_APP_BAR_PINNED, R.string.pin_app_bar, R.string.pin_app_bar_summary, advancedCrumbs, AppearanceAdvancedSettingsFragment::class.java)
                 addItem(AppSettings.KEY_EXIT_CONFIRM, R.string.exit_confirmation, R.string.exit_confirmation_summary, advancedCrumbs, AppearanceAdvancedSettingsFragment::class.java)
                 addItem(AppSettings.KEY_SHORTCUTS, R.string.history_shortcuts, R.string.history_shortcuts_summary, advancedCrumbs, AppearanceAdvancedSettingsFragment::class.java)
             }
