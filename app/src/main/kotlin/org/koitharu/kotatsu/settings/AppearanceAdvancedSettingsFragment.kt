@@ -58,8 +58,8 @@ private fun AppearanceAdvancedScreen(dynamicShortcutsAvailable: Boolean) {
     val context = LocalContext.current
     val prefs = remember(context) { PreferenceManager.getDefaultSharedPreferences(context) }
     var hideStatusBar by rememberBooleanPref(AppSettings.KEY_HIDE_STATUS_BAR, false)
-    var navPinned by rememberBooleanPref(AppSettings.KEY_NAV_PINNED, false)
-    var appBarPinned by rememberBooleanPref(AppSettings.KEY_APP_BAR_PINNED, navPinned)
+    var navPinned by rememberBooleanPref(AppSettings.KEY_NAV_PINNED, true)
+    var appBarPinned by rememberBooleanPref(AppSettings.KEY_APP_BAR_PINNED, true)
     var navLegacy by rememberBooleanPref(AppSettings.KEY_NAV_LEGACY, false)
     var exitConfirm by rememberBooleanPref(AppSettings.KEY_EXIT_CONFIRM, false)
     var dynamicShortcuts by rememberBooleanPref(AppSettings.KEY_SHORTCUTS, true)

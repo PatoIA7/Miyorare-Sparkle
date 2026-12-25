@@ -281,10 +281,10 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		}
 
 	val isNavBarPinned: Boolean
-		get() = prefs.getBoolean(KEY_NAV_PINNED, false)
+		get() = prefs.getBoolean(KEY_NAV_PINNED, true)
 
 	val isAppBarPinned: Boolean
-		get() = prefs.getBoolean(KEY_APP_BAR_PINNED, isNavBarPinned)
+		get() = prefs.getBoolean(KEY_APP_BAR_PINNED, true)
 
 	/** Existing installs keep the right-hand Continue Reading button. */
 	val isContinueButtonOnLeft: Boolean
