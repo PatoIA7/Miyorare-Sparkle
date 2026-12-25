@@ -105,7 +105,7 @@ internal fun DescriptionCard(
 	val palette = LocalMiyorareVisualPalette.current
 	val actionColor = accent
 
-	SectionCard(verticalPadding = 10.dp) {
+	SectionCard(verticalPadding = 8.dp) {
 		val locale = details?.getLocale()
 		Row(
 			modifier = Modifier.fillMaxWidth(),
@@ -133,7 +133,7 @@ internal fun DescriptionCard(
 				}
 			}
 		}
-		Spacer(Modifier.height(6.dp))
+		Spacer(Modifier.height(4.dp))
 		if (details?.isOfficialExhentai == true) {
 			TextButton(onClick = onToggleExhentaiTitle) {
 				Text(stringResource(if (fullExhentaiTitle) R.string.exhentai_use_compact_title else R.string.exhentai_use_full_title))
@@ -152,7 +152,7 @@ internal fun DescriptionCard(
 					modifier = Modifier.fillMaxWidth(),
 				)
 			}
-			Spacer(Modifier.height(6.dp))
+			Spacer(Modifier.height(4.dp))
 		}
 		SelectionContainer {
 			Text(
@@ -168,7 +168,7 @@ internal fun DescriptionCard(
 			)
 		}
 		if (canExpand || expanded) {
-			Spacer(Modifier.height(4.dp))
+			Spacer(Modifier.height(2.dp))
 			Row(
 				modifier = Modifier.clickable { expanded = !expanded },
 				verticalAlignment = Alignment.CenterVertically,
@@ -218,7 +218,7 @@ private fun formatDescriptionMarkdown(text: String) = buildAnnotatedString {
 private fun GenreGlassSection(content: @Composable ColumnScope.() -> Unit) {
 	val palette = LocalMiyorareVisualPalette.current
 	if (!palette.isModern || LocalMangaDetailsMaterial.current != null) {
-		SectionCard(content = content)
+		SectionCard(verticalPadding = 8.dp, content = content)
 		return
 	}
 
@@ -361,7 +361,7 @@ private fun GenreGlassSection(content: @Composable ColumnScope.() -> Unit) {
 			),
 	) {
 		Column(
-			modifier = Modifier.padding(12.dp),
+			modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
 			content = content,
 		)
 	}
@@ -421,7 +421,7 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 				}
 			}
 		}
-		Spacer(Modifier.height(6.dp))
+		Spacer(Modifier.height(4.dp))
 
 		CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
 			Column(
@@ -429,13 +429,13 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 					.fillMaxWidth()
 					.onSizeChanged { rowWidth = it.width }
 					.animateContentSize(),
-				verticalArrangement = Arrangement.spacedBy(6.dp),
+				verticalArrangement = Arrangement.spacedBy(5.dp),
 			) {
 				if (canExpand && expanded) {
 					FlowRow(
 						modifier = Modifier.fillMaxWidth(),
 						horizontalArrangement = Arrangement.spacedBy(6.dp),
-						verticalArrangement = Arrangement.spacedBy(6.dp),
+						verticalArrangement = Arrangement.spacedBy(5.dp),
 					) {
 						tags.forEach { tag ->
 							GenreTagChip(
@@ -474,7 +474,7 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 						FlowRow(
 							modifier = Modifier.fillMaxWidth(),
 							horizontalArrangement = Arrangement.spacedBy(6.dp),
-							verticalArrangement = Arrangement.spacedBy(6.dp),
+							verticalArrangement = Arrangement.spacedBy(5.dp),
 						) {
 							remainingTags.forEachIndexed { index, tag ->
 								GenreTagChip(
@@ -540,7 +540,7 @@ private fun GenreTagChip(
 			onTextLayout = { onEllipsisChange?.invoke(it.isLineEllipsized(0)) },
 			modifier = Modifier.padding(
 				horizontal = if (palette.isModern) 8.dp else 14.dp,
-				vertical = if (palette.isModern) 5.dp else 8.dp,
+				vertical = if (palette.isModern) 4.dp else 6.dp,
 			),
 		)
 	}

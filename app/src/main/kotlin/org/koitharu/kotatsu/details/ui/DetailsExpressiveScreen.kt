@@ -1098,7 +1098,7 @@ internal fun NoteCard(
 	val context = LocalContext.current
 	val locale = context.resources.configuration.locales[0]
 
-	SectionCard(verticalPadding = if (isExpanded) 8.dp else 6.dp) {
+	SectionCard(verticalPadding = if (isExpanded) 8.dp else 4.dp) {
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
@@ -1147,25 +1147,25 @@ internal fun NoteCard(
 				) {
 					IconButton(
 						onClick = onEditClick,
-						modifier = Modifier.size(32.dp),
+						modifier = Modifier.size(28.dp),
 					) {
 						Icon(
 							painter = painterResource(R.drawable.ic_edit),
 							contentDescription = stringResource(R.string.edit),
 							tint = scheme.onSurfaceVariant,
-							modifier = Modifier.size(18.dp),
+							modifier = Modifier.size(17.dp),
 						)
 					}
 					IconButton(
 						onClick = { isExpanded = !isExpanded },
-						modifier = Modifier.size(32.dp),
+						modifier = Modifier.size(28.dp),
 					) {
 						Icon(
 							painter = painterResource(R.drawable.ic_expand_more),
 							contentDescription = stringResource(if (isExpanded) R.string.collapse else R.string.expand),
 							tint = scheme.onSurfaceVariant,
 							modifier = Modifier
-								.size(20.dp)
+								.size(18.dp)
 								.graphicsLayer { rotationZ = if (isExpanded) 180f else 0f },
 						)
 					}
@@ -1175,7 +1175,7 @@ internal fun NoteCard(
 			AnimatedVisibility(visible = isExpanded) {
 				Column(modifier = Modifier.fillMaxWidth()) {
 					if (hasGeneralNote) {
-						Spacer(Modifier.height(6.dp))
+						Spacer(Modifier.height(4.dp))
 						ReadOnlyNoteText(
 							note = note.orEmpty(),
 							maxLines = if (expanded) Int.MAX_VALUE else 4,
@@ -1185,23 +1185,23 @@ internal fun NoteCard(
 
 					if (hasGeneralNote && hasChapterNotes) {
 						HorizontalDivider(
-							modifier = Modifier.padding(vertical = 6.dp),
+							modifier = Modifier.padding(vertical = 4.dp),
 							thickness = 0.75.dp,
 							color = scheme.outlineVariant.copy(alpha = 0.35f),
 						)
 					} else if (hasChapterNotes) {
-						Spacer(Modifier.height(6.dp))
+						Spacer(Modifier.height(4.dp))
 					}
 
 					if (hasChapterNotes) {
 						BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
 							// Fit up to 4 compact capsules per row across the full card width.
-							val gap = 5.dp
+							val gap = 4.dp
 							val maxCapsuleWidth = ((maxWidth - gap * 3) / 4f).coerceAtLeast(68.dp)
 							FlowRow(
 								modifier = Modifier.fillMaxWidth(),
 								horizontalArrangement = Arrangement.spacedBy(gap),
-								verticalArrangement = Arrangement.spacedBy(7.dp),
+								verticalArrangement = Arrangement.spacedBy(4.dp),
 							) {
 								visibleChapters.forEach { entry ->
 									key(entry.detailsLazyListKey()) {
@@ -1219,7 +1219,7 @@ internal fun NoteCard(
 					}
 
 					if (canExpand || expanded) {
-						Spacer(Modifier.height(6.dp))
+						Spacer(Modifier.height(4.dp))
 						TagToggleChip(
 							text = stringResource(if (expanded) R.string.collapse else R.string.expand),
 							accent = accent,
@@ -1316,7 +1316,7 @@ private fun ChapterNoteCapsule(
 				onClick = onClick,
 				onLongClick = onLongClick,
 			)
-			.padding(horizontal = 8.dp, vertical = 5.dp),
+			.padding(horizontal = 6.dp, vertical = 5.dp),
 	) {
 		Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
 			Row(
