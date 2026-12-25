@@ -415,7 +415,12 @@ internal fun DetailsExpressiveScreen(
 				idx
 			}
 			if (chapterOffset >= 0 && matchedKey != null) {
-				listState.animateScrollToItem(headerCount + chapterOffset)
+				val viewportHeight = listState.layoutInfo.viewportSize.height
+				val scrollOffset = if (viewportHeight > 0) -(viewportHeight / 2) else 0
+				listState.animateScrollToItem(
+					index = headerCount + chapterOffset,
+					scrollOffset = scrollOffset,
+				)
 				highlightedChapterKey = matchedKey
 				highlightTrigger += 1
 				pendingScrollChapterId = null
