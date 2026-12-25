@@ -352,6 +352,37 @@ abstract class ChaptersPagesViewModel(
 			else flowOf(emptyMap())
 		}.withErrorHandling()
 
+	val chapterNotesSummary = combine(
+		chapterMappingDetails,
+		chapterPersonalMetadata,
+	) { manga, personalMetadata ->
+		if (manga == null || personalMetadata.isEmpty()) {
+			return@combine org.koitharu.kotatsu.details.ui.ChapterNotesSummary()
+		}
+		val entries = manga.allChapters.mapNotNull { chapter ->
+			val key = org.koitharu.kotatsu.details.data.ChapterPersonalKey.of(chapter)
+			val metadata = personalMetadata[key] ?: return@mapNotNull null
+			val hasRating = metadata.rating != null && metadata.rating > 0
+			val hasNote = !metadata.note.isNullOrBlank()
+			if (!hasRating && !hasNote) return@mapNotNull null
+			ChapterListItem(
+				chapter = chapter,
+				flags = 0,
+				personalKey = key,
+				personalMetadata = metadata,
+			)
+		}
+		val ratings = entries.mapNotNull { it.personalMetadata.rating?.takeIf { r -> r > 0 } }
+		org.koitharu.kotatsu.details.ui.ChapterNotesSummary(
+			entries = entries,
+			averageRating = if (ratings.isNotEmpty()) ratings.average().toFloat() else null,
+		)
+	}.stateIn(
+		viewModelScope + Dispatchers.Default,
+		SharingStarted.Eagerly,
+		org.koitharu.kotatsu.details.ui.ChapterNotesSummary(),
+	)
+
 	private val chapterSavedProgress = mangaDetails.map { it?.id }.distinctUntilChanged()
 		.flatMapLatest { id ->
 			if (id != null) chapterProgressRepository.observe(id, favouriteSpace)

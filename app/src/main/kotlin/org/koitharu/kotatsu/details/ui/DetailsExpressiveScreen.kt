@@ -30,18 +30,26 @@ import org.koitharu.kotatsu.core.model.isNovelContent
 import org.koitharu.kotatsu.local.data.isEpub
 
 import android.os.Build
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.layout.size
@@ -58,9 +66,11 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -76,14 +86,17 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.local.data.canRenameStandaloneChapterFile
 import org.koitharu.kotatsu.R
@@ -183,6 +196,7 @@ internal fun DetailsExpressiveScreen(
 	isExhentaiDownloaded: () -> Boolean = { false },
 	exhentaiPresentChapterId: () -> Long? = { null },
 	note: String?,
+	chapterNotesSummary: ChapterNotesSummary = ChapterNotesSummary(),
 	tags: List<ChipsView.ChipModel>,
 	historyInfo: HistoryInfo,
 	chapterPresentation: () -> ChapterListPresentation,
@@ -232,6 +246,16 @@ internal fun DetailsExpressiveScreen(
 	var creatorOverflow by remember(manga?.id) { mutableStateOf(false) }
 	var noteChapter by remember(manga?.id) { mutableStateOf<ChapterListItem?>(null) }
 	var selectedChapterIds by remember(manga?.id) { mutableStateOf(emptySet<Long>()) }
+	var highlightedChapterKey by remember(manga?.id) { mutableStateOf<String?>(null) }
+	var highlightTrigger by remember(manga?.id) { mutableStateOf(0) }
+	var pendingScrollChapterKey by remember(manga?.id) { mutableStateOf<String?>(null) }
+	val screenContext = LocalContext.current
+	LaunchedEffect(highlightedChapterKey, highlightTrigger) {
+		if (highlightedChapterKey != null) {
+			delay(1050L)
+			highlightedChapterKey = null
+		}
+	}
 	BackHandler(enabled = chapterNotesQuery != null && selectedChapterIds.isEmpty(), onBack = actions.onChapterNotesSearchExit)
 	BackHandler(enabled = selectedChapterIds.isNotEmpty()) { selectedChapterIds = emptySet() }
 	val onChapterTap: (ChapterListItem) -> Unit = { chapter ->
@@ -320,6 +344,79 @@ internal fun DetailsExpressiveScreen(
 				if (detailsPullRefreshAllowed(gallerySelected, listState.firstVisibleItemIndex,
 						listState.firstVisibleItemScrollOffset)) 0 else 1
 			}.collect(onScroll)
+		}
+
+		val currentPresentation = chapterPresentation()
+		LaunchedEffect(pendingScrollChapterKey, chaptersExpanded, currentPresentation, manga, details) {
+			val targetKey = pendingScrollChapterKey ?: return@LaunchedEffect
+			if (manga == null || details == null) return@LaunchedEffect
+			val chapters = currentPresentation.chapters
+			val chapterRanges = currentPresentation.ranges
+			val targetInList = chapters.any { it.detailsLazyListKey() == targetKey }
+			if (!targetInList) {
+				pendingScrollChapterKey = null
+				Toast.makeText(screenContext, R.string.chapter_hidden_by_filters, Toast.LENGTH_SHORT).show()
+				return@LaunchedEffect
+			}
+			if (!chaptersExpanded) {
+				chaptersExpanded = true
+				withFrameNanos { }
+			}
+			if (chapterRanges.isNotEmpty()) {
+				val owningRange = chapterRanges.firstOrNull { range ->
+					range.chapters.any { it.detailsLazyListKey() == targetKey }
+				}
+				if (owningRange != null && !owningRange.expanded) {
+					actions.onChapterRangeToggle(owningRange)
+					return@LaunchedEffect
+				}
+			}
+			val showExhentaiPresence = isExhentaiDownloaded() && (!chaptersExpanded || chapters.none {
+				it.isDownloaded || it.chapter.id == exhentaiPresentChapterId()
+			})
+			val trimmedNote = note?.trim()?.takeIf { it.isNotEmpty() }
+			val hasNotesCard = trimmedNote != null || chapterNotesSummary.entries.isNotEmpty()
+			var headerCount = 0
+			headerCount += 1 // top-spacer
+			headerCount += 1 // hero
+			if (showExhentaiPresence) headerCount += 1
+			if (managed) headerCount += 1 // on-device-capability
+			headerCount += 1 // primary-actions
+			headerCount += 1 // progress
+			if (hasNotesCard) headerCount += 1 // note
+			headerCount += 1 // description
+			if (tags.isNotEmpty()) headerCount += 1 // genres
+			if (details.isSourceLoadFailed) headerCount += 1
+			if (details.snapshotUpdatedAt > 0L && !details.isLocal) headerCount += 1
+			headerCount += 1 // chapters-header
+
+			val chapterOffset = if (chapterRanges.isNotEmpty()) {
+				var offset = 0
+				var found = -1
+				for (range in chapterRanges) {
+					offset += 1 // chapter-range header
+					if (range.expanded) {
+						val idx = range.chapters.indexOfFirst { it.detailsLazyListKey() == targetKey }
+						if (idx >= 0) {
+							found = offset + idx
+							break
+						}
+						offset += range.chapters.size
+					}
+				}
+				found
+			} else {
+				chapters.indexOfFirst { it.detailsLazyListKey() == targetKey }
+			}
+			if (chapterOffset >= 0) {
+				pendingScrollChapterKey = null
+				listState.animateScrollToItem(headerCount + chapterOffset)
+				highlightedChapterKey = targetKey
+				highlightTrigger += 1
+			} else {
+				pendingScrollChapterKey = null
+				Toast.makeText(screenContext, R.string.chapter_hidden_by_filters, Toast.LENGTH_SHORT).show()
+			}
 		}
 
 		var dragDistance by remember { mutableStateOf(0f) }
@@ -466,17 +563,29 @@ internal fun DetailsExpressiveScreen(
 						)
 					}
 
-					note?.trim()?.takeIf { it.isNotEmpty() }?.let { noteText ->
+					val trimmedMangaNote = note?.trim()?.takeIf { it.isNotEmpty() }
+					if (trimmedMangaNote != null || chapterNotesSummary.entries.isNotEmpty()) {
 						item(key = "manga-note:${manga.id}", contentType = "note") {
-							NoteCard(noteText, accentColor) {
-								val index = listState.firstVisibleItemIndex
-								if (listState.firstVisibleItemScrollOffset > 0 &&
-									listState.layoutInfo.visibleItemsInfo.any { it.index == index && it.key == "manga-note:${manga.id}" }
-								) {
-									// Keep the preview in view when collapsing from the bottom of a long note.
-									listState.requestScrollToItem(index)
-								}
-							}
+							NoteCard(
+								note = trimmedMangaNote,
+								chapterNotes = chapterNotesSummary,
+								accent = accentColor,
+								onCollapse = {
+									val index = listState.firstVisibleItemIndex
+									if (listState.firstVisibleItemScrollOffset > 0 &&
+										listState.layoutInfo.visibleItemsInfo.any { it.index == index && it.key == "manga-note:${manga.id}" }
+									) {
+										// Keep the preview in view when collapsing from the bottom of a long note.
+										listState.requestScrollToItem(index)
+									}
+								},
+								onChapterClick = { chapterItem ->
+									pendingScrollChapterKey = chapterItem.detailsLazyListKey()
+								},
+								onChapterLongClick = { chapterItem ->
+									actions.onChapterPersonalClick(chapterItem)
+								},
+							)
 						}
 					}
 
@@ -584,6 +693,7 @@ internal fun DetailsExpressiveScreen(
 									canAnimateTitle = {
 										!listState.isScrollInProgress && listState.layoutInfo.visibleItemsInfo.any { it.key == chapterKey }
 									},
+									isHighlighted = chapterKey == highlightedChapterKey,
 								)
 							}
 						}
@@ -618,6 +728,7 @@ internal fun DetailsExpressiveScreen(
 							canAnimateTitle = {
 								!listState.isScrollInProgress && listState.layoutInfo.visibleItemsInfo.any { it.key == chapterKey }
 							},
+							isHighlighted = chapterKey == highlightedChapterKey,
 						)
 					}
 				}
@@ -950,33 +1061,257 @@ private fun ChapterListItem.detailsLazyListKey(): String = with(chapter) {
 	}
 }
 
+private const val COLLAPSED_CHAPTER_NOTE_CAPSULES = 8
+
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun NoteCard(note: String, accent: Color, onCollapse: () -> Unit = {}) {
-	var expanded by rememberSaveable(note) { mutableStateOf(false) }
-	var canExpand by remember(note) { mutableStateOf(false) }
+internal fun NoteCard(
+	note: String?,
+	chapterNotes: ChapterNotesSummary = ChapterNotesSummary(),
+	accent: Color,
+	onCollapse: () -> Unit = {},
+	onChapterClick: (ChapterListItem) -> Unit = {},
+	onChapterLongClick: (ChapterListItem) -> Unit = {},
+) {
+	val hasGeneralNote = !note.isNullOrBlank()
+	val hasChapterNotes = chapterNotes.entries.isNotEmpty()
+	if (!hasGeneralNote && !hasChapterNotes) return
+
+	var expanded by rememberSaveable(note.orEmpty(), chapterNotes.entries.size > COLLAPSED_CHAPTER_NOTE_CAPSULES) {
+		mutableStateOf(false)
+	}
+	var canExpandNote by remember(note) { mutableStateOf(false) }
+	val canExpandChapters = chapterNotes.entries.size > COLLAPSED_CHAPTER_NOTE_CAPSULES
+	val canExpand = (hasGeneralNote && canExpandNote) || canExpandChapters
+	val visibleChapters = if (expanded) {
+		chapterNotes.entries
+	} else {
+		chapterNotes.entries.take(COLLAPSED_CHAPTER_NOTE_CAPSULES)
+	}
+	val scheme = MaterialTheme.colorScheme
+	val context = LocalContext.current
+	val locale = context.resources.configuration.locales[0]
 
 	SectionCard {
-		Text(
-			text = stringResource(R.string.details_notes),
-			style = MaterialTheme.typography.titleMedium,
-			fontWeight = FontWeight.Bold,
-			color = MaterialTheme.colorScheme.onSurface,
-		)
-		Spacer(Modifier.height(10.dp))
-		ReadOnlyNoteText(
-			note = note,
-			maxLines = if (expanded) Int.MAX_VALUE else 4,
-			onTextLayout = { if (!expanded) canExpand = it.hasVisualOverflow },
-		)
-		if (canExpand || expanded) {
-			Spacer(Modifier.height(6.dp))
-			TagToggleChip(
-				text = stringResource(if (expanded) R.string.collapse else R.string.expand),
-				accent = accent,
-				expanded = expanded,
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.animateContentSize(),
+		) {
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				horizontalArrangement = Arrangement.SpaceBetween,
+				verticalAlignment = Alignment.CenterVertically,
 			) {
-				if (expanded) onCollapse()
-				expanded = !expanded
+				Text(
+					text = stringResource(R.string.details_notes),
+					style = MaterialTheme.typography.titleMedium,
+					fontWeight = FontWeight.Bold,
+					color = scheme.onSurface,
+				)
+				chapterNotes.averageRating?.let { average ->
+					Surface(
+						shape = RoundedCornerShape(8.dp),
+						color = accent.copy(alpha = 0.14f),
+						border = BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)),
+					) {
+						Text(
+							text = "★ ${String.format(locale, "%.1f", average)}",
+							style = MaterialTheme.typography.labelSmall.copy(
+								fontSize = 11.sp,
+								fontWeight = FontWeight.SemiBold,
+							),
+							color = accent,
+							maxLines = 1,
+							modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+						)
+					}
+				}
+			}
+
+			if (hasGeneralNote) {
+				Spacer(Modifier.height(10.dp))
+				ReadOnlyNoteText(
+					note = note.orEmpty(),
+					maxLines = if (expanded) Int.MAX_VALUE else 4,
+					onTextLayout = { if (!expanded) canExpandNote = it.hasVisualOverflow },
+				)
+			}
+
+			if (hasGeneralNote && hasChapterNotes) {
+				HorizontalDivider(
+					modifier = Modifier.padding(vertical = 10.dp),
+					thickness = 0.75.dp,
+					color = scheme.outlineVariant.copy(alpha = 0.35f),
+				)
+			} else if (hasChapterNotes) {
+				Spacer(Modifier.height(10.dp))
+			}
+
+			if (hasChapterNotes) {
+				BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+					// Fit up to 4 compact capsules per row across the full card width.
+					val gap = 5.dp
+					val maxCapsuleWidth = ((maxWidth - gap * 3) / 4f).coerceAtLeast(68.dp)
+					FlowRow(
+						modifier = Modifier.fillMaxWidth(),
+						horizontalArrangement = Arrangement.spacedBy(gap),
+						verticalArrangement = Arrangement.spacedBy(7.dp),
+					) {
+						visibleChapters.forEach { entry ->
+							key(entry.detailsLazyListKey()) {
+								ChapterNoteCapsule(
+									item = entry,
+									accent = accent,
+									maxWidth = maxCapsuleWidth,
+									onClick = { onChapterClick(entry) },
+									onLongClick = { onChapterLongClick(entry) },
+								)
+							}
+						}
+					}
+				}
+			}
+
+			if (canExpand || expanded) {
+				Spacer(Modifier.height(8.dp))
+				TagToggleChip(
+					text = stringResource(if (expanded) R.string.collapse else R.string.expand),
+					accent = accent,
+					expanded = expanded,
+				) {
+					if (expanded) onCollapse()
+					expanded = !expanded
+				}
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ChapterNoteCapsule(
+	item: ChapterListItem,
+	accent: Color,
+	maxWidth: Dp,
+	onClick: () -> Unit,
+	onLongClick: () -> Unit,
+) {
+	val context = LocalContext.current
+	val palette = LocalMiyorareVisualPalette.current
+	val scheme = MaterialTheme.colorScheme
+	val chipShape = RoundedCornerShape(if (palette.isModern) 10.dp else 15.dp)
+
+	val chapterLabel = remember(item.chapter) {
+		item.chapter.numberString()?.let { number ->
+			context.getString(R.string.chapter_note_short_label, number)
+		} ?: item.chapter.gridNumberLabel()?.let { grid ->
+			context.getString(R.string.chapter_note_short_label, grid)
+		} ?: item.chapter.title?.takeIf { it.isNotBlank() }?.trim()
+			?: context.getString(R.string.unnamed_chapter)
+	}
+	val rating = item.personalMetadata.rating?.takeIf { it > 0 }
+	val personalNote = item.personalMetadata.note?.trim()?.takeIf { it.isNotEmpty() }
+
+	val backgroundModifier = if (palette.isModern) {
+		val neutralTarget = if (scheme.background.luminance() >= 0.5f) Color.White else Color.Black
+		val neutralFill = lerp(scheme.surfaceContainer, neutralTarget, 0.10f)
+		val fillBrush = Brush.horizontalGradient(
+			0f to neutralFill.copy(
+				alpha = when (palette.effectLevel) {
+					VisualEffectLevel.LIGHT -> 0.72f
+					VisualEffectLevel.BALANCED -> 0.79f
+					VisualEffectLevel.FULL -> 0.86f
+				},
+			),
+			1f to scheme.surfaceContainerHigh.copy(
+				alpha = when (palette.effectLevel) {
+					VisualEffectLevel.LIGHT -> 0.68f
+					VisualEffectLevel.BALANCED -> 0.76f
+					VisualEffectLevel.FULL -> 0.83f
+				},
+			),
+		)
+		val borderBrush = Brush.horizontalGradient(
+			0f to scheme.onSurfaceVariant.copy(
+				alpha = when (palette.effectLevel) {
+					VisualEffectLevel.LIGHT -> 0.22f
+					VisualEffectLevel.BALANCED -> 0.32f
+					VisualEffectLevel.FULL -> 0.44f
+				},
+			),
+			1f to scheme.outlineVariant.copy(
+				alpha = when (palette.effectLevel) {
+					VisualEffectLevel.LIGHT -> 0.18f
+					VisualEffectLevel.BALANCED -> 0.26f
+					VisualEffectLevel.FULL -> 0.34f
+				},
+			),
+		)
+		Modifier
+			.background(fillBrush)
+			.border(
+				BorderStroke(if (palette.effectLevel == VisualEffectLevel.FULL) 1.dp else 0.75.dp, borderBrush),
+				chipShape,
+			)
+	} else {
+		Modifier
+			.background(accent.copy(alpha = 0.14f))
+			.border(BorderStroke(0.75.dp, accent.copy(alpha = 0.34f)), chipShape)
+	}
+
+	Box(
+		modifier = Modifier
+			.widthIn(max = maxWidth)
+			.clip(chipShape)
+			.then(backgroundModifier)
+			.combinedClickable(
+				onClick = onClick,
+				onLongClick = onLongClick,
+			)
+			.padding(horizontal = 8.dp, vertical = 5.dp),
+	) {
+		Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(4.dp),
+			) {
+				Text(
+					text = chapterLabel,
+					style = MaterialTheme.typography.labelSmall.copy(
+						fontSize = 11.sp,
+						lineHeight = 13.sp,
+						fontWeight = FontWeight.SemiBold,
+					),
+					color = scheme.onSurface.copy(alpha = 0.92f),
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier.weight(1f, fill = false),
+				)
+				if (rating != null) {
+					Text(
+						text = "${rating}★",
+						style = MaterialTheme.typography.labelSmall.copy(
+							fontSize = 10.sp,
+							lineHeight = 12.sp,
+							fontWeight = FontWeight.Bold,
+						),
+						color = accent,
+						maxLines = 1,
+					)
+				}
+			}
+			if (personalNote != null) {
+				Text(
+					text = personalNote,
+					style = MaterialTheme.typography.labelSmall.copy(
+						fontSize = 10.sp,
+						lineHeight = 12.sp,
+					),
+					color = scheme.onSurfaceVariant.copy(alpha = 0.85f),
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+				)
 			}
 		}
 	}

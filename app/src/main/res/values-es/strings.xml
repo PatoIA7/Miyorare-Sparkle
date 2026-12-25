@@ -1527,6 +1527,8 @@
     <string name="chapter_search_notes">Buscar notas</string>
     <string name="chapter_search_notes_exit">Salir de la búsqueda de notas</string>
     <string name="chapter_search_notes_empty">Ningún capítulo tiene una nota personal que coincida con esta búsqueda.</string>
+    <string name="chapter_hidden_by_filters">Este capítulo está oculto por los filtros activos</string>
+    <string name="chapter_note_short_label">Cap. %1$s</string>
     <!-- Downloads: two-action removal menu (history-only versus physical deletion). -->
     <string name="downloads_remove_dialog_title">Remove downloads</string>
     <string name="downloads_remove_dialog_prompt">Choose how to remove the selected manga.</string>

@@ -1329,6 +1329,7 @@ internal fun InlineChapterCard(
 	onNoteClick: () -> Unit,
 	canAnimateTitle: () -> Boolean = { false },
 	hasExhentaiPresence: Boolean = false,
+	isHighlighted: Boolean = false,
 ) {
 	val context = LocalContext.current
 	val palette = LocalMiyorareVisualPalette.current
@@ -1346,7 +1347,14 @@ internal fun InlineChapterCard(
 			VisualEffectLevel.FULL -> MaterialTheme.colorScheme.surfaceContainerHigh
 		}
 	}
-	val rowColor = if (isSelected) {
+	val highlightAlpha by androidx.compose.animation.core.animateFloatAsState(
+		targetValue = if (isHighlighted) 1f else 0f,
+		animationSpec = androidx.compose.animation.core.tween(
+			durationMillis = if (isHighlighted) 220 else 780,
+		),
+		label = "chapter-highlight-pulse",
+	)
+	val baseRowColor = if (isSelected) {
 		accent.copy(alpha = 0.20f)
 	} else if (item.isCurrent) {
 		if (palette.isModern) {
@@ -1363,10 +1371,17 @@ internal fun InlineChapterCard(
 	} else {
 		container
 	}
+	val rowColor = if (highlightAlpha > 0f) {
+		lerp(baseRowColor, accent.copy(alpha = 0.28f), highlightAlpha)
+	} else {
+		baseRowColor
+	}
 	val mainColor = if (item.isUnread) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
 	val secondaryColor = if (item.isUnread) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outline
 	val border = if (isSelected) {
 		BorderStroke(2.dp, accent)
+	} else if (highlightAlpha > 0f) {
+		BorderStroke(1.5.dp, accent.copy(alpha = (0.35f + 0.55f * highlightAlpha).coerceIn(0f, 1f)))
 	} else if (palette.isModern) {
 		BorderStroke(
 			if (item.isCurrent) 1.dp else if (visualEffectLevel == VisualEffectLevel.FULL) 0.75.dp else 0.5.dp,
@@ -1394,7 +1409,7 @@ internal fun InlineChapterCard(
 
 	DetailsMaterialSurface(
 		role = DetailsMaterialRole.CHAPTER,
-		highlighted = isSelected || item.isCurrent,
+		highlighted = isSelected || item.isCurrent || highlightAlpha > 0.2f,
 		shape = RoundedCornerShape(MiyorareVisualTokens.RADIUS_CARD_DP.dp),
 		color = rowColor,
 		border = border,

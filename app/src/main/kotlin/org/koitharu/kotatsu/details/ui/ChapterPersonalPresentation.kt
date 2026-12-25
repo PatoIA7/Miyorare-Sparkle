@@ -1,12 +1,19 @@
 package org.koitharu.kotatsu.details.ui
 
 import org.koitharu.kotatsu.details.data.ChapterPersonalMetadata
+import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import java.util.Locale
 
 /** A derived rendering value; the existing personal metadata remains authoritative. */
 data class ChapterPersonalPresentation(val hasNote: Boolean, val ratingText: String?) {
 	val isRated: Boolean get() = ratingText != null
 }
+
+/** Unfiltered snapshot of all chapters with a personal rating (> 0) or non-empty note. */
+data class ChapterNotesSummary(
+	val entries: List<ChapterListItem> = emptyList(),
+	val averageRating: Float? = null,
+)
 
 fun ChapterPersonalMetadata.presentation(locale: Locale): ChapterPersonalPresentation = ChapterPersonalPresentation(
 	hasNote = note != null,

@@ -561,6 +561,7 @@ class DetailsExpressiveActivity :
 				val exhentaiPresentChapter by viewModel.exhentaiPresentChapter.collectAsState()
 				val chapterReleaseOrigin by viewModel.chapterReleaseCalendarOrigin.collectAsState()
 				val chapterPresentation by viewModel.groupedChapterPresentation.collectAsState()
+				val chapterNotesSummary by viewModel.chapterNotesSummary.collectAsState()
 				val chapterNotesQuery by viewModel.chapterNotesQuery.collectAsState()
 				val chapterOptions by viewModel.chapterListOptions.collectAsState()
 				val chapterBranches by viewModel.chapterBranchOptions.collectAsState()
@@ -651,6 +652,7 @@ class DetailsExpressiveActivity :
 						isExhentaiDownloaded = { exhentaiDownloaded },
 						exhentaiPresentChapterId = { exhentaiPresentChapter?.takeIf { it.first == details?.id }?.second },
 						note = mangaNote.value,
+						chapterNotesSummary = chapterNotesSummary,
 						tags = tags,
 						historyInfo = history,
 						chapterPresentation = { chapterPresentation },
