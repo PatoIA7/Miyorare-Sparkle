@@ -657,7 +657,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		elevation = 0f
 		val cardInnerPadH = if (!privateFavourites && sharedNormalBackdrop) dp(8f) else 0
 		val cardInnerPadBottom = if (!privateFavourites && sharedNormalBackdrop) {
-			dp(MiyorareFavouritesVisualSpec.HEADER_BOTTOM_PADDING_DP + 6f)
+			dp(MiyorareFavouritesVisualSpec.HEADER_BOTTOM_PADDING_DP + 4f)
 		} else {
 			dp(MiyorareFavouritesVisualSpec.HEADER_BOTTOM_PADDING_DP)
 		}
@@ -1200,7 +1200,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		searchRow?.takeIf { it.childCount >= 3 }?.apply {
 			setPaddingRelative(
 				innerHorizontalPadding,
-				dp(8f),
+				dp(4f),
 				innerHorizontalPadding,
 				dp(MiyorareFavouritesVisualSpec.SEARCH_ROW_BOTTOM_PADDING_DP),
 			)

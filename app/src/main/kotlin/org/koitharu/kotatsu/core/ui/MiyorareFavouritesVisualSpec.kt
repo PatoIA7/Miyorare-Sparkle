@@ -19,8 +19,8 @@ object MiyorareFavouritesVisualSpec {
 	const val SEARCH_RADIUS_DP = 22f
 	const val SEARCH_ROW_HORIZONTAL_MARGIN_DP = 18f
 	const val SEARCH_CONTROL_GAP_DP = 14f
-	const val SEARCH_ROW_BOTTOM_PADDING_DP = 12f
-	const val HEADER_TOP_PADDING_DP = 6f
+	const val SEARCH_ROW_BOTTOM_PADDING_DP = 5f
+	const val HEADER_TOP_PADDING_DP = 3f
 	const val HEADER_BOTTOM_PADDING_DP = 2f
 	const val TITLE_HORIZONTAL_MARGIN_DP = 24f
 	const val TITLE_TEXT_SP = 30f
@@ -30,21 +30,21 @@ object MiyorareFavouritesVisualSpec {
 	const val TITLE_HEART_GAP_DP = 4f
 
 	// Manga / Novel segmented control.
-	const val CONTENT_TOGGLE_HEIGHT_DP = 46f
+	const val CONTENT_TOGGLE_HEIGHT_DP = 44f
 	const val CONTENT_TOGGLE_HORIZONTAL_MARGIN_DP = 20f
 	const val CONTENT_TOGGLE_INSET_DP = 3f
-	const val CONTENT_TOGGLE_TOP_GAP_DP = 9f
-	const val CONTENT_TOGGLE_BOTTOM_GAP_DP = 5f
-	const val CONTENT_TOGGLE_BUTTON_MIN_HEIGHT_DP = 40f
+	const val CONTENT_TOGGLE_TOP_GAP_DP = 4f
+	const val CONTENT_TOGGLE_BOTTOM_GAP_DP = 2f
+	const val CONTENT_TOGGLE_BUTTON_MIN_HEIGHT_DP = 38f
 	const val CONTENT_TOGGLE_ICON_DP = 20f
 	const val CONTENT_TOGGLE_ICON_GAP_DP = 6f
 	const val CONTENT_TOGGLE_TEXT_SP = 14f
 
 	// Category rail.
-	const val CATEGORY_RAIL_HEIGHT_DP = 48f
+	const val CATEGORY_RAIL_HEIGHT_DP = 44f
 	const val CATEGORY_RAIL_HORIZONTAL_MARGIN_DP = 14f
-	const val CATEGORY_RAIL_TOP_GAP_DP = 5f
-	const val CATEGORY_RAIL_BOTTOM_GAP_DP = 5f
+	const val CATEGORY_RAIL_TOP_GAP_DP = 2f
+	const val CATEGORY_RAIL_BOTTOM_GAP_DP = 2f
 	const val CATEGORY_RAIL_INSET_DP = 6f
 	const val CATEGORY_TAB_MIN_HEIGHT_DP = 32f
 	const val CATEGORY_TAB_HORIZONTAL_PADDING_DP = 7f
@@ -59,8 +59,8 @@ object MiyorareFavouritesVisualSpec {
 	const val QUICK_FILTER_GAP_DP = 8f
 	const val QUICK_FILTER_OUTER_PADDING_DP = 4f
 	const val QUICK_FILTER_TEXT_SP = 13f
-	const val QUICK_FILTER_TOP_PADDING_DP = 3f
-	const val QUICK_FILTER_BOTTOM_PADDING_DP = 3f
+	const val QUICK_FILTER_TOP_PADDING_DP = 2f
+	const val QUICK_FILTER_BOTTOM_PADDING_DP = 2f
 
 	// Three-column manga grid. RecyclerView padding + item margin = 18dp outer margin.
 	const val GRID_ITEM_MARGIN_DP = 4f
