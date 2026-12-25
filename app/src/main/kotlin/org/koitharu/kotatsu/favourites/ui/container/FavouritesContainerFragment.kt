@@ -747,9 +747,6 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 			stubEmpty.isVisible = isEmpty && !isPrivate
 			toggleContentType.isVisible = true
 			privateHubContainer.isVisible = isPrivate
-			if (isEmpty && !isPrivate) {
-				favouritesQuickFilter.root.isVisible = false
-			}
 		}
 		applyCategoryNavigation(displayPreferences.current(contentTypeStore.selectedType.value))
 		if (!isEmpty) syncDockedQuickFilter()
@@ -1092,24 +1089,19 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 	private fun renderDockedQuickFilter(quickFilter: QuickFilter?) {
 		val binding = viewBinding ?: return
 		val quickFilterBinding = binding.favouritesQuickFilter
+		if (!quickFilterBinding.root.isVisible) {
+			quickFilterBinding.root.isVisible = true
+		}
 		val shouldShow = quickFilter != null &&
 			quickFilter.items.isNotEmpty() &&
 			settings.miyorareDesignStyle == MiyorareDesignStyle.MODERN &&
 			viewModel.favouriteSpace == FavouriteSpace.NORMAL &&
 			!isEmptyState
 		if (!shouldShow || quickFilter == null) {
-			if (quickFilterBinding.root.isVisible) {
-				quickFilterBinding.root.isVisible = false
-				binding.layoutCategoryHeader.requestLayout()
-			}
 			return
 		}
 		quickFilterBinding.chipsTags.setChips(quickFilter.items)
 		quickFilterBinding.applyMiyorareModernQuickFilterStyle(quickFilter)
-		if (!quickFilterBinding.root.isVisible) {
-			quickFilterBinding.root.isVisible = true
-			binding.layoutCategoryHeader.requestLayout()
-		}
 	}
 
 	private fun installFavouriteSearchHandler() {
