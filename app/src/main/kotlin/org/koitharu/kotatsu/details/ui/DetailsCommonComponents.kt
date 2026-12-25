@@ -41,6 +41,7 @@ internal fun Color.luminanceIsLight(): Boolean =
 @Composable
 internal fun SectionCard(
 	onClick: (() -> Unit)? = null,
+	verticalPadding: androidx.compose.ui.unit.Dp? = null,
 	content: @Composable ColumnScope.() -> Unit,
 ) {
 	val palette = LocalMiyorareVisualPalette.current
@@ -53,7 +54,7 @@ internal fun SectionCard(
 		.fillMaxWidth()
 		.padding(
 			horizontal = SCREEN_PADDING,
-			vertical = if (palette.isModern) 4.dp else 8.dp,
+			vertical = if (palette.isModern) 3.dp else 4.dp,
 		)
 	val adaptiveCustom = palette.isModern && palette.adaptiveCustomBackground
 	val lightSurface = MaterialTheme.colorScheme.background.luminanceIsLight()
@@ -128,8 +129,10 @@ internal fun SectionCard(
 		tonalElevation = 0.dp,
 		modifier = if (onClick != null) base.clickable(onClick = onClick) else base,
 	) {
+		val horizontalPadding = if (palette.isModern) 12.dp else 20.dp
+		val innerVerticalPadding = verticalPadding ?: horizontalPadding
 		Column(
-			modifier = Modifier.padding(if (palette.isModern) 12.dp else 20.dp),
+			modifier = Modifier.padding(horizontal = horizontalPadding, vertical = innerVerticalPadding),
 			content = content,
 		)
 	}

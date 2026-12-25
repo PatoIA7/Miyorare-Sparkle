@@ -105,7 +105,7 @@ internal fun DescriptionCard(
 	val palette = LocalMiyorareVisualPalette.current
 	val actionColor = accent
 
-	SectionCard {
+	SectionCard(verticalPadding = 10.dp) {
 		val locale = details?.getLocale()
 		Row(
 			modifier = Modifier.fillMaxWidth(),
@@ -133,7 +133,7 @@ internal fun DescriptionCard(
 				}
 			}
 		}
-		Spacer(Modifier.height(10.dp))
+		Spacer(Modifier.height(6.dp))
 		if (details?.isOfficialExhentai == true) {
 			TextButton(onClick = onToggleExhentaiTitle) {
 				Text(stringResource(if (fullExhentaiTitle) R.string.exhentai_use_compact_title else R.string.exhentai_use_full_title))
@@ -152,7 +152,7 @@ internal fun DescriptionCard(
 					modifier = Modifier.fillMaxWidth(),
 				)
 			}
-			Spacer(Modifier.height(10.dp))
+			Spacer(Modifier.height(6.dp))
 		}
 		SelectionContainer {
 			Text(
@@ -168,7 +168,7 @@ internal fun DescriptionCard(
 			)
 		}
 		if (canExpand || expanded) {
-			Spacer(Modifier.height(6.dp))
+			Spacer(Modifier.height(4.dp))
 			Row(
 				modifier = Modifier.clickable { expanded = !expanded },
 				verticalAlignment = Alignment.CenterVertically,

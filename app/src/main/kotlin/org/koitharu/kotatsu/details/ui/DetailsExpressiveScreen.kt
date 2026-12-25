@@ -550,7 +550,7 @@ internal fun DetailsExpressiveScreen(
 						}
 					}
 					item(contentType = "primary-actions") {
-						Spacer(Modifier.height(if (palette.isModern) 10.dp else 20.dp))
+						Spacer(Modifier.height(8.dp))
 						PrimaryDetailsActions(
 							favouriteLabel = favLabel.ifBlank { stringResource(R.string.add_to_favourites) },
 							isFavourite = isFavourite,
@@ -618,7 +618,7 @@ internal fun DetailsExpressiveScreen(
 								stringResource(R.string.details_showing_downloaded_copy),
 								style = MaterialTheme.typography.bodySmall,
 								color = scheme.onSurfaceVariant,
-								modifier = Modifier.padding(horizontal = SCREEN_PADDING, vertical = 4.dp),
+								modifier = Modifier.padding(horizontal = SCREEN_PADDING, vertical = 2.dp),
 							)
 						}
 					}
@@ -632,7 +632,7 @@ internal fun DetailsExpressiveScreen(
 								),
 								style = MaterialTheme.typography.bodySmall,
 								color = scheme.onSurfaceVariant,
-								modifier = Modifier.padding(horizontal = SCREEN_PADDING, vertical = 4.dp),
+								modifier = Modifier.padding(horizontal = SCREEN_PADDING, vertical = 2.dp),
 							)
 						}
 					}
@@ -1098,7 +1098,7 @@ internal fun NoteCard(
 	val context = LocalContext.current
 	val locale = context.resources.configuration.locales[0]
 
-	SectionCard {
+	SectionCard(verticalPadding = if (isExpanded) 8.dp else 6.dp) {
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
@@ -1175,7 +1175,7 @@ internal fun NoteCard(
 			AnimatedVisibility(visible = isExpanded) {
 				Column(modifier = Modifier.fillMaxWidth()) {
 					if (hasGeneralNote) {
-						Spacer(Modifier.height(10.dp))
+						Spacer(Modifier.height(6.dp))
 						ReadOnlyNoteText(
 							note = note.orEmpty(),
 							maxLines = if (expanded) Int.MAX_VALUE else 4,
@@ -1185,12 +1185,12 @@ internal fun NoteCard(
 
 					if (hasGeneralNote && hasChapterNotes) {
 						HorizontalDivider(
-							modifier = Modifier.padding(vertical = 10.dp),
+							modifier = Modifier.padding(vertical = 6.dp),
 							thickness = 0.75.dp,
 							color = scheme.outlineVariant.copy(alpha = 0.35f),
 						)
 					} else if (hasChapterNotes) {
-						Spacer(Modifier.height(10.dp))
+						Spacer(Modifier.height(6.dp))
 					}
 
 					if (hasChapterNotes) {
@@ -1219,7 +1219,7 @@ internal fun NoteCard(
 					}
 
 					if (canExpand || expanded) {
-						Spacer(Modifier.height(8.dp))
+						Spacer(Modifier.height(6.dp))
 						TagToggleChip(
 							text = stringResource(if (expanded) R.string.collapse else R.string.expand),
 							accent = accent,

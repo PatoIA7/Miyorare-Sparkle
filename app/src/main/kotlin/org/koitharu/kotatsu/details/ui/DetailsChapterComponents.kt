@@ -827,7 +827,7 @@ internal fun PrimaryDetailsActions(
 			shadowElevation = if (palette.isModern && palette.effectLevel == VisualEffectLevel.FULL && isFavourite) 1.dp else 0.dp,
 			modifier = Modifier
 				.weight(0.5f)
-				.height(52.dp)
+				.height(42.dp)
 				.combinedClickable(
 					onClick = onFavouriteClick,
 					onLongClick = onFavouriteLongClick,
@@ -890,7 +890,7 @@ internal fun PrimaryDetailsActions(
 		Box(
 			modifier = Modifier
 				.weight(0.5f)
-				.height(52.dp)
+				.height(42.dp)
 				.shadow(
 					elevation = readShadow,
 					shape = controlShape,
@@ -1087,7 +1087,7 @@ internal fun InlineChapterHeader(
 	}
 	val manageBackground = if (manageSurface == null) Modifier else
 		Modifier.background(manageSurface.surface, RoundedCornerShape(8.dp))
-	Spacer(Modifier.height(if (palette.isModern) 6.dp else 8.dp))
+	Spacer(Modifier.height(if (palette.isModern) 2.dp else 4.dp))
 	Column(
 		modifier = Modifier
 			.fillMaxWidth()
@@ -1097,7 +1097,10 @@ internal fun InlineChapterHeader(
 			modifier = Modifier.fillMaxWidth(),
 			verticalAlignment = Alignment.CenterVertically,
 		) {
-			IconButton(onClick = onToggleExpanded) {
+			IconButton(
+				onClick = onToggleExpanded,
+				modifier = Modifier.size(36.dp),
+			) {
 				Icon(
 					painter = painterResource(R.drawable.ic_chevron_right),
 					contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),
@@ -1113,7 +1116,7 @@ internal fun InlineChapterHeader(
 				maxLines = 1,
 				modifier = manageBackground
 					.clickable(onClick = onManage)
-					.padding(horizontal = 4.dp, vertical = 6.dp),
+					.padding(horizontal = 4.dp, vertical = 4.dp),
 			)
 		}
 		if (!expanded) return@Column
@@ -1144,7 +1147,7 @@ internal fun InlineChapterHeader(
 				Row(
 					modifier = Modifier
 						.fillMaxWidth()
-						.height(48.dp),
+						.height(38.dp),
 					verticalAlignment = Alignment.CenterVertically,
 				) {
 					ChapterToolbarItem(
@@ -1177,10 +1180,13 @@ internal fun InlineChapterHeader(
 					Box(
 						modifier = Modifier
 							.fillMaxHeight()
-							.width(48.dp),
+							.width(38.dp),
 						contentAlignment = Alignment.Center,
 					) {
-						IconButton(onClick = { moreExpanded = true }) {
+						IconButton(
+							onClick = { moreExpanded = true },
+							modifier = Modifier.size(36.dp),
+						) {
 							Icon(
 								painter = painterResource(R.drawable.ic_more_vert),
 								contentDescription = stringResource(R.string.more),
