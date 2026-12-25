@@ -314,7 +314,6 @@ class FavouritesListFragment : MangaListFragment() {
 		val scale = context.animatorDurationScale
 		val duration = (INITIAL_ENTRANCE_DURATION_MS * scale).toLong().coerceAtLeast(1L)
 		val interpolator = PathInterpolator(0.2f, 0f, 0f, 1f)
-		val slideDistancePx = INITIAL_ENTRANCE_SLIDE_DP * recyclerView.resources.displayMetrics.density
 
 		recyclerView.animate().cancel()
 		// Hide briefly until the newly committed items are laid out so there is no snap frame.
@@ -337,21 +336,19 @@ class FavouritesListFragment : MangaListFragment() {
 			}
 			for (index in 0 until childCount) {
 				val child = recyclerView.getChildAt(index) ?: continue
-				val staggerDelay = (index.coerceAtMost(MAX_ENTRANCE_STAGGER_ITEMS) * INITIAL_ENTRANCE_STAGGER_MS * scale)
-					.toLong()
 				child.animate().cancel()
 				child.alpha = 0f
-				child.translationY = slideDistancePx
+				child.translationX = 0f
+				child.translationY = 0f
 				entranceAnimatedChildren += child
 				child.animate()
 					.alpha(1f)
-					.translationY(0f)
 					.setDuration(duration)
-					.setStartDelay(staggerDelay)
 					.setInterpolator(interpolator)
 					.withEndAction {
 						entranceAnimatedChildren.remove(child)
 						child.alpha = 1f
+						child.translationX = 0f
 						child.translationY = 0f
 					}
 					.start()
