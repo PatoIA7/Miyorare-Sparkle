@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -46,6 +47,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -399,24 +401,17 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 				modifier = Modifier.weight(1f),
 			)
 			if (canExpand) {
-				Row(
-					modifier = Modifier.clickable { expanded = !expanded },
-					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.spacedBy(6.dp),
+				IconButton(
+					onClick = { expanded = !expanded },
+					modifier = Modifier.size(28.dp),
 				) {
-					Text(
-						text = if (expanded) stringResource(R.string.collapse) else stringResource(R.string.details_show_all),
-						style = MaterialTheme.typography.labelLarge,
-						fontWeight = FontWeight.SemiBold,
-						color = actionColor,
-					)
 					Icon(
-						painter = painterResource(R.drawable.ic_chevron_right),
-						contentDescription = null,
-						tint = actionColor,
+						painter = painterResource(R.drawable.ic_expand_more),
+						contentDescription = stringResource(if (expanded) R.string.collapse else R.string.expand),
+						tint = MaterialTheme.colorScheme.onSurfaceVariant,
 						modifier = Modifier
-							.size(14.dp)
-							.rotate(if (expanded) 90f else 0f),
+							.size(18.dp)
+							.graphicsLayer { rotationZ = if (expanded) 180f else 0f },
 					)
 				}
 			}
@@ -444,13 +439,6 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 								onTagClick = onTagClick,
 							)
 						}
-						TagToggleChip(
-							text = stringResource(R.string.collapse),
-							accent = accent,
-							expanded = true,
-						) {
-							expanded = false
-						}
 					}
 				} else {
 					val firstRow = collapsedTags.take(4)
@@ -470,7 +458,7 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 						}
 					}
 					val remainingTags = collapsedTags.drop(firstRow.size)
-					if (remainingTags.isNotEmpty() || canExpand) {
+					if (remainingTags.isNotEmpty()) {
 						FlowRow(
 							modifier = Modifier.fillMaxWidth(),
 							horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -483,15 +471,6 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 									onTagClick = onTagClick,
 									onEllipsisChange = { ellipsized[firstRow.size + index] = it },
 								)
-							}
-							if (canExpand) {
-								TagToggleChip(
-									text = stringResource(R.string.expand),
-									accent = accent,
-									expanded = false,
-								) {
-									expanded = true
-								}
 							}
 						}
 					}

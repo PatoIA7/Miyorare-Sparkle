@@ -234,13 +234,13 @@ internal fun HeroSourceStatusRow(
 	var sourceVisible by remember(manga.id, manga.source) { mutableStateOf(false) }
 	val palette = LocalMiyorareVisualPalette.current
 	val hasSource = !manga.isLocal
-	val minimumHeight = if (centered) 82.dp else if (compactExpanded) 78.dp else 60.dp
+	val minimumHeight = if (centered) 50.dp else if (compactExpanded) 48.dp else 44.dp
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
 			.heightIn(min = minimumHeight)
 			.height(IntrinsicSize.Min),
-		horizontalArrangement = Arrangement.spacedBy(if (centered) 10.dp else 8.dp),
+		horizontalArrangement = Arrangement.spacedBy(if (centered) 8.dp else 6.dp),
 	) {
 		if (hasSource) {
 			HeroSourceCard(
@@ -251,18 +251,16 @@ internal fun HeroSourceStatusRow(
 				visible = sourceVisible,
 				onToggleVisibility = { sourceVisible = !sourceVisible },
 				modifier = Modifier
-					.weight(if (status == null || sourceVisible) 1f else 0.38f)
+					.weight(if (status == null || sourceVisible) 1f else 0.44f)
 					.fillMaxHeight(),
 			)
 		}
 		if (status != null) {
 			val iconOnly = hasSource && sourceVisible
 			val statusModifier = if (iconOnly) {
-				// Main hero is 40dp; retain the existing horizontal card padding.
-				val horizontalPadding = if (palette.isModern) 11.dp else 10.dp
-				Modifier.width(40.dp + horizontalPadding + horizontalPadding)
+				Modifier.width(18.dp + 7.dp + 7.dp)
 			} else {
-				Modifier.weight(if (hasSource) 0.62f else 1f)
+				Modifier.weight(if (hasSource) 0.56f else 1f)
 			}
 			HeroStatusCard(
 				status = status,
@@ -305,8 +303,8 @@ private fun HeroSourceCard(
 					.testTag("hero-source-content")
 					.clickable(onClick = onSourceClick)
 					.padding(
-						horizontal = if (palette.isModern) 11.dp else 9.dp,
-						vertical = if (palette.isModern) 10.dp else 9.dp,
+						horizontal = 7.dp,
+						vertical = 5.dp,
 					),
 				verticalArrangement = Arrangement.Center,
 			) {
@@ -315,10 +313,10 @@ private fun HeroSourceCard(
 					style = MaterialTheme.typography.labelSmall,
 					color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (palette.isModern) 0.90f else 1f),
 				)
-				Spacer(Modifier.height(if (palette.isModern) 6.dp else 5.dp))
+				Spacer(Modifier.height(2.dp))
 				Row(
 					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.spacedBy(if (palette.isModern) 6.dp else 5.dp),
+					horizontalArrangement = Arrangement.spacedBy(6.dp),
 				) {
 					if (visible) AsyncImage(
 						model = faviconRequest,
@@ -326,7 +324,7 @@ private fun HeroSourceCard(
 						contentDescription = null,
 						error = painterResource(R.drawable.ic_manga_source),
 						fallback = painterResource(R.drawable.ic_manga_source),
-						modifier = Modifier.size(if (palette.isModern) 18.dp else 17.dp).testTag("hero-source-favicon"),
+						modifier = Modifier.size(16.dp).testTag("hero-source-favicon"),
 					)
 					Text(
 						text = if (visible) srcText else "...",
@@ -337,7 +335,7 @@ private fun HeroSourceCard(
 						overflow = if (visible) TextOverflow.Clip else TextOverflow.Ellipsis,
 						modifier = Modifier
 							.weight(1f)
-							.padding(end = 24.dp)
+							.padding(end = 22.dp)
 							.testTag("hero-source-title"),
 					)
 				}
@@ -346,7 +344,7 @@ private fun HeroSourceCard(
 				onClick = onToggleVisibility,
 				modifier = Modifier
 					.align(Alignment.CenterEnd)
-					.size(32.dp)
+					.size(28.dp)
 					.testTag("hero-source-toggle"),
 			) {
 				Icon(
@@ -481,63 +479,20 @@ private fun HeroStatusCard(
 	val statusContent: @Composable () -> Unit = {
 		Row(
 			modifier = Modifier.padding(
-				horizontal = if (palette.isModern) 11.dp else 10.dp,
-				vertical = if (palette.isModern) 9.dp else 8.dp,
+				horizontal = 7.dp,
+				vertical = 5.dp,
 			),
 			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(if (palette.isModern) 9.dp else 8.dp),
+			horizontalArrangement = Arrangement.spacedBy(6.dp),
 		) {
-			val iconShape = RoundedCornerShape(50)
-			if (palette.isModern) {
-				val iconBorder = Brush.horizontalGradient(
-					0f to statusColor.copy(alpha = if (palette.effectLevel == VisualEffectLevel.FULL) 0.98f else 0.72f),
-					1f to palette.secondary.copy(alpha = if (palette.effectLevel == VisualEffectLevel.FULL) 0.58f else 0.34f),
-				)
-				Box(
-					modifier = Modifier
-						.size(40.dp)
-						.testTag("hero-status-icon")
-						.shadow(
-							elevation = if (palette.effectLevel == VisualEffectLevel.FULL) 5.dp else 2.dp,
-							shape = iconShape,
-							clip = false,
-							ambientColor = statusColor.copy(alpha = if (palette.effectLevel == VisualEffectLevel.FULL) 0.34f else 0.16f),
-							spotColor = palette.secondary.copy(alpha = if (palette.effectLevel == VisualEffectLevel.FULL) 0.52f else 0.20f),
-						)
-						.clip(iconShape)
-						.background(
-							Brush.radialGradient(
-								0f to statusColor.copy(alpha = if (palette.effectLevel == VisualEffectLevel.FULL) 0.24f else 0.14f),
-								1f to lerp(MaterialTheme.colorScheme.surfaceContainerHigh, statusColor, 0.08f).copy(alpha = 0.78f),
-							),
-						)
-						.border(BorderStroke(1.dp, iconBorder), iconShape),
-					contentAlignment = Alignment.Center,
-				) {
-					Icon(
-						painter = painterResource(if (showActiveRelease) R.drawable.ic_infinity else R.drawable.ic_timelapse),
-						contentDescription = null,
-						tint = statusColor,
-						modifier = Modifier.size(22.dp),
-					)
-				}
-			} else {
-				Surface(
-					shape = iconShape,
-					color = statusColor.copy(alpha = 0.11f),
-					border = BorderStroke(1.dp, statusColor.copy(alpha = 0.66f)),
-					modifier = Modifier.size(40.dp).testTag("hero-status-icon"),
-				) {
-					Box(contentAlignment = Alignment.Center) {
-						Icon(
-							painter = painterResource(if (showActiveRelease) R.drawable.ic_infinity else R.drawable.ic_timelapse),
-							contentDescription = null,
-							tint = statusColor,
-							modifier = Modifier.size(22.dp),
-						)
-					}
-				}
-			}
+			Icon(
+				painter = painterResource(if (showActiveRelease) R.drawable.ic_infinity else R.drawable.ic_timelapse),
+				contentDescription = null,
+				tint = statusColor,
+				modifier = Modifier
+					.size(18.dp)
+					.testTag("hero-status-icon"),
+			)
 			if (!iconOnly) Column(modifier = Modifier.weight(1f)) {
 				Text(
 					text = stringResource(R.string.status),
