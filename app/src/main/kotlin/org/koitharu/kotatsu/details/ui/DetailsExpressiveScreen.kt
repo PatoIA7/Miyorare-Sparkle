@@ -49,10 +49,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.ExpandLess
-import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -1154,7 +1150,7 @@ internal fun NoteCard(
 						modifier = Modifier.size(32.dp),
 					) {
 						Icon(
-							imageVector = Icons.Rounded.Edit,
+							painter = painterResource(R.drawable.ic_edit),
 							contentDescription = stringResource(R.string.edit),
 							tint = scheme.onSurfaceVariant,
 							modifier = Modifier.size(18.dp),
@@ -1165,10 +1161,12 @@ internal fun NoteCard(
 						modifier = Modifier.size(32.dp),
 					) {
 						Icon(
-							imageVector = if (isExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+							painter = painterResource(R.drawable.ic_expand_more),
 							contentDescription = stringResource(if (isExpanded) R.string.collapse else R.string.expand),
 							tint = scheme.onSurfaceVariant,
-							modifier = Modifier.size(20.dp),
+							modifier = Modifier
+								.size(20.dp)
+								.graphicsLayer { rotationZ = if (isExpanded) 180f else 0f },
 						)
 					}
 				}
