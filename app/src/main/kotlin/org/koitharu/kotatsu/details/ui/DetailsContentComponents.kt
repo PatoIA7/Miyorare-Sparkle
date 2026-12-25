@@ -31,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -420,75 +421,77 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 				}
 			}
 		}
-		Spacer(Modifier.height(8.dp))
+		Spacer(Modifier.height(6.dp))
 
-		Column(
-			modifier = Modifier
-				.fillMaxWidth()
-				.onSizeChanged { rowWidth = it.width }
-				.animateContentSize(),
-			verticalArrangement = Arrangement.spacedBy(6.dp),
-		) {
-			if (canExpand && expanded) {
-				FlowRow(
-					modifier = Modifier.fillMaxWidth(),
-					horizontalArrangement = Arrangement.spacedBy(5.dp),
-					verticalArrangement = Arrangement.spacedBy(7.dp),
-				) {
-					tags.forEach { tag ->
-						GenreTagChip(
-							tag = tag,
-							actionColor = actionColor,
-							onTagClick = onTagClick,
-						)
-					}
-					TagToggleChip(
-						text = stringResource(R.string.collapse),
-						accent = accent,
-						expanded = true,
-					) {
-						expanded = false
-					}
-				}
-			} else {
-				val firstRow = collapsedTags.take(4)
-				Row(
-					modifier = Modifier.fillMaxWidth(),
-					horizontalArrangement = Arrangement.spacedBy(5.dp),
-					verticalAlignment = Alignment.CenterVertically,
-				) {
-					firstRow.forEachIndexed { index, tag ->
-						GenreTagChip(
-							tag = tag,
-							actionColor = actionColor,
-							onTagClick = onTagClick,
-							modifier = Modifier.weight(1f, fill = false),
-							onEllipsisChange = { ellipsized[index] = it },
-						)
-					}
-				}
-				val remainingTags = collapsedTags.drop(firstRow.size)
-				if (remainingTags.isNotEmpty() || canExpand) {
+		CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.onSizeChanged { rowWidth = it.width }
+					.animateContentSize(),
+				verticalArrangement = Arrangement.spacedBy(6.dp),
+			) {
+				if (canExpand && expanded) {
 					FlowRow(
 						modifier = Modifier.fillMaxWidth(),
-						horizontalArrangement = Arrangement.spacedBy(5.dp),
-						verticalArrangement = Arrangement.spacedBy(7.dp),
+						horizontalArrangement = Arrangement.spacedBy(6.dp),
+						verticalArrangement = Arrangement.spacedBy(6.dp),
 					) {
-						remainingTags.forEachIndexed { index, tag ->
+						tags.forEach { tag ->
 							GenreTagChip(
 								tag = tag,
 								actionColor = actionColor,
 								onTagClick = onTagClick,
-								onEllipsisChange = { ellipsized[firstRow.size + index] = it },
 							)
 						}
-						if (canExpand) {
-							TagToggleChip(
-								text = stringResource(R.string.expand),
-								accent = accent,
-								expanded = false,
-							) {
-								expanded = true
+						TagToggleChip(
+							text = stringResource(R.string.collapse),
+							accent = accent,
+							expanded = true,
+						) {
+							expanded = false
+						}
+					}
+				} else {
+					val firstRow = collapsedTags.take(4)
+					Row(
+						modifier = Modifier.fillMaxWidth(),
+						horizontalArrangement = Arrangement.spacedBy(6.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						firstRow.forEachIndexed { index, tag ->
+							GenreTagChip(
+								tag = tag,
+								actionColor = actionColor,
+								onTagClick = onTagClick,
+								modifier = Modifier.weight(1f, fill = false),
+								onEllipsisChange = { ellipsized[index] = it },
+							)
+						}
+					}
+					val remainingTags = collapsedTags.drop(firstRow.size)
+					if (remainingTags.isNotEmpty() || canExpand) {
+						FlowRow(
+							modifier = Modifier.fillMaxWidth(),
+							horizontalArrangement = Arrangement.spacedBy(6.dp),
+							verticalArrangement = Arrangement.spacedBy(6.dp),
+						) {
+							remainingTags.forEachIndexed { index, tag ->
+								GenreTagChip(
+									tag = tag,
+									actionColor = actionColor,
+									onTagClick = onTagClick,
+									onEllipsisChange = { ellipsized[firstRow.size + index] = it },
+								)
+							}
+							if (canExpand) {
+								TagToggleChip(
+									text = stringResource(R.string.expand),
+									accent = accent,
+									expanded = false,
+								) {
+									expanded = true
+								}
 							}
 						}
 					}
