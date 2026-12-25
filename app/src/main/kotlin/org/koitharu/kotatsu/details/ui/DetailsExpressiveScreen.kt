@@ -248,7 +248,7 @@ internal fun DetailsExpressiveScreen(
 	var selectedChapterIds by remember(manga?.id) { mutableStateOf(emptySet<Long>()) }
 	var highlightedChapterKey by remember(manga?.id) { mutableStateOf<String?>(null) }
 	var highlightTrigger by remember(manga?.id) { mutableStateOf(0) }
-	var pendingScrollChapterKey by remember(manga?.id) { mutableStateOf<String?>(null) }
+	var pendingScrollChapterId by remember(manga?.id) { mutableStateOf<Long?>(null) }
 	val screenContext = LocalContext.current
 	LaunchedEffect(highlightedChapterKey, highlightTrigger) {
 		if (highlightedChapterKey != null) {
@@ -347,14 +347,14 @@ internal fun DetailsExpressiveScreen(
 		}
 
 		val currentPresentation = chapterPresentation()
-		LaunchedEffect(pendingScrollChapterKey, chaptersExpanded, currentPresentation, manga, details) {
-			val targetKey = pendingScrollChapterKey ?: return@LaunchedEffect
+		LaunchedEffect(pendingScrollChapterId, chaptersExpanded, currentPresentation, manga, details) {
+			val targetChapterId = pendingScrollChapterId ?: return@LaunchedEffect
 			if (manga == null || details == null) return@LaunchedEffect
 			val chapters = currentPresentation.chapters
 			val chapterRanges = currentPresentation.ranges
-			val targetInList = chapters.any { it.detailsLazyListKey() == targetKey }
-			if (!targetInList) {
-				pendingScrollChapterKey = null
+			val targetChapter = chapters.firstOrNull { it.chapter.id == targetChapterId }
+			if (targetChapter == null) {
+				pendingScrollChapterId = null
 				Toast.makeText(screenContext, R.string.chapter_hidden_by_filters, Toast.LENGTH_SHORT).show()
 				return@LaunchedEffect
 			}
@@ -364,7 +364,7 @@ internal fun DetailsExpressiveScreen(
 			}
 			if (chapterRanges.isNotEmpty()) {
 				val owningRange = chapterRanges.firstOrNull { range ->
-					range.chapters.any { it.detailsLazyListKey() == targetKey }
+					range.chapters.any { it.chapter.id == targetChapterId }
 				}
 				if (owningRange != null && !owningRange.expanded) {
 					actions.onChapterRangeToggle(owningRange)
@@ -390,14 +390,16 @@ internal fun DetailsExpressiveScreen(
 			if (details.snapshotUpdatedAt > 0L && !details.isLocal) headerCount += 1
 			headerCount += 1 // chapters-header
 
+			var matchedKey: String? = null
 			val chapterOffset = if (chapterRanges.isNotEmpty()) {
 				var offset = 0
 				var found = -1
 				for (range in chapterRanges) {
 					offset += 1 // chapter-range header
 					if (range.expanded) {
-						val idx = range.chapters.indexOfFirst { it.detailsLazyListKey() == targetKey }
+						val idx = range.chapters.indexOfFirst { it.chapter.id == targetChapterId }
 						if (idx >= 0) {
+							matchedKey = range.chapters[idx].detailsLazyListKey()
 							found = offset + idx
 							break
 						}
@@ -406,15 +408,19 @@ internal fun DetailsExpressiveScreen(
 				}
 				found
 			} else {
-				chapters.indexOfFirst { it.detailsLazyListKey() == targetKey }
+				val idx = chapters.indexOfFirst { it.chapter.id == targetChapterId }
+				if (idx >= 0) {
+					matchedKey = chapters[idx].detailsLazyListKey()
+				}
+				idx
 			}
-			if (chapterOffset >= 0) {
-				pendingScrollChapterKey = null
+			if (chapterOffset >= 0 && matchedKey != null) {
+				pendingScrollChapterId = null
 				listState.animateScrollToItem(headerCount + chapterOffset)
-				highlightedChapterKey = targetKey
+				highlightedChapterKey = matchedKey
 				highlightTrigger += 1
 			} else {
-				pendingScrollChapterKey = null
+				pendingScrollChapterId = null
 				Toast.makeText(screenContext, R.string.chapter_hidden_by_filters, Toast.LENGTH_SHORT).show()
 			}
 		}
@@ -580,7 +586,7 @@ internal fun DetailsExpressiveScreen(
 									}
 								},
 								onChapterClick = { chapterItem ->
-									pendingScrollChapterKey = chapterItem.detailsLazyListKey()
+									pendingScrollChapterId = chapterItem.chapter.id
 								},
 								onChapterLongClick = { chapterItem ->
 									actions.onChapterPersonalClick(chapterItem)
