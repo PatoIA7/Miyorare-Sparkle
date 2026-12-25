@@ -231,13 +231,11 @@ internal fun HeroSourceStatusRow(
 	compactExpanded: Boolean = false,
 	onSourceClick: () -> Unit,
 ) {
-	var sourceVisible by remember(manga.id, manga.source) { mutableStateOf(false) }
-	val palette = LocalMiyorareVisualPalette.current
 	val hasSource = !manga.isLocal
 	val minimumHeight = if (centered) 50.dp else if (compactExpanded) 48.dp else 44.dp
 	Row(
 		modifier = Modifier
-			.fillMaxWidth()
+			.wrapContentWidth()
 			.heightIn(min = minimumHeight)
 			.height(IntrinsicSize.Min),
 		horizontalArrangement = Arrangement.spacedBy(if (centered) 8.dp else 6.dp),
@@ -248,26 +246,20 @@ internal fun HeroSourceStatusRow(
 				sourceTitle = sourceTitle,
 				imageLoader = imageLoader,
 				onSourceClick = onSourceClick,
-				visible = sourceVisible,
-				onToggleVisibility = { sourceVisible = !sourceVisible },
 				modifier = Modifier
-					.weight(if (status == null || sourceVisible) 1f else 0.44f)
+					.wrapContentWidth()
 					.fillMaxHeight(),
 			)
 		}
 		if (status != null) {
-			val iconOnly = hasSource && sourceVisible
-			val statusModifier = if (iconOnly) {
-				Modifier.width(18.dp + 7.dp + 7.dp)
-			} else {
-				Modifier.weight(if (hasSource) 0.56f else 1f)
-			}
 			HeroStatusCard(
 				status = status,
 				showActiveRelease = showActiveRelease,
 				accent = accent,
-				iconOnly = iconOnly,
-				modifier = statusModifier.fillMaxHeight().testTag("hero-status-card"),
+				modifier = Modifier
+					.wrapContentWidth()
+					.fillMaxHeight()
+					.testTag("hero-status-card"),
 			)
 		}
 	}
@@ -279,8 +271,6 @@ private fun HeroSourceCard(
 	sourceTitle: String?,
 	imageLoader: ImageLoader,
 	onSourceClick: () -> Unit,
-	visible: Boolean,
-	onToggleVisibility: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	val context = LocalContext.current
@@ -295,65 +285,44 @@ private fun HeroSourceCard(
 	}
 	val shape = RoundedCornerShape(if (palette.isModern) MiyorareVisualTokens.RADIUS_CONTROL_DP.dp else 18.dp)
 	val cardContent: @Composable () -> Unit = {
-		Box(modifier = Modifier.fillMaxWidth().fillMaxHeight()) {
-			Column(
-				modifier = Modifier
-					.fillMaxWidth()
-					.fillMaxHeight()
-					.testTag("hero-source-content")
-					.clickable(onClick = onSourceClick)
-					.padding(
-						horizontal = 7.dp,
-						vertical = 5.dp,
-					),
-				verticalArrangement = Arrangement.Center,
+		Column(
+			modifier = Modifier
+				.wrapContentWidth()
+				.fillMaxHeight()
+				.testTag("hero-source-content")
+				.clickable(onClick = onSourceClick)
+				.padding(
+					horizontal = 8.dp,
+					vertical = 5.dp,
+				),
+			verticalArrangement = Arrangement.Center,
+		) {
+			Text(
+				text = stringResource(R.string.details_source),
+				style = MaterialTheme.typography.labelSmall,
+				color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (palette.isModern) 0.90f else 1f),
+			)
+			Spacer(Modifier.height(2.dp))
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(6.dp),
 			) {
-				Text(
-					text = stringResource(R.string.details_source),
-					style = MaterialTheme.typography.labelSmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (palette.isModern) 0.90f else 1f),
+				AsyncImage(
+					model = faviconRequest,
+					imageLoader = imageLoader,
+					contentDescription = null,
+					error = painterResource(R.drawable.ic_manga_source),
+					fallback = painterResource(R.drawable.ic_manga_source),
+					modifier = Modifier.size(16.dp).testTag("hero-source-favicon"),
 				)
-				Spacer(Modifier.height(2.dp))
-				Row(
-					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.spacedBy(6.dp),
-				) {
-					if (visible) AsyncImage(
-						model = faviconRequest,
-						imageLoader = imageLoader,
-						contentDescription = null,
-						error = painterResource(R.drawable.ic_manga_source),
-						fallback = painterResource(R.drawable.ic_manga_source),
-						modifier = Modifier.size(16.dp).testTag("hero-source-favicon"),
-					)
-					Text(
-						text = if (visible) srcText else "...",
-						style = MaterialTheme.typography.labelMedium,
-						fontWeight = FontWeight.SemiBold,
-						color = MaterialTheme.colorScheme.onSurface,
-						maxLines = if (visible) Int.MAX_VALUE else 1,
-						overflow = if (visible) TextOverflow.Clip else TextOverflow.Ellipsis,
-						modifier = Modifier
-							.weight(1f)
-							.padding(end = 22.dp)
-							.testTag("hero-source-title"),
-					)
-				}
-			}
-			IconButton(
-				onClick = onToggleVisibility,
-				modifier = Modifier
-					.align(Alignment.CenterEnd)
-					.size(28.dp)
-					.testTag("hero-source-toggle"),
-			) {
-				Icon(
-					painter = painterResource(if (visible) R.drawable.ic_visibility else R.drawable.ic_visibility_off),
-					contentDescription = stringResource(if (visible) R.string.details_hide_source else R.string.details_show_source),
-					tint = LocalMangaDetailsMaterial.current?.accent
-						?: if (palette.isModern) palette.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-					modifier = Modifier.size(if (palette.isModern) 18.dp else 17.dp)
-						.testTag(if (visible) "hero-source-eye-open" else "hero-source-eye-off"),
+				Text(
+					text = srcText,
+					style = MaterialTheme.typography.labelMedium,
+					fontWeight = FontWeight.SemiBold,
+					color = MaterialTheme.colorScheme.onSurface,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+					modifier = Modifier.testTag("hero-source-title"),
 				)
 			}
 		}
@@ -478,10 +447,12 @@ private fun HeroStatusCard(
 	val shape = RoundedCornerShape(if (palette.isModern) MiyorareVisualTokens.RADIUS_CONTROL_DP.dp else 18.dp)
 	val statusContent: @Composable () -> Unit = {
 		Row(
-			modifier = Modifier.padding(
-				horizontal = 7.dp,
-				vertical = 5.dp,
-			),
+			modifier = Modifier
+				.wrapContentWidth()
+				.padding(
+					horizontal = 8.dp,
+					vertical = 5.dp,
+				),
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(6.dp),
 		) {
@@ -490,10 +461,10 @@ private fun HeroStatusCard(
 				contentDescription = null,
 				tint = statusColor,
 				modifier = Modifier
-					.size(18.dp)
+					.size(16.dp)
 					.testTag("hero-status-icon"),
 			)
-			if (!iconOnly) Column(modifier = Modifier.weight(1f)) {
+			if (!iconOnly) Column(modifier = Modifier.wrapContentWidth()) {
 				Text(
 					text = stringResource(R.string.status),
 					style = MaterialTheme.typography.labelSmall,
@@ -504,7 +475,6 @@ private fun HeroStatusCard(
 					style = MaterialTheme.typography.titleSmall,
 					fontWeight = FontWeight.SemiBold,
 					color = MaterialTheme.colorScheme.onSurface,
-					modifier = Modifier.fillMaxWidth(),
 				)
 				if (showActiveRelease) {
 					Spacer(Modifier.height(2.dp))
@@ -512,7 +482,6 @@ private fun HeroStatusCard(
 						text = stringResource(R.string.details_release_active),
 						style = MaterialTheme.typography.labelSmall,
 						color = statusColor,
-						modifier = Modifier.fillMaxWidth(),
 					)
 				}
 			}

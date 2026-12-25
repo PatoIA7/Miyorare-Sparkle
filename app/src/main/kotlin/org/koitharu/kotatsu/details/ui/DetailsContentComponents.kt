@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -60,6 +61,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.ImageLoader
@@ -369,23 +371,12 @@ private fun GenreGlassSection(content: @Composable ColumnScope.() -> Unit) {
 	}
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 @Suppress("DEPRECATION")
 internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagClick: (MangaTag) -> Unit) {
 	if (tags.isEmpty()) return
-	val collapsedTags = tags.take(6)
-	val hasHiddenTags = tags.size > collapsedTags.size
-	// Only collapsed chips report ellipsis. The full labels must not hide Collapse.
-	val ellipsized = remember { mutableStateMapOf<Int, Boolean>() }
-	val canExpand = hasHiddenTags || collapsedTags.indices.any { ellipsized[it] == true }
-	var rowWidth by remember { mutableIntStateOf(0) }
-	var expanded by if (hasHiddenTags) {
-		rememberSaveable { mutableStateOf(false) }
-	} else {
-		// Recheck the collapsed labels when the available space or font scale changes.
-		remember(collapsedTags, rowWidth, LocalDensity.current) { mutableStateOf(false) }
-	}
+	var canExpand by remember(tags) { mutableStateOf(false) }
+	var expanded by rememberSaveable(tags.size) { mutableStateOf(false) }
 	val actionColor = accent
 
 	GenreGlassSection {
@@ -419,60 +410,71 @@ internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagCl
 		Spacer(Modifier.height(4.dp))
 
 		CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-			Column(
+			val density = LocalDensity.current
+			val horizontalGapPx = with(density) { 6.dp.roundToPx() }
+			val verticalGapPx = with(density) { 5.dp.roundToPx() }
+
+			SubcomposeLayout(
 				modifier = Modifier
 					.fillMaxWidth()
-					.onSizeChanged { rowWidth = it.width }
 					.animateContentSize(),
-				verticalArrangement = Arrangement.spacedBy(5.dp),
-			) {
-				if (canExpand && expanded) {
-					FlowRow(
-						modifier = Modifier.fillMaxWidth(),
-						horizontalArrangement = Arrangement.spacedBy(6.dp),
-						verticalArrangement = Arrangement.spacedBy(5.dp),
-					) {
-						tags.forEach { tag ->
-							GenreTagChip(
-								tag = tag,
-								actionColor = actionColor,
-								onTagClick = onTagClick,
-							)
+			) { constraints ->
+				val maxWidth = constraints.maxWidth
+				val itemConstraints = Constraints(maxWidth = maxWidth)
+
+				val rows = mutableListOf<MutableList<Pair<androidx.compose.ui.layout.Placeable, Int>>>()
+				var currentRow = mutableListOf<Pair<androidx.compose.ui.layout.Placeable, Int>>()
+				var currentRowWidth = 0
+				var overflowed = false
+
+				tags.forEachIndexed { index, tag ->
+					val placeable = subcompose("tag_$index") {
+						GenreTagChip(
+							tag = tag,
+							actionColor = actionColor,
+							onTagClick = onTagClick,
+						)
+					}.first().measure(itemConstraints)
+
+					val neededWidth = if (currentRow.isEmpty()) placeable.width else currentRowWidth + horizontalGapPx + placeable.width
+					if (currentRow.isNotEmpty() && neededWidth > maxWidth) {
+						rows.add(currentRow)
+						if (rows.size >= 2) {
+							overflowed = true
 						}
+						currentRow = mutableListOf()
+						currentRowWidth = 0
 					}
-				} else {
-					val firstRow = collapsedTags.take(4)
-					Row(
-						modifier = Modifier.fillMaxWidth(),
-						horizontalArrangement = Arrangement.spacedBy(6.dp),
-						verticalAlignment = Alignment.CenterVertically,
-					) {
-						firstRow.forEachIndexed { index, tag ->
-							GenreTagChip(
-								tag = tag,
-								actionColor = actionColor,
-								onTagClick = onTagClick,
-								modifier = Modifier.weight(1f, fill = false),
-								onEllipsisChange = { ellipsized[index] = it },
-							)
+					currentRow.add(placeable to (if (currentRow.isEmpty()) 0 else currentRowWidth + horizontalGapPx))
+					currentRowWidth = if (currentRow.size == 1) placeable.width else currentRowWidth + horizontalGapPx + placeable.width
+				}
+				if (currentRow.isNotEmpty()) {
+					rows.add(currentRow)
+				}
+				overflowed = rows.size > 2
+				if (canExpand != overflowed) {
+					canExpand = overflowed
+				}
+				if (!overflowed && expanded) {
+					expanded = false
+				}
+
+				val visibleRows = if (expanded || !overflowed) rows else rows.take(2)
+				var totalHeight = 0
+				val rowHeights = visibleRows.mapIndexed { rowIndex, row ->
+					val h = row.maxOfOrNull { it.first.height } ?: 0
+					totalHeight += h
+					if (rowIndex > 0) totalHeight += verticalGapPx
+					h
+				}
+
+				layout(maxWidth, totalHeight) {
+					var y = 0
+					visibleRows.forEachIndexed { rowIndex, row ->
+						row.forEach { (placeable, x) ->
+							placeable.placeRelative(x = x, y = y)
 						}
-					}
-					val remainingTags = collapsedTags.drop(firstRow.size)
-					if (remainingTags.isNotEmpty()) {
-						FlowRow(
-							modifier = Modifier.fillMaxWidth(),
-							horizontalArrangement = Arrangement.spacedBy(6.dp),
-							verticalArrangement = Arrangement.spacedBy(5.dp),
-						) {
-							remainingTags.forEachIndexed { index, tag ->
-								GenreTagChip(
-									tag = tag,
-									actionColor = actionColor,
-									onTagClick = onTagClick,
-									onEllipsisChange = { ellipsized[firstRow.size + index] = it },
-								)
-							}
-						}
+						y += rowHeights[rowIndex] + verticalGapPx
 					}
 				}
 			}
