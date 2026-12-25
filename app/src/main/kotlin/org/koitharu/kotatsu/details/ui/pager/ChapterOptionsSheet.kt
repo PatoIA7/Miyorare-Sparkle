@@ -69,13 +69,41 @@ fun ChapterOptionsSheet(
 	onTitleModeChange: (ChapterTitleMode) -> Unit,
 	onGridChange: (Boolean) -> Unit,
 	onGroupingChange: (ChapterGroupingMode) -> Unit = {},
+	applyGlobalSurfaceStyle: Boolean = true,
 ) {
 	var tab by remember(initialTab) { mutableStateOf(initialTab) }
 	val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+	val surfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+	val bg = MaterialTheme.colorScheme.background
+	val darkTheme = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) <= 0.5f
+	val useSurfaceStyle = applyGlobalSurfaceStyle &&
+		surfaceConfig.applyScope == org.koitharu.kotatsu.core.prefs.SurfaceApplyScope.ENTIRE_UI &&
+		(surfaceConfig.entireUi.isGlass || surfaceConfig.entireUi.solidTransparency > 0)
+	val sheetBaseColor = MaterialTheme.colorScheme.surfaceContainerLow
+	val sheetContainerColor = if (useSurfaceStyle) {
+		when (surfaceConfig.entireUi.style) {
+			org.koitharu.kotatsu.core.prefs.SurfaceStyle.LUMINOUS_GLASS ->
+				org.koitharu.kotatsu.core.ui.luminousGlassTintColor(
+					profile = surfaceConfig.entireUi,
+					accent = MaterialTheme.colorScheme.primary,
+					darkTheme = darkTheme,
+					forLiveHaze = false,
+				).let { it.copy(alpha = it.alpha.coerceAtLeast(if (darkTheme) 0.72f else 0.80f)) }
+			org.koitharu.kotatsu.core.prefs.SurfaceStyle.LIQUID_GLASS ->
+				org.koitharu.kotatsu.core.ui.smokedGlassBaseColor(sheetBaseColor, MaterialTheme.colorScheme.primary, darkTheme)
+					.copy(alpha = surfaceConfig.entireUi.glassTintAlpha(darkTheme).coerceAtLeast(if (darkTheme) 0.68f else 0.78f))
+			org.koitharu.kotatsu.core.prefs.SurfaceStyle.SOLID ->
+				sheetBaseColor.copy(alpha = surfaceConfig.entireUi.solidAlpha(0.70f))
+		}
+	} else {
+		sheetBaseColor
+	}
 
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
 		sheetState = sheetState,
+		containerColor = sheetContainerColor,
+		contentColor = MaterialTheme.colorScheme.onSurface,
 	) {
 		Column(
 			modifier = Modifier
@@ -119,6 +147,7 @@ fun ChapterOptionsSheet(
 					scanlators = scanlators,
 					selectedScanlator = selectedScanlator,
 					downloadedFilterAvailable = downloadedFilterAvailable,
+					applyGlobalSurfaceStyle = applyGlobalSurfaceStyle,
 					onDownloadedChange = onDownloadedChange,
 					onUnreadChange = onUnreadChange,
 					onBookmarkedChange = onBookmarkedChange,
@@ -172,6 +201,7 @@ private fun FilterTab(
 	scanlators: List<String>,
 	selectedScanlator: String?,
 	downloadedFilterAvailable: Boolean,
+	applyGlobalSurfaceStyle: Boolean,
 	onDownloadedChange: (Boolean) -> Unit,
 	onUnreadChange: (Boolean) -> Unit,
 	onBookmarkedChange: (Boolean) -> Unit,
@@ -211,12 +241,14 @@ private fun FilterTab(
 				options = branches,
 				selected = selectedBranch,
 				allowAll = allowAllBranches,
+				applyGlobalSurfaceStyle = applyGlobalSurfaceStyle,
 				onChange = onBranchChange,
 			)
 			scanlators.isNotEmpty() -> ChapterGroupRow(
 				options = scanlators,
 				selected = selectedScanlator,
 				allowAll = true,
+				applyGlobalSurfaceStyle = applyGlobalSurfaceStyle,
 				onChange = onScanlatorChange,
 			)
 		}
@@ -249,9 +281,50 @@ private fun ChapterGroupRow(
 	options: List<String>,
 	selected: String?,
 	allowAll: Boolean,
+	applyGlobalSurfaceStyle: Boolean,
 	onChange: (String?) -> Unit,
 ) {
 	var expanded by remember { mutableStateOf(false) }
+	val surfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+	val bg = MaterialTheme.colorScheme.background
+	val darkTheme = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) <= 0.5f
+	val useSurfaceStyle = applyGlobalSurfaceStyle &&
+		surfaceConfig.applyScope == org.koitharu.kotatsu.core.prefs.SurfaceApplyScope.ENTIRE_UI &&
+		(surfaceConfig.entireUi.isGlass || surfaceConfig.entireUi.solidTransparency > 0)
+	val menuBaseColor = MaterialTheme.colorScheme.surfaceContainer
+	val menuContainerColor = if (useSurfaceStyle) {
+		when (surfaceConfig.entireUi.style) {
+			org.koitharu.kotatsu.core.prefs.SurfaceStyle.LUMINOUS_GLASS ->
+				org.koitharu.kotatsu.core.ui.luminousGlassTintColor(
+					profile = surfaceConfig.entireUi,
+					accent = MaterialTheme.colorScheme.primary,
+					darkTheme = darkTheme,
+					forLiveHaze = false,
+				).let { it.copy(alpha = it.alpha.coerceAtLeast(if (darkTheme) 0.62f else 0.75f)) }
+			org.koitharu.kotatsu.core.prefs.SurfaceStyle.LIQUID_GLASS ->
+				org.koitharu.kotatsu.core.ui.smokedGlassBaseColor(menuBaseColor, MaterialTheme.colorScheme.primary, darkTheme)
+					.copy(alpha = surfaceConfig.entireUi.glassTintAlpha(darkTheme).coerceAtLeast(if (darkTheme) 0.58f else 0.72f))
+			org.koitharu.kotatsu.core.prefs.SurfaceStyle.SOLID ->
+				menuBaseColor.copy(alpha = surfaceConfig.entireUi.solidAlpha(0.65f))
+		}
+	} else {
+		menuBaseColor
+	}
+	val menuBorder = if (useSurfaceStyle && surfaceConfig.entireUi.isGlass) {
+		if (surfaceConfig.entireUi.isLuminousGlass) {
+			androidx.compose.foundation.BorderStroke(
+				0.8.dp,
+				org.koitharu.kotatsu.core.ui.luminousGlassRimBrush(MaterialTheme.colorScheme.primary),
+			)
+		} else {
+			androidx.compose.foundation.BorderStroke(
+				0.75.dp,
+				org.koitharu.kotatsu.core.ui.liquidGlassRimBrush(darkTheme, MaterialTheme.colorScheme.primary),
+			)
+		}
+	} else {
+		null
+	}
 	Box {
 		Row(
 			modifier = Modifier
@@ -272,7 +345,12 @@ private fun ChapterGroupRow(
 			}
 			Text("›", style = MaterialTheme.typography.headlineSmall)
 		}
-		DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+		DropdownMenu(
+			expanded = expanded,
+			onDismissRequest = { expanded = false },
+			containerColor = menuContainerColor,
+			border = menuBorder,
+		) {
 			if (allowAll) {
 				DropdownMenuItem(
 					text = { Text(stringResource(R.string.chapter_options_all_branches)) },

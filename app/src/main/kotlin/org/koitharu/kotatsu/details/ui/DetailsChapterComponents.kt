@@ -1118,9 +1118,29 @@ internal fun InlineChapterHeader(
 								tint = MaterialTheme.colorScheme.onSurfaceVariant,
 							)
 						}
+						val menuSurfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+						val menuApplyStyle = LocalMangaDetailsMaterial.current == null && menuSurfaceConfig.isDetailsStyleActive()
+						val menuDark = MaterialTheme.colorScheme.background.luminanceIsLight().not()
 						DropdownMenu(
 							expanded = moreExpanded,
 							onDismissRequest = { moreExpanded = false },
+							containerColor = if (menuApplyStyle) {
+								menuSurfaceConfig.detailsOverlayContainerColor(
+									baseColor = MaterialTheme.colorScheme.surfaceContainer,
+									darkTheme = menuDark,
+									accent = MaterialTheme.colorScheme.primary,
+								)
+							} else {
+								MaterialTheme.colorScheme.surfaceContainer
+							},
+							border = if (menuApplyStyle) {
+								menuSurfaceConfig.detailsOverlayBorder(
+									darkTheme = menuDark,
+									accent = MaterialTheme.colorScheme.primary,
+								)
+							} else {
+								null
+							},
 						) {
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.chapter_search_notes)) },
@@ -1520,9 +1540,29 @@ internal fun InlineChapterCard(
 								color = if (palette.isModern) palette.primary else accent,
 							)
 						}
+						val dlMenuSurfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+						val dlMenuApplyStyle = LocalMangaDetailsMaterial.current == null && dlMenuSurfaceConfig.isDetailsStyleActive()
+						val dlMenuDark = MaterialTheme.colorScheme.background.luminanceIsLight().not()
 						DropdownMenu(
 							expanded = showDownloadMenu,
 							onDismissRequest = { showDownloadMenu = false },
+							containerColor = if (dlMenuApplyStyle) {
+								dlMenuSurfaceConfig.detailsOverlayContainerColor(
+									baseColor = MaterialTheme.colorScheme.surfaceContainer,
+									darkTheme = dlMenuDark,
+									accent = MaterialTheme.colorScheme.primary,
+								)
+							} else {
+								MaterialTheme.colorScheme.surfaceContainer
+							},
+							border = if (dlMenuApplyStyle) {
+								dlMenuSurfaceConfig.detailsOverlayBorder(
+									darkTheme = dlMenuDark,
+									accent = MaterialTheme.colorScheme.primary,
+								)
+							} else {
+								null
+							},
 						) {
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.chapter_download_start_now)) },

@@ -14,6 +14,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -28,7 +29,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.core.prefs.MangaDetailsVisualStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
+import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import kotlin.math.max
 import kotlin.math.min
 
@@ -320,13 +324,48 @@ internal fun DetailsMaterialSurface(
 			}
 		}
 	}
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val hazeState = LocalHazeState.current
+	val applyGlobalSurfaceStyle = material == null && surfaceConfig.isDetailsStyleActive()
+	val resolvedModifier = if (applyGlobalSurfaceStyle) {
+		val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+		modifier
+			.clip(shaped)
+			.surfaceStyleFinish(
+				config = surfaceConfig,
+				baseColor = color,
+				shape = shaped,
+				darkTheme = darkTheme,
+				accent = MaterialTheme.colorScheme.primary,
+				isFloatingNavBar = false,
+				hazeState = hazeState,
+			)
+	} else {
+		modifier
+	}
+	val resolvedFill = if (applyGlobalSurfaceStyle) Color.Transparent else fill
+	val resolvedTonal = when {
+		material != null -> 0.dp
+		applyGlobalSurfaceStyle && surfaceConfig.entireUi.isGlass -> 0.dp
+		else -> tonalElevation
+	}
+	val resolvedShadow = when {
+		material != null -> shadow
+		applyGlobalSurfaceStyle && surfaceConfig.entireUi.isGlass -> 0.dp
+		else -> shadowElevation
+	}
+	val resolvedStroke = if (applyGlobalSurfaceStyle && surfaceConfig.entireUi.isLuminousGlass && !highlighted) {
+		null
+	} else {
+		stroke
+	}
 	if (onClick == null) {
-		Surface(modifier, shaped, fill, foreground, if (material == null) tonalElevation else 0.dp, shadow, stroke, body)
+		Surface(resolvedModifier, shaped, resolvedFill, foreground, resolvedTonal, resolvedShadow, resolvedStroke, body)
 	} else {
 		Surface(
-			onClick = onClick, modifier = modifier, shape = shaped, color = fill, contentColor = foreground,
-			tonalElevation = if (material == null) tonalElevation else 0.dp, shadowElevation = shadow,
-			border = stroke, content = body,
+			onClick = onClick, modifier = resolvedModifier, shape = shaped, color = resolvedFill, contentColor = foreground,
+			tonalElevation = resolvedTonal, shadowElevation = resolvedShadow,
+			border = resolvedStroke, content = body,
 		)
 	}
 }

@@ -107,6 +107,7 @@ import org.koitharu.kotatsu.core.prefs.MangaDetailsVisualStyle
 import org.koitharu.kotatsu.core.prefs.DetailsUiMode
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import org.koitharu.kotatsu.core.ui.util.StatusBarScrim
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
@@ -931,13 +932,33 @@ internal fun DetailsExpressiveScreen(
 				val renameChapter = selectedChapter.takeIf { canRename }
 				val canMarkRead = chapters.any { it.chapter.id in selectedChapterIds && it.isUnread }
 				val canMarkUnread = chapters.any { it.chapter.id in selectedChapterIds && !it.isUnread }
+				val bottomSurfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+				val bottomHazeState = org.koitharu.kotatsu.core.ui.LocalHazeState.current
+				val bottomApplyStyle = LocalMangaDetailsMaterial.current == null && bottomSurfaceConfig.isDetailsStyleActive()
+				val bottomShape = RoundedCornerShape(20.dp)
+				val bottomDark = scheme.background.luminanceIsLight().not()
 				Surface(
 					modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
 						.padding(horizontal = 12.dp, vertical = 8.dp)
-						.padding(bottom = bottomContentPadding),
-					shape = RoundedCornerShape(20.dp),
-					color = scheme.surfaceContainerHigh,
-					shadowElevation = 8.dp,
+						.padding(bottom = bottomContentPadding)
+						.let {
+							if (bottomApplyStyle) {
+								it.clip(bottomShape).surfaceStyleFinish(
+									config = bottomSurfaceConfig,
+									baseColor = scheme.surfaceContainerHigh,
+									shape = bottomShape,
+									darkTheme = bottomDark,
+									accent = scheme.primary,
+									isFloatingNavBar = false,
+									hazeState = bottomHazeState,
+								)
+							} else {
+								it
+							}
+						},
+					shape = bottomShape,
+					color = if (bottomApplyStyle) Color.Transparent else scheme.surfaceContainerHigh,
+					shadowElevation = if (bottomApplyStyle && bottomSurfaceConfig.entireUi.isGlass) 0.dp else 8.dp,
 				) {
 					Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
 						Row(verticalAlignment = Alignment.CenterVertically) {
@@ -979,13 +1000,33 @@ internal fun DetailsExpressiveScreen(
 			}
 
 			if (galleryAvailable && selectedChapterIds.isEmpty()) {
+				val toggleSurfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+				val toggleHazeState = org.koitharu.kotatsu.core.ui.LocalHazeState.current
+				val toggleApplyStyle = LocalMangaDetailsMaterial.current == null && toggleSurfaceConfig.isDetailsStyleActive()
+				val toggleShape = RoundedCornerShape(24.dp)
+				val toggleDark = scheme.background.luminanceIsLight().not()
 				Surface(
 					modifier = Modifier
 						.align(Alignment.BottomCenter)
-						.padding(bottom = bottomContentPadding + 12.dp),
-					shape = RoundedCornerShape(24.dp),
-					color = scheme.surfaceContainerHigh,
-					shadowElevation = 6.dp,
+						.padding(bottom = bottomContentPadding + 12.dp)
+						.let {
+							if (toggleApplyStyle) {
+								it.clip(toggleShape).surfaceStyleFinish(
+									config = toggleSurfaceConfig,
+									baseColor = scheme.surfaceContainerHigh,
+									shape = toggleShape,
+									darkTheme = toggleDark,
+									accent = scheme.primary,
+									isFloatingNavBar = false,
+									hazeState = toggleHazeState,
+								)
+							} else {
+								it
+							}
+						},
+					shape = toggleShape,
+					color = if (toggleApplyStyle) Color.Transparent else scheme.surfaceContainerHigh,
+					shadowElevation = if (toggleApplyStyle && toggleSurfaceConfig.entireUi.isGlass) 0.dp else 6.dp,
 				) {
 					Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.padding(4.dp)) {
 						listOf(false to R.string.local_gallery_details, true to R.string.local_gallery_title).forEach { (selected, label) ->

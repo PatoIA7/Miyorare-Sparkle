@@ -34,12 +34,26 @@ internal fun ChapterPersonalEditor(
 	saving: Boolean,
 	onDismiss: () -> Unit,
 	onSave: (Int?, String?) -> Unit,
+	applyGlobalSurfaceStyle: Boolean = true,
 ) {
 	val key = item.personalKey
 	var rating by rememberSaveable(key.source, key.url) { mutableStateOf(item.personalMetadata.rating) }
 	var note by rememberSaveable(key.source, key.url) { mutableStateOf(item.personalMetadata.note.orEmpty()) }
+	val surfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+	val darkTheme = MaterialTheme.colorScheme.background.luminanceIsLight().not()
+	val useSurfaceStyle = applyGlobalSurfaceStyle && surfaceConfig.isDetailsStyleActive()
 	AlertDialog(
 		onDismissRequest = { if (!saving) onDismiss() },
+		containerColor = if (useSurfaceStyle) {
+			surfaceConfig.detailsOverlayContainerColor(
+				baseColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+				darkTheme = darkTheme,
+				accent = MaterialTheme.colorScheme.primary,
+				minSolidAlpha = 0.72f,
+			)
+		} else {
+			MaterialTheme.colorScheme.surfaceContainerHigh
+		},
 		title = { Text(stringResource(R.string.chapter_personal_edit)) },
 		text = {
 			Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {

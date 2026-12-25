@@ -337,6 +337,76 @@ internal fun Modifier.refinedMaterialDecoration(m: MangaDetailsMaterial, role: D
 }
 
 /**
+ * Returns true only when the global Surface style scope is set to **Entire UI**.
+ * When set to **Navigation bar only** ([org.koitharu.kotatsu.core.prefs.SurfaceApplyScope.FLOATING_ONLY]),
+ * Details keeps its default solid surfaces.
+ */
+internal fun org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.appliesToDetailsUi(): Boolean =
+	applyScope == org.koitharu.kotatsu.core.prefs.SurfaceApplyScope.ENTIRE_UI
+
+/**
+ * Returns true when Details should apply a non-default Surface style finish (Glass or Solid transparency > 0%)
+ * under the **Entire UI** scope.
+ */
+internal fun org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.isDetailsStyleActive(): Boolean =
+	appliesToDetailsUi() && (entireUi.isGlass || entireUi.solidTransparency > 0)
+
+/**
+ * Resolves a high-contrast translucent/glass container color for Compose overlays
+ * (dialogs, bottom sheets, dropdown menus) when Details is in classic style and **Entire UI** scope is active.
+ */
+internal fun org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.detailsOverlayContainerColor(
+	baseColor: Color,
+	darkTheme: Boolean,
+	accent: Color = Color.Unspecified,
+	minSolidAlpha: Float = 0.65f,
+): Color {
+	if (!isDetailsStyleActive()) return baseColor
+	return when (entireUi.style) {
+		org.koitharu.kotatsu.core.prefs.SurfaceStyle.LUMINOUS_GLASS ->
+			org.koitharu.kotatsu.core.ui.luminousGlassTintColor(
+				profile = entireUi,
+				accent = accent,
+				darkTheme = darkTheme,
+				forLiveHaze = false,
+			).copy(alpha = (org.koitharu.kotatsu.core.ui.luminousGlassTintColor(
+				profile = entireUi,
+				accent = accent,
+				darkTheme = darkTheme,
+				forLiveHaze = false,
+			).alpha.coerceAtLeast(if (darkTheme) 0.58f else 0.72f)))
+		org.koitharu.kotatsu.core.prefs.SurfaceStyle.LIQUID_GLASS -> {
+			val smoked = org.koitharu.kotatsu.core.ui.smokedGlassBaseColor(baseColor, accent, darkTheme)
+			val alpha = entireUi.glassTintAlpha(darkTheme).coerceAtLeast(if (darkTheme) 0.55f else 0.68f)
+			smoked.copy(alpha = alpha)
+		}
+		org.koitharu.kotatsu.core.prefs.SurfaceStyle.SOLID ->
+			baseColor.copy(alpha = entireUi.solidAlpha(minSolidAlpha))
+	}
+}
+
+/**
+ * Resolves an optional specular glass border for Compose overlays when glass mode is active.
+ */
+internal fun org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.detailsOverlayBorder(
+	darkTheme: Boolean,
+	accent: Color = Color.Unspecified,
+): androidx.compose.foundation.BorderStroke? {
+	if (!isDetailsStyleActive() || !entireUi.isGlass) return null
+	return if (entireUi.isLuminousGlass) {
+		androidx.compose.foundation.BorderStroke(
+			0.8.dp,
+			org.koitharu.kotatsu.core.ui.luminousGlassRimBrush(accent),
+		)
+	} else {
+		androidx.compose.foundation.BorderStroke(
+			0.75.dp,
+			org.koitharu.kotatsu.core.ui.liquidGlassRimBrush(darkTheme, accent),
+		)
+	}
+}
+
+/**
  * Optional Surface style overlay for details panels/cards when Entire UI scope is active.
  */
 internal fun Modifier.detailsSurfaceStyleOverlay(
@@ -346,7 +416,7 @@ internal fun Modifier.detailsSurfaceStyleOverlay(
 	darkTheme: Boolean,
 	accent: Color = Color.Unspecified,
 ): Modifier {
-	if (!config.appliesTo(isFloatingNavBar = false)) return this
+	if (!config.appliesToDetailsUi()) return this
 	return this.surfaceStyleFinish(
 		config = config,
 		baseColor = baseColor,

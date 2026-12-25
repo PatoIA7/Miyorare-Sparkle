@@ -17,10 +17,27 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 
 @Composable
-internal fun ChapterPersonalNoteViewer(item: ChapterListItem, onDismiss: () -> Unit) {
+internal fun ChapterPersonalNoteViewer(
+	item: ChapterListItem,
+	onDismiss: () -> Unit,
+	applyGlobalSurfaceStyle: Boolean = true,
+) {
 	val note = item.personalMetadata.note ?: return
+	val surfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+	val darkTheme = MaterialTheme.colorScheme.background.luminanceIsLight().not()
+	val useSurfaceStyle = applyGlobalSurfaceStyle && surfaceConfig.isDetailsStyleActive()
 	AlertDialog(
 		onDismissRequest = onDismiss,
+		containerColor = if (useSurfaceStyle) {
+			surfaceConfig.detailsOverlayContainerColor(
+				baseColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+				darkTheme = darkTheme,
+				accent = MaterialTheme.colorScheme.primary,
+				minSolidAlpha = 0.72f,
+			)
+		} else {
+			MaterialTheme.colorScheme.surfaceContainerHigh
+		},
 		title = { Text(stringResource(R.string.chapter_personal_note_title)) },
 		text = {
 			Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {

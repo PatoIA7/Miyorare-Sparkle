@@ -69,8 +69,11 @@ import coil3.compose.AsyncImage
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
+import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
+import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.settings.compose.rememberBooleanPref
 import org.koitharu.kotatsu.core.util.FileSize
@@ -344,6 +347,32 @@ private fun GenreGlassSection(content: @Composable ColumnScope.() -> Unit) {
 			},
 		),
 	)
+
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val hazeState = LocalHazeState.current
+	if (surfaceConfig.isDetailsStyleActive()) {
+		Box(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(horizontal = SCREEN_PADDING, vertical = 4.dp)
+				.clip(shape)
+				.surfaceStyleFinish(
+					config = surfaceConfig,
+					baseColor = neutralBase,
+					shape = shape,
+					darkTheme = !lightSurface,
+					accent = palette.primary,
+					isFloatingNavBar = false,
+					hazeState = hazeState,
+				),
+		) {
+			Column(
+				modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+				content = content,
+			)
+		}
+		return
+	}
 
 	Box(
 		modifier = Modifier

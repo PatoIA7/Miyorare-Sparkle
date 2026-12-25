@@ -67,6 +67,7 @@ import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.MiyorareHeaderShapeDrawable
+import org.koitharu.kotatsu.core.ui.createSurfaceDrawable
 import org.koitharu.kotatsu.core.ui.miyorareViewPalette
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 import org.koitharu.kotatsu.core.ui.util.MenuInvalidator
@@ -134,6 +135,7 @@ class DetailsExpressiveActivity :
 	private val chapterOptionsInitialTab = mutableStateOf(ChapterOptionsTab.FILTER)
 	private val notesPreferences by lazy { getSharedPreferences(NOTES_PREFERENCES, Context.MODE_PRIVATE) }
 	private var isDarkTheme = false
+	private var currentDetailsMaterial = mutableStateOf<MangaDetailsMaterial?>(null)
 	private var pendingPrivateFavourite: Manga? = null
 	private var exhentaiDeleteDialog: androidx.appcompat.app.AlertDialog? = null
 
@@ -635,7 +637,10 @@ class DetailsExpressiveActivity :
 				}
 				MangaDetailsMaterialTheme(visualStyle ?: MangaDetailsVisualStyle.CLASSIC) {
 					val material = LocalMangaDetailsMaterial.current
-					SideEffect { viewBinding.appbar.showDetailsMaterial(material) }
+					SideEffect {
+						currentDetailsMaterial.value = material
+						viewBinding.appbar.showDetailsMaterial(material)
+					}
 					if (visualStyle == null) {
 						LoadingHero()
 						return@MangaDetailsMaterialTheme
@@ -726,6 +731,7 @@ class DetailsExpressiveActivity :
 						saving = personalSaving,
 						onDismiss = viewModel::dismissChapterPersonalEditor,
 						onSave = viewModel::saveChapterPersonal,
+						applyGlobalSurfaceStyle = currentDetailsMaterial.value == null,
 					)
 				}
 				if (chapterOptionsVisible.value) {
@@ -749,6 +755,7 @@ class DetailsExpressiveActivity :
 						onTitleModeChange = viewModel::setChapterTitleMode,
 						onGridChange = viewModel::setChaptersGridView,
 						onGroupingChange = viewModel::setChapterGroupingMode,
+						applyGlobalSurfaceStyle = currentDetailsMaterial.value == null,
 					)
 				}
 			}
@@ -917,6 +924,20 @@ class DetailsExpressiveActivity :
 			}
 		}
 		dialog.show()
+		val surfaceConfig = org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.fromPreferences(this)
+		if (currentDetailsMaterial.value == null && surfaceConfig.isDetailsStyleActive()) {
+			val baseColor = getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh)
+			val accentColor = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+			dialog.window?.setBackgroundDrawable(
+				surfaceConfig.createSurfaceDrawable(
+					baseColor = baseColor,
+					cornerRadiusPx = 28f * resources.displayMetrics.density,
+					darkTheme = isDarkTheme,
+					strokeWidthPx = (1f * resources.displayMetrics.density).toInt().coerceAtLeast(1),
+					accentColor = accentColor,
+				),
+			)
+		}
 		input.requestFocus()
 		dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE)
 	}
