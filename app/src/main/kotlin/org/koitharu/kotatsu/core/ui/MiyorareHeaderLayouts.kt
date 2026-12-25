@@ -121,6 +121,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	private val bgLocation = IntArray(2)
 	private val headerLocation = IntArray(2)
 	private var glassHostAppBar: AppBarLayout? = null
+	private var isDetachingFromWindow = false
 	private val appBarLayoutChangeListener = View.OnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
 		val appBar = view as? AppBarLayout ?: return@OnLayoutChangeListener
 		if (appBar === glassHostAppBar && glassBackdropView.parent === appBar) {
@@ -367,6 +368,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		} ?: AppBarLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0).apply {
 			scrollFlags = currentScrollFlags
 		}
+		glassBackdropView.visibility = View.VISIBLE
 		if (glassBackdropView.parent !== targetAppBar) {
 			(glassBackdropView.parent as? ViewGroup)?.removeView(glassBackdropView)
 			targetAppBar.addView(glassBackdropView, 0, backdropParams)
@@ -381,14 +383,26 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		}
 	}
 
-	private fun detachGlassBackdrop() {
-		glassHostAppBar?.let { host ->
-			host.removeOnLayoutChangeListener(appBarLayoutChangeListener)
-			if (glassBackdropView.parent === host) {
-				host.removeView(glassBackdropView)
+	internal fun prepareForDetachFromAppBar() {
+		detachGlassBackdrop()
+	}
+
+	private fun detachGlassBackdrop(fromDetach: Boolean = false) {
+		val host = glassHostAppBar ?: return
+		host.removeOnLayoutChangeListener(appBarLayoutChangeListener)
+		glassHostAppBar = null
+		if (glassBackdropView.parent === host) {
+			if (fromDetach) {
+				glassBackdropView.visibility = View.GONE
+				host.post {
+					if (glassBackdropView.parent === host && glassHostAppBar !== host) {
+						(glassBackdropView.parent as? ViewGroup)?.removeView(glassBackdropView)
+					}
+				}
+			} else {
+				(glassBackdropView.parent as? ViewGroup)?.removeView(glassBackdropView)
 			}
 		}
-		glassHostAppBar = null
 	}
 
 	private fun attachBackdropSources() {
@@ -496,12 +510,17 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	}
 
 	override fun onDetachedFromWindow() {
-		surfacePrefs.unregisterOnSharedPreferenceChangeListener(surfacePrefListener)
-		detachBackdropSources()
-		detachGlassBackdrop()
-		stopTitleMotion()
-		headingControls.detach()
-		restoreGlobalAppBarChrome()
+		isDetachingFromWindow = true
+		try {
+			surfacePrefs.unregisterOnSharedPreferenceChangeListener(surfacePrefListener)
+			detachBackdropSources()
+			detachGlassBackdrop(fromDetach = true)
+			stopTitleMotion()
+			headingControls.detach()
+			restoreGlobalAppBarChrome()
+		} finally {
+			isDetachingFromWindow = false
+		}
 		super.onDetachedFromWindow()
 	}
 
@@ -1260,7 +1279,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 	}
 
 	private fun restoreGlobalAppBarChrome() {
-		detachGlassBackdrop()
+		detachGlassBackdrop(fromDetach = isDetachingFromWindow)
 		decoratedAppBar?.background = originalAppBarBackground
 		decoratedSearchBar?.apply {
 			backgroundTintList = originalSearchBackgroundTint

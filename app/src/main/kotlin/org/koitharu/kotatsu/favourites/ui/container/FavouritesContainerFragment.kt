@@ -1304,13 +1304,15 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		val appBar = (activity as? AppBarOwner)?.appBar ?: return
 		if (header.parent !== appBar) {
 			(header.parent as? ViewGroup)?.removeView(header)
-			appBar.addView(
-				header,
-				AppBarLayout.LayoutParams(
-					AppBarLayout.LayoutParams.MATCH_PARENT,
-					AppBarLayout.LayoutParams.WRAP_CONTENT,
-				),
-			)
+			if (header.parent == null) {
+				appBar.addView(
+					header,
+					AppBarLayout.LayoutParams(
+						AppBarLayout.LayoutParams.MATCH_PARENT,
+						AppBarLayout.LayoutParams.WRAP_CONTENT,
+					),
+				)
+			}
 		}
 		// The Modern landscape heading lives in MainActivity, unlike the inline title.
 		// Keep its existing Private Favourites entry point while this fragment owns the app bar.
@@ -1363,10 +1365,15 @@ class FavouritesContainerFragment : BaseFragment<FragmentFavouritesContainerBind
 		(activity as? AppBarOwner)?.appBar?.findViewById<View>(R.id.text_landscape_favourites_title)
 			?.setOnClickListener(null)
 		restoreHostAppBarScrollMode()
-		val header = binding.layoutCategoryHeader
-		if (header.parent === binding.layoutContent) return
+		val header: View? = binding.layoutCategoryHeader
+		val content: ViewGroup? = binding.layoutContent
+		if (header == null || content == null) return
+		(header as? org.koitharu.kotatsu.core.ui.MiyorareFavouritesHeaderLayout)?.prepareForDetachFromAppBar()
+		if (header.parent === content) return
 		(header.parent as? ViewGroup)?.removeView(header)
-		binding.layoutContent.addView(header, 0)
+		if (header.parent == null) {
+			content.addView(header, 0)
+		}
 	}
 
 	companion object {
