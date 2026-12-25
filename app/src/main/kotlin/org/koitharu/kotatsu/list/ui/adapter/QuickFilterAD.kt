@@ -19,10 +19,16 @@ import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.MiyorareAppearance
 import org.koitharu.kotatsu.core.prefs.MiyorareDesignStyle
+import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
+import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.ui.MiyorareFavouritesVisualSpec
 import org.koitharu.kotatsu.core.ui.MiyorareNeonGlassColors
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
+import org.koitharu.kotatsu.core.ui.SurfaceStyleStore
+import org.koitharu.kotatsu.core.ui.activeGlassContentColorInt
+import org.koitharu.kotatsu.core.ui.activeGlassFillColorInt
 import org.koitharu.kotatsu.core.ui.dynamicContentColorInt
+import org.koitharu.kotatsu.core.ui.luminousAccentOrWhiteInt
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.neonGlass
 import org.koitharu.kotatsu.core.ui.widgets.ChipsView
@@ -126,29 +132,74 @@ private fun ChipsView.applyMiyorareFavouritesQuickFilterStyle(
 	val glass = if (normalNeon) context.miyorareViewPaletteFromPreferences()?.neonGlass() else null
 	val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
 		Configuration.UI_MODE_NIGHT_YES
+	val surfaceConfig = SurfaceStyleStore.current(context)
+	val effectiveStyle = if (surfaceConfig.applyScope == SurfaceApplyScope.FLOATING_ONLY) {
+		SurfaceStyle.SOLID
+	} else {
+		surfaceConfig.entireUi.style
+	}
+	val isLuminous = effectiveStyle == SurfaceStyle.LUMINOUS_GLASS
+	val isLiquid = effectiveStyle == SurfaceStyle.LIQUID_GLASS
 	val controlHeight = (if (normalNeon) MiyorareFavouritesVisualSpec.QUICK_FILTER_HEIGHT_DP else 32f) * density
-	val controlRadius = (if (normalNeon) MiyorareFavouritesVisualSpec.QUICK_FILTER_RADIUS_DP else 16f) * density
+	val pillRadius = controlHeight / 2f
 	val iconSize = (if (normalNeon) MiyorareFavouritesVisualSpec.QUICK_FILTER_ICON_DP else 16f) * density
 	val horizontalPadding = (if (normalNeon) MiyorareFavouritesVisualSpec.QUICK_FILTER_HORIZONTAL_PADDING_DP else 8f) * density
 	val textPadding = (if (normalNeon) MiyorareFavouritesVisualSpec.QUICK_FILTER_TEXT_GAP_DP else 3.5f) * density
+	val strokePx = ((if (isLuminous) 1.0f else 1.15f) * density).coerceAtLeast(1f)
 
 	chipSpacingHorizontal = ((if (normalNeon) MiyorareFavouritesVisualSpec.QUICK_FILTER_GAP_DP else 5f) * density).toInt()
 	children.forEachIndexed { index, child ->
 		val chip = child as? Chip ?: return@forEachIndexed
 		val selected = chip.isChecked
 		val container = when {
-			selected -> primary
-			darkTheme -> Color.parseColor("#1A1A1A")
-			else -> surface
+			selected -> activeGlassFillColorInt(primary, darkTheme, effectiveStyle)
+			isLuminous -> if (darkTheme) {
+				ColorUtils.setAlphaComponent(Color.WHITE, 26)
+			} else {
+				ColorUtils.setAlphaComponent(Color.WHITE, 90)
+			}
+			isLiquid -> if (darkTheme) {
+				ColorUtils.setAlphaComponent(Color.WHITE, 24)
+			} else {
+				ColorUtils.setAlphaComponent(surfaceHigh, 130)
+			}
+			darkTheme -> Color.parseColor("#24242A")
+			else -> ColorUtils.blendARGB(surface, surfaceHigh, 0.45f)
+		}
+		val strokeColor = when {
+			selected && isLuminous -> ColorUtils.setAlphaComponent(
+				luminousAccentOrWhiteInt(primary),
+				if (darkTheme) 140 else 120,
+			)
+			selected && isLiquid -> ColorUtils.setAlphaComponent(
+				Color.WHITE,
+				if (darkTheme) 110 else 150,
+			)
+			selected -> ColorUtils.setAlphaComponent(
+				Color.WHITE,
+				if (darkTheme) 64 else 40,
+			)
+			isLuminous -> ColorUtils.setAlphaComponent(
+				luminousAccentOrWhiteInt(primary),
+				if (darkTheme) 92 else 82,
+			)
+			isLiquid -> ColorUtils.setAlphaComponent(
+				if (darkTheme) Color.WHITE else outline,
+				if (darkTheme) 66 else 120,
+			)
+			else -> ColorUtils.setAlphaComponent(
+				if (darkTheme) Color.WHITE else outline,
+				if (darkTheme) 44 else 110,
+			)
 		}
 		val contentColor = when {
-			selected -> dynamicContentColorInt(container)
-			darkTheme -> Color.parseColor("#E6E6E6")
-			else -> onSurfaceVariant
+			selected -> activeGlassContentColorInt(primary, darkTheme, effectiveStyle)
+			darkTheme -> Color.parseColor("#F0F0F2")
+			else -> onSurface
 		}
 
 		chip.chipMinHeight = controlHeight
-		chip.chipCornerRadius = controlRadius
+		chip.chipCornerRadius = pillRadius
 		chip.chipIconSize = iconSize
 		chip.closeIconSize = iconSize
 		chip.chipStartPadding = horizontalPadding
@@ -160,8 +211,8 @@ private fun ChipsView.applyMiyorareFavouritesQuickFilterStyle(
 			if (normalNeon) MiyorareFavouritesVisualSpec.QUICK_FILTER_TEXT_SP else 13f,
 		)
 		chip.chipBackgroundColor = ColorStateList.valueOf(container)
-		chip.chipStrokeWidth = 0f
-		chip.chipStrokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+		chip.chipStrokeWidth = strokePx
+		chip.chipStrokeColor = ColorStateList.valueOf(strokeColor)
 		chip.foreground = null
 		chip.setTextColor(contentColor)
 		chip.tintInlineCounters(contentColor)
