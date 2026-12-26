@@ -117,7 +117,7 @@ internal fun DescriptionCard(
 	val material = LocalMangaDetailsMaterial.current
 	val surfaceConfig = LocalSurfaceStyleConfig.current
 	val applyPilotGlass = material == null && surfaceConfig.appliesToDetailsUi()
-	val actionColor = accent
+	val actionColor = MaterialTheme.colorScheme.onSurface
 
 	val cardBody: @Composable ColumnScope.() -> Unit = {
 		val locale = details?.getLocale()
@@ -135,7 +135,7 @@ internal fun DescriptionCard(
 			locale?.let {
 				Pill(
 					text = it.getDisplayLanguage(it).replaceFirstChar { ch -> ch.titlecase(it) },
-					accent = accent,
+					accent = actionColor,
 					highlighted = true,
 				) {
 					Icon(

@@ -61,7 +61,7 @@ internal fun InlineChapterRangeHeader(
 				modifier = Modifier.weight(1f))
 			Column(modifier = Modifier.width(96.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 				Text(stringResource(R.string.chapter_range_read_progress, read, range.totalCount),
-					style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+					style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f))
 				LinearProgressIndicator(progress = { read.toFloat() / range.totalCount }, color = accent,
 					modifier = Modifier.fillMaxWidth().height(3.dp))
 			}

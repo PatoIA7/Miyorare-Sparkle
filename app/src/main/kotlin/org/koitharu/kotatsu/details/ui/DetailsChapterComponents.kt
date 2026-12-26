@@ -641,7 +641,7 @@ private fun CreatorMetaText(
 				text = creatorText,
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.Medium,
-				color = accent,
+				color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
 				textAlign = androidx.compose.ui.text.style.TextAlign.Center,
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
@@ -651,7 +651,7 @@ private fun CreatorMetaText(
 				text = creatorText,
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.Medium,
-				color = accent,
+				color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
 				maxLines = if (compactExpanded) Int.MAX_VALUE else 1,
 				overflow = TextOverflow.Ellipsis,
 				onTextLayout = { if (!compactExpanded) onOverflowChanged(it.hasVisualOverflow) },
@@ -1062,7 +1062,7 @@ internal fun InlineChapterHeader(
 			ChapterHeaderTitle(title, prediction, Modifier.weight(1f), estimatedTimeText, onPredictionClick)
 			Text(
 				text = stringResource(R.string.manage),
-				color = toolbarAccent,
+				color = MaterialTheme.colorScheme.onSurface,
 				fontWeight = FontWeight.SemiBold,
 				maxLines = 1,
 				modifier = manageBackground
