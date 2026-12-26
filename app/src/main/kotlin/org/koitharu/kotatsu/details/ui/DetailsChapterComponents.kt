@@ -47,6 +47,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
@@ -727,7 +728,7 @@ internal fun PrimaryDetailsActions(
 				Icon(
 					painter = painterResource(if (isFavourite) R.drawable.ic_heart else R.drawable.ic_heart_outline),
 					contentDescription = null,
-					tint = accent,
+					tint = if (isFavourite) accent else MaterialTheme.colorScheme.onSurface,
 					modifier = Modifier.size(20.dp),
 				)
 				Spacer(Modifier.width(8.dp))
@@ -1359,7 +1360,7 @@ internal fun InlineChapterCard(
 		container
 	}
 	val rowColor = if (highlightAlpha > 0f) {
-		lerp(baseRowColor, accent.copy(alpha = 0.28f), highlightAlpha)
+		Color(0xFFFFC107).copy(alpha = 0.18f * highlightAlpha).compositeOver(baseRowColor)
 	} else {
 		baseRowColor
 	}
@@ -1368,7 +1369,7 @@ internal fun InlineChapterCard(
 	val border = if (isSelected) {
 		BorderStroke(2.dp, accent)
 	} else if (highlightAlpha > 0f) {
-		BorderStroke(1.5.dp, accent.copy(alpha = (0.35f + 0.55f * highlightAlpha).coerceIn(0f, 1f)))
+		BorderStroke(1.5.dp, Color(0xFFFFC107).copy(alpha = (0.35f + 0.55f * highlightAlpha).coerceIn(0f, 1f)))
 	} else if (palette.isModern) {
 		BorderStroke(
 			if (item.isCurrent) 1.dp else if (visualEffectLevel == VisualEffectLevel.FULL) 0.75.dp else 0.5.dp,
@@ -1513,7 +1514,7 @@ internal fun InlineChapterCard(
 						Icon(
 							painter = painterResource(R.drawable.ic_export_notes),
 							contentDescription = stringResource(R.string.chapter_personal_view_note),
-							tint = accent,
+							tint = MaterialTheme.colorScheme.onSurface,
 							modifier = Modifier.size(16.dp),
 						)
 					}
@@ -1530,12 +1531,12 @@ internal fun InlineChapterCard(
 				) {
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
 						personal.ratingText?.let { rating ->
-							Text(rating, style = MaterialTheme.typography.bodySmall, color = accent, maxLines = 1)
+							Text(rating, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
 						}
 						Icon(
 							painter = painterResource(R.drawable.ic_star_rate),
 							contentDescription = stringResource(R.string.chapter_personal_edit),
-							tint = if (personal.isRated) accent else secondaryColor,
+							tint = if (personal.isRated) Color(0xFFFFC107) else secondaryColor,
 							modifier = Modifier.size(20.dp),
 						)
 					}

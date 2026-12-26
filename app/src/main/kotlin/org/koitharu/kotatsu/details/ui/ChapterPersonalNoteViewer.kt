@@ -44,7 +44,7 @@ internal fun ChapterPersonalNoteViewer(
 			baseColor = MaterialTheme.colorScheme.surfaceContainerHigh,
 			darkTheme = darkTheme,
 			accent = MaterialTheme.colorScheme.primary,
-			minSolidAlpha = 0.84f,
+			minSolidAlpha = 0.92f,
 			hasScrim = true,
 		)
 		val border = surfaceConfig.detailsOverlayBorder(
@@ -76,7 +76,9 @@ internal fun ChapterPersonalNoteViewer(
 						modifier = Modifier.fillMaxWidth(),
 						horizontalArrangement = Arrangement.End,
 					) {
-						TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+						TextButton(onClick = onDismiss) {
+							Text(stringResource(R.string.close), color = MaterialTheme.colorScheme.onSurface)
+						}
 					}
 				}
 			}
@@ -88,7 +90,9 @@ internal fun ChapterPersonalNoteViewer(
 			title = { Text(titleText) },
 			text = { bodyContent() },
 			confirmButton = {
-				TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+				TextButton(onClick = onDismiss) {
+					Text(stringResource(R.string.close), color = MaterialTheme.colorScheme.onSurface)
+				}
 			},
 		)
 	}

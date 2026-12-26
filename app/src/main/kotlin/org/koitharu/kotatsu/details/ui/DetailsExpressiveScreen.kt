@@ -1187,16 +1187,22 @@ internal fun NoteCard(
 					chapterNotes.averageRating?.let { average ->
 						Surface(
 							shape = RoundedCornerShape(8.dp),
-							color = accent.copy(alpha = 0.14f),
-							border = BorderStroke(0.75.dp, accent.copy(alpha = 0.30f)),
+							color = Color(0xFFFFC107).copy(alpha = 0.14f),
+							border = BorderStroke(0.75.dp, Color(0xFFFFC107).copy(alpha = 0.30f)),
 						) {
 							Text(
-								text = "★ ${String.format(locale, "%.1f", average)}",
+								text = androidx.compose.ui.text.buildAnnotatedString {
+									pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFFFC107)))
+									append("★")
+									pop()
+									pushStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurface))
+									append(" ${String.format(locale, "%.1f", average)}")
+									pop()
+								},
 								style = MaterialTheme.typography.labelSmall.copy(
 									fontSize = 11.sp,
 									fontWeight = FontWeight.SemiBold,
 								),
-								color = accent,
 								maxLines = 1,
 								modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
 							)
@@ -1427,13 +1433,19 @@ private fun ChapterNoteCapsule(
 				)
 				if (rating != null) {
 					Text(
-						text = "${rating}★",
+						text = androidx.compose.ui.text.buildAnnotatedString {
+							pushStyle(androidx.compose.ui.text.SpanStyle(color = scheme.onSurface))
+							append("$rating")
+							pop()
+							pushStyle(androidx.compose.ui.text.SpanStyle(color = Color(0xFFFFC107)))
+							append("★")
+							pop()
+						},
 						style = MaterialTheme.typography.labelSmall.copy(
 							fontSize = 10.sp,
 							lineHeight = 12.sp,
 							fontWeight = FontWeight.Bold,
 						),
-						color = accent,
 						maxLines = 1,
 					)
 				}
