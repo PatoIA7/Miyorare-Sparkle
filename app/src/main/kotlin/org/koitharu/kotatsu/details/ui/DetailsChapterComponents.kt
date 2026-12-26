@@ -1511,7 +1511,7 @@ internal fun InlineChapterCard(
 					Text(
 						text = description,
 						style = MaterialTheme.typography.bodySmall,
-						color = secondaryColor,
+						color = if (subtitleOverride != null) MaterialTheme.colorScheme.onSurfaceVariant else secondaryColor,
 						maxLines = 1,
 						overflow = TextOverflow.Ellipsis,
 					)

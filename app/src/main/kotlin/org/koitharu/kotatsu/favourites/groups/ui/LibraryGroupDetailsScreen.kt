@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.favourites.groups.ui
 
+import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -805,6 +806,40 @@ private fun GroupExpressiveContent(
 						)
 					}
 					Spacer(Modifier.weight(1f))
+					IconButton(
+						onClick = {
+							onDownloadAllChapters(baseUnifiedRows.map { it.member to it.chapter })
+						},
+					) {
+						Icon(
+							painter = painterResource(R.drawable.ic_download),
+							contentDescription = stringResource(R.string.download),
+							tint = scheme.onSurface,
+						)
+					}
+					IconButton(
+						onClick = {
+							val shareText = buildString {
+								append(group.title)
+								group.description?.trim()?.takeIf { it.isNotEmpty() }?.let {
+									append("\n\n")
+									append(it)
+								}
+							}
+							val sendIntent = Intent(Intent.ACTION_SEND).apply {
+								type = "text/plain"
+								putExtra(Intent.EXTRA_SUBJECT, group.title)
+								putExtra(Intent.EXTRA_TEXT, shareText)
+							}
+							context.startActivity(Intent.createChooser(sendIntent, group.title))
+						},
+					) {
+						Icon(
+							painter = painterResource(R.drawable.ic_share),
+							contentDescription = stringResource(R.string.share),
+							tint = scheme.onSurface,
+						)
+					}
 					Box {
 						IconButton(onClick = { topMenuExpanded = true }) {
 							Icon(
