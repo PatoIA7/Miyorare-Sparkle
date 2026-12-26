@@ -83,15 +83,15 @@ fun View.showMiyorareGlassMenu(
     val selectedColor = palette?.primary ?: contentColor
     val fill = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(dp(8), dp(10), dp(8), dp(10))
-        background = context.createMiyorareOverlayBackground()
+        setPadding(dp(6), dp(6), dp(6), dp(6))
+        background = context.createMiyorareOverlayBackground(radiusDp = 17f)
     }
 
     entries.forEach { entry ->
         val row = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(54)
+            minimumHeight = dp(42)
             setPadding(dp(10), 0, dp(10), 0)
             isEnabled = entry.enabled
             alpha = if (entry.enabled) 1f else 0.48f
@@ -104,44 +104,52 @@ fun View.showMiyorareGlassMenu(
             val button = MaterialButton(context).apply {
                 iconTint = ColorStateList.valueOf(if (entry.checked) selectedColor else mutedColor)
                 setIcon(icon)
-                iconSize = dp(24)
-                minimumWidth = dp(38)
-                minimumHeight = dp(38)
+                iconSize = dp(19)
+                minimumWidth = dp(24)
+                minimumHeight = dp(24)
                 setPadding(0, 0, 0, 0)
+                insetTop = 0
+                insetBottom = 0
                 backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
                 isClickable = false
                 isFocusable = false
             }
-            row.addView(button, LinearLayout.LayoutParams(dp(42), dp(42)))
+            row.addView(button, LinearLayout.LayoutParams(dp(24), dp(24)))
         }
         val title = TextView(context).apply {
             text = entry.title
-            textSize = 18f
+            textSize = 13.5f
             setTextColor(if (entry.checked) selectedColor else contentColor)
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), 0, dp(8), 0)
-            maxLines = 2
+            setPadding(if (entry.icon != null) dp(10) else dp(2), 0, dp(6), 0)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
         }
-        row.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+        row.addView(title, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         if (entry.checkable) {
             val check = TextView(context).apply {
                 text = if (entry.checked) "✓" else "○"
-                textSize = if (entry.checked) 22f else 20f
+                textSize = if (entry.checked) 15f else 14f
                 setTextColor(if (entry.checked) selectedColor else mutedColor)
                 gravity = Gravity.CENTER
             }
-            row.addView(check, LinearLayout.LayoutParams(dp(34), ViewGroup.LayoutParams.MATCH_PARENT))
+            row.addView(check, LinearLayout.LayoutParams(dp(22), ViewGroup.LayoutParams.MATCH_PARENT))
         }
         fill.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
 
-    val maxWidth = minOf((resources.displayMetrics.widthPixels * 0.82f).roundToInt(), dp(360))
+    val maxWidth = minOf((resources.displayMetrics.widthPixels * 0.58f).roundToInt(), dp(220))
+    fill.measure(
+        View.MeasureSpec.makeMeasureSpec(maxWidth, View.MeasureSpec.AT_MOST),
+        View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+    )
+    val popupWidth = fill.measuredWidth.coerceIn(dp(180).coerceAtMost(maxWidth), maxWidth)
     val scroll = ScrollView(context).apply {
         isFillViewport = false
         clipToPadding = false
-        addView(fill, ViewGroup.LayoutParams(maxWidth, ViewGroup.LayoutParams.WRAP_CONTENT))
+        addView(fill, ViewGroup.LayoutParams(popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT))
     }
-    val popup = PopupWindow(scroll, maxWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+    val popup = PopupWindow(scroll, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
         setBackgroundDrawable(null)
         isOutsideTouchable = true
         elevation = 0f
@@ -160,13 +168,24 @@ fun View.showMiyorareGlassMenu(
     }
 
     when (placement) {
-        MiyorarePopupPlacement.DROPDOWN_END -> popup.showAsDropDown(this, width - maxWidth, dp(6), Gravity.NO_GRAVITY)
-        MiyorarePopupPlacement.TOP_END -> popup.showAtLocation(
-            rootView,
-            Gravity.TOP or Gravity.END,
-            dp(20),
-            dp(72),
-        )
+        MiyorarePopupPlacement.DROPDOWN_END -> popup.showAsDropDown(this, width - popupWidth, dp(4), Gravity.NO_GRAVITY)
+        MiyorarePopupPlacement.TOP_END -> {
+            val statusBarTop = androidx.core.view.ViewCompat.getRootWindowInsets(this)
+                ?.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars())?.top ?: 0
+            val actionBarHeight = android.util.TypedValue().let { tv ->
+                if (context.theme.resolveAttribute(android.R.attr.actionBarSize, tv, true)) {
+                    android.util.TypedValue.complexToDimensionPixelSize(tv.data, resources.displayMetrics)
+                } else {
+                    dp(56)
+                }
+            }
+            popup.showAtLocation(
+                rootView,
+                Gravity.TOP or Gravity.END,
+                dp(10),
+                statusBarTop + actionBarHeight,
+            )
+        }
     }
 
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
