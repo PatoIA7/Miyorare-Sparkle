@@ -36,6 +36,10 @@ import org.koitharu.kotatsu.core.ui.neonGlass
 import org.koitharu.kotatsu.core.ui.normalFavouritesSelectedFill
 import org.koitharu.kotatsu.core.ui.normalFavouritesControlAccent
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
+import androidx.compose.ui.unit.dp
+import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
+import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
+import org.koitharu.kotatsu.details.ui.isDetailsStyleActive
 import org.koitharu.kotatsu.favourites.data.*
 import org.koitharu.kotatsu.favourites.domain.FavouriteContentType
 import kotlin.math.roundToInt
@@ -43,14 +47,45 @@ import kotlin.math.roundToInt
 @Composable
 fun CategorySetSelector(
 	sets: List<FavouriteCategorySetEntity>, active: FavouriteCategorySetEntity?, enabled: Boolean = true,
+	applyDetailsSurfaceStyle: Boolean = false,
 	onSelect: (FavouriteCategorySetEntity) -> Unit, onManage: (Boolean) -> Unit,
 ) {
 	var expanded by remember { mutableStateOf(false) }
+	val surfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
+	val bg = androidx.compose.material3.MaterialTheme.colorScheme.background
+	val darkTheme = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) <= 0.5f
+	val useSurfaceStyle = applyDetailsSurfaceStyle && surfaceConfig.isDetailsStyleActive()
+	val menuColor = if (useSurfaceStyle) {
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer,
+			darkTheme = darkTheme,
+			accent = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+			minSolidAlpha = 0.84f,
+			hasScrim = false,
+		)
+	} else {
+		androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer
+	}
+	val menuBorder = if (useSurfaceStyle) {
+		surfaceConfig.detailsOverlayBorder(
+			darkTheme = darkTheme,
+			accent = androidx.compose.material3.MaterialTheme.colorScheme.primary,
+		)
+	} else {
+		null
+	}
 	Box {
 		TextButton(onClick = { expanded = true }, enabled = enabled && active != null) {
 			Text(stringResource(R.string.category_set_selector, active?.title.orEmpty()))
 		}
-		DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+		DropdownMenu(
+			expanded = expanded,
+			onDismissRequest = { expanded = false },
+			tonalElevation = if (useSurfaceStyle) 0.dp else 3.dp,
+			shadowElevation = if (useSurfaceStyle && surfaceConfig.entireUi.isGlass) 2.dp else 3.dp,
+			containerColor = menuColor,
+			border = menuBorder,
+		) {
 			for (set in sets) DropdownMenuItem(
 				text = { Text(set.title) },
 				modifier = Modifier.semantics { selected = set.setId == active?.setId },

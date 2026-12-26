@@ -67,10 +67,14 @@ import dagger.hilt.android.AndroidEntryPoint
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.ComposeAlertDialogFragment
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.joinToStringWithLimit
 import org.koitharu.kotatsu.core.util.ext.mangaExtra
 import org.koitharu.kotatsu.core.util.ext.observeEvent
+import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
+import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
+import org.koitharu.kotatsu.details.ui.isDetailsStyleActive
 import org.koitharu.kotatsu.favourites.ui.sets.CategorySetSelector
 import org.koitharu.kotatsu.favourites.ui.sets.showCategorySets
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
@@ -116,6 +120,30 @@ class FavoriteDialog : ComposeAlertDialogFragment() {
 		val query by viewModel.searchQuery.collectAsState()
 		val title = remember { viewModel.manga.joinToStringWithLimit(context, 92) { it.title } }
 		var showHeader by rememberSaveable { mutableStateOf(false) }
+		val applyDetailsSurfaceStyle = remember { arguments?.getBoolean(EXTRA_APPLY_DETAILS_SURFACE_STYLE, false) == true }
+		val surfaceConfig = LocalSurfaceStyleConfig.current
+		val bg = MaterialTheme.colorScheme.background
+		val darkTheme = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) <= 0.5f
+		val useSurfaceStyle = applyDetailsSurfaceStyle && surfaceConfig.isDetailsStyleActive()
+		val dialogContainerColor = if (useSurfaceStyle) {
+			surfaceConfig.detailsOverlayContainerColor(
+				baseColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+				darkTheme = darkTheme,
+				accent = MaterialTheme.colorScheme.primary,
+				minSolidAlpha = 0.84f,
+				hasScrim = true,
+			)
+		} else {
+			MaterialTheme.colorScheme.surfaceContainerHigh
+		}
+		val dialogBorder = if (useSurfaceStyle) {
+			surfaceConfig.detailsOverlayBorder(
+				darkTheme = darkTheme,
+				accent = MaterialTheme.colorScheme.primary,
+			)
+		} else {
+			null
+		}
 
 		Box(
 			modifier = Modifier.fillMaxWidth().padding(horizontal = DIALOG_OUTER_PADDING.dp),
@@ -123,8 +151,10 @@ class FavoriteDialog : ComposeAlertDialogFragment() {
 		) {
 			Surface(
 				shape = RoundedCornerShape(28.dp),
-				color = MaterialTheme.colorScheme.surfaceContainerHigh,
-				tonalElevation = 6.dp,
+				color = dialogContainerColor,
+				contentColor = MaterialTheme.colorScheme.onSurface,
+				border = dialogBorder,
+				tonalElevation = if (useSurfaceStyle) 0.dp else 6.dp,
 				modifier = Modifier.fillMaxWidth().widthIn(max = 760.dp),
 			) {
 				Column(modifier = Modifier.padding(DIALOG_INNER_PADDING.dp)) {
@@ -134,7 +164,13 @@ class FavoriteDialog : ComposeAlertDialogFragment() {
 						MangaHeader(title)
 						Spacer(Modifier.height(HEADER_CONTENT_GAP.dp))
 					}
-					CategorySetSelector(sets, activeSet, !isSaving, viewModel::selectSet) { create ->
+					CategorySetSelector(
+						sets = sets,
+						active = activeSet,
+						enabled = !isSaving,
+						applyDetailsSurfaceStyle = applyDetailsSurfaceStyle,
+						onSelect = viewModel::selectSet,
+					) { create ->
 						viewModel.prepareCategoryManagement()
 						showCategorySets(parentFragmentManager, viewModel.favouriteSpace, create, viewModel.contentType)
 					}
@@ -408,9 +444,35 @@ class FavoriteDialog : ComposeAlertDialogFragment() {
 					)
 				}
 			}
+			val applyDetailsSurfaceStyle = remember { arguments?.getBoolean(EXTRA_APPLY_DETAILS_SURFACE_STYLE, false) == true }
+			val surfaceConfig = LocalSurfaceStyleConfig.current
+			val bg = MaterialTheme.colorScheme.background
+			val darkTheme = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) <= 0.5f
+			val useSurfaceStyle = applyDetailsSurfaceStyle && surfaceConfig.isDetailsStyleActive()
 			DropdownMenu(
 				expanded = showFullTitle,
 				onDismissRequest = { showFullTitle = false },
+				tonalElevation = if (useSurfaceStyle) 0.dp else 3.dp,
+				shadowElevation = if (useSurfaceStyle && surfaceConfig.entireUi.isGlass) 2.dp else 3.dp,
+				containerColor = if (useSurfaceStyle) {
+					surfaceConfig.detailsOverlayContainerColor(
+						baseColor = MaterialTheme.colorScheme.surfaceContainer,
+						darkTheme = darkTheme,
+						accent = MaterialTheme.colorScheme.primary,
+						minSolidAlpha = 0.84f,
+						hasScrim = false,
+					)
+				} else {
+					MaterialTheme.colorScheme.surfaceContainer
+				},
+				border = if (useSurfaceStyle) {
+					surfaceConfig.detailsOverlayBorder(
+						darkTheme = darkTheme,
+						accent = MaterialTheme.colorScheme.primary,
+					)
+				} else {
+					null
+				},
 			) {
 				Text(
 					text = item.category.title,
@@ -432,21 +494,22 @@ class FavoriteDialog : ComposeAlertDialogFragment() {
 		return if (categoryCount > withoutDots) capacity(availableHeightDp - PAGE_INDICATOR_HEIGHT) else withoutDots
 	}
 
-	private companion object {
-		const val SINGLE_COLUMN_LIMIT = 10
-		const val PAGE_SIZE = 20
-		const val MIN_ROWS_PER_PAGE = 1
-		const val MAX_ROWS_PER_PAGE = 10
-		const val PAGE_INDICATOR_HEIGHT = 16
-		const val DIALOG_OUTER_PADDING = 8
-		const val DIALOG_INNER_PADDING = 14
-		const val HEADER_CONTENT_GAP = 10
-		const val CATEGORY_ROW_HEIGHT = 44
-		const val CATEGORY_CORNER_RADIUS = 10
-		const val CATEGORY_ROW_GAP = 6
-		const val CATEGORY_COLUMN_GAP = 8
-		const val CATEGORY_HORIZONTAL_PADDING = 8
-		const val CATEGORY_CHECKBOX_SIZE = 32
-		const val CATEGORY_CHECKBOX_TEXT_GAP = 4
+	companion object {
+		const val EXTRA_APPLY_DETAILS_SURFACE_STYLE = "apply_details_surface_style"
+		private const val SINGLE_COLUMN_LIMIT = 10
+		private const val PAGE_SIZE = 20
+		private const val MIN_ROWS_PER_PAGE = 1
+		private const val MAX_ROWS_PER_PAGE = 10
+		private const val PAGE_INDICATOR_HEIGHT = 16
+		private const val DIALOG_OUTER_PADDING = 8
+		private const val DIALOG_INNER_PADDING = 14
+		private const val HEADER_CONTENT_GAP = 10
+		private const val CATEGORY_ROW_HEIGHT = 44
+		private const val CATEGORY_CORNER_RADIUS = 10
+		private const val CATEGORY_ROW_GAP = 6
+		private const val CATEGORY_COLUMN_GAP = 8
+		private const val CATEGORY_HORIZONTAL_PADDING = 8
+		private const val CATEGORY_CHECKBOX_SIZE = 32
+		private const val CATEGORY_CHECKBOX_TEXT_GAP = 4
 	}
 }

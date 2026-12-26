@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.details.ui.pager
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
+import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
+import org.koitharu.kotatsu.details.ui.isDetailsStyleActive
 
 enum class ChapterOptionsTab {
 	FILTER,
@@ -76,38 +80,43 @@ fun ChapterOptionsSheet(
 	val surfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
 	val bg = MaterialTheme.colorScheme.background
 	val darkTheme = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) <= 0.5f
-	val useSurfaceStyle = applyGlobalSurfaceStyle &&
-		surfaceConfig.applyScope == org.koitharu.kotatsu.core.prefs.SurfaceApplyScope.ENTIRE_UI &&
-		(surfaceConfig.entireUi.isGlass || surfaceConfig.entireUi.solidTransparency > 0)
+	val useSurfaceStyle = applyGlobalSurfaceStyle && surfaceConfig.isDetailsStyleActive()
 	val sheetBaseColor = MaterialTheme.colorScheme.surfaceContainerLow
 	val sheetContainerColor = if (useSurfaceStyle) {
-		when (surfaceConfig.entireUi.style) {
-			org.koitharu.kotatsu.core.prefs.SurfaceStyle.LUMINOUS_GLASS ->
-				org.koitharu.kotatsu.core.ui.luminousGlassTintColor(
-					profile = surfaceConfig.entireUi,
-					accent = MaterialTheme.colorScheme.primary,
-					darkTheme = darkTheme,
-					forLiveHaze = false,
-				).let { it.copy(alpha = it.alpha.coerceAtLeast(if (darkTheme) 0.72f else 0.80f)) }
-			org.koitharu.kotatsu.core.prefs.SurfaceStyle.LIQUID_GLASS ->
-				org.koitharu.kotatsu.core.ui.smokedGlassBaseColor(sheetBaseColor, MaterialTheme.colorScheme.primary, darkTheme)
-					.copy(alpha = surfaceConfig.entireUi.glassTintAlpha(darkTheme).coerceAtLeast(if (darkTheme) 0.68f else 0.78f))
-			org.koitharu.kotatsu.core.prefs.SurfaceStyle.SOLID ->
-				sheetBaseColor.copy(alpha = surfaceConfig.entireUi.solidAlpha(0.70f))
-		}
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = sheetBaseColor,
+			darkTheme = darkTheme,
+			accent = MaterialTheme.colorScheme.primary,
+			minSolidAlpha = 0.84f,
+			hasScrim = true,
+		)
 	} else {
 		sheetBaseColor
 	}
+	val sheetBorder = if (useSurfaceStyle) {
+		surfaceConfig.detailsOverlayBorder(
+			darkTheme = darkTheme,
+			accent = MaterialTheme.colorScheme.primary,
+		)
+	} else {
+		null
+	}
+	val sheetShape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
 
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
 		sheetState = sheetState,
+		shape = sheetShape,
 		containerColor = sheetContainerColor,
 		contentColor = MaterialTheme.colorScheme.onSurface,
+		tonalElevation = if (useSurfaceStyle) 0.dp else 1.dp,
 	) {
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
+				.then(
+					if (sheetBorder != null) Modifier.border(sheetBorder, sheetShape) else Modifier,
+				)
 				.verticalScroll(rememberScrollState())
 				.padding(bottom = 20.dp),
 		) {
@@ -288,40 +297,24 @@ private fun ChapterGroupRow(
 	val surfaceConfig = org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig.current
 	val bg = MaterialTheme.colorScheme.background
 	val darkTheme = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) <= 0.5f
-	val useSurfaceStyle = applyGlobalSurfaceStyle &&
-		surfaceConfig.applyScope == org.koitharu.kotatsu.core.prefs.SurfaceApplyScope.ENTIRE_UI &&
-		(surfaceConfig.entireUi.isGlass || surfaceConfig.entireUi.solidTransparency > 0)
+	val useSurfaceStyle = applyGlobalSurfaceStyle && surfaceConfig.isDetailsStyleActive()
 	val menuBaseColor = MaterialTheme.colorScheme.surfaceContainer
 	val menuContainerColor = if (useSurfaceStyle) {
-		when (surfaceConfig.entireUi.style) {
-			org.koitharu.kotatsu.core.prefs.SurfaceStyle.LUMINOUS_GLASS ->
-				org.koitharu.kotatsu.core.ui.luminousGlassTintColor(
-					profile = surfaceConfig.entireUi,
-					accent = MaterialTheme.colorScheme.primary,
-					darkTheme = darkTheme,
-					forLiveHaze = false,
-				).let { it.copy(alpha = it.alpha.coerceAtLeast(if (darkTheme) 0.62f else 0.75f)) }
-			org.koitharu.kotatsu.core.prefs.SurfaceStyle.LIQUID_GLASS ->
-				org.koitharu.kotatsu.core.ui.smokedGlassBaseColor(menuBaseColor, MaterialTheme.colorScheme.primary, darkTheme)
-					.copy(alpha = surfaceConfig.entireUi.glassTintAlpha(darkTheme).coerceAtLeast(if (darkTheme) 0.58f else 0.72f))
-			org.koitharu.kotatsu.core.prefs.SurfaceStyle.SOLID ->
-				menuBaseColor.copy(alpha = surfaceConfig.entireUi.solidAlpha(0.65f))
-		}
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = menuBaseColor,
+			darkTheme = darkTheme,
+			accent = MaterialTheme.colorScheme.primary,
+			minSolidAlpha = 0.84f,
+			hasScrim = false,
+		)
 	} else {
 		menuBaseColor
 	}
-	val menuBorder = if (useSurfaceStyle && surfaceConfig.entireUi.isGlass) {
-		if (surfaceConfig.entireUi.isLuminousGlass) {
-			androidx.compose.foundation.BorderStroke(
-				0.8.dp,
-				org.koitharu.kotatsu.core.ui.luminousGlassRimBrush(MaterialTheme.colorScheme.primary),
-			)
-		} else {
-			androidx.compose.foundation.BorderStroke(
-				0.75.dp,
-				org.koitharu.kotatsu.core.ui.liquidGlassRimBrush(darkTheme, MaterialTheme.colorScheme.primary),
-			)
-		}
+	val menuBorder = if (useSurfaceStyle) {
+		surfaceConfig.detailsOverlayBorder(
+			darkTheme = darkTheme,
+			accent = MaterialTheme.colorScheme.primary,
+		)
 	} else {
 		null
 	}
@@ -348,6 +341,8 @@ private fun ChapterGroupRow(
 		DropdownMenu(
 			expanded = expanded,
 			onDismissRequest = { expanded = false },
+			tonalElevation = if (useSurfaceStyle) 0.dp else 3.dp,
+			shadowElevation = if (useSurfaceStyle && surfaceConfig.entireUi.isGlass) 2.dp else 3.dp,
 			containerColor = menuContainerColor,
 			border = menuBorder,
 		) {

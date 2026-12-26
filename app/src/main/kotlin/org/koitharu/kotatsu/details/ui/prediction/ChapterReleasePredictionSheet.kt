@@ -49,10 +49,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
+import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
+import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
+import org.koitharu.kotatsu.details.ui.isDetailsStyleActive
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import kotlinx.coroutines.Dispatchers
@@ -129,6 +134,7 @@ internal fun ChapterReleasePredictionRoute(
 	onReloadChapterList: () -> Unit,
 	imageLoader: ImageLoader,
 	onDismiss: () -> Unit,
+	applyGlobalSurfaceStyle: Boolean = true,
 ) {
 	val lifecycle = LocalLifecycleOwner.current.lifecycle
 	val upcoming by produceState(UpcomingPredictions(), space, lifecycle, useCase, canReadFavourites) {
@@ -151,6 +157,7 @@ internal fun ChapterReleasePredictionRoute(
 		onCheckLatestChapters = onCheckLatestChapters.takeIf { canReadFavourites },
 		onReloadChapterList = onReloadChapterList.takeIf { canReadFavourites },
 		onDismiss = onDismiss,
+		applyGlobalSurfaceStyle = applyGlobalSurfaceStyle,
 	)
 }
 
@@ -165,6 +172,7 @@ internal fun ChapterReleasePredictionSheet(
 	onCheckLatestChapters: (suspend () -> Int?)? = null,
 	onReloadChapterList: (() -> Unit)? = null,
 	onDismiss: () -> Unit,
+	applyGlobalSurfaceStyle: Boolean = true,
 ) {
 	val context = LocalContext.current
 	val prefs = remember(context) { context.getSharedPreferences(PREDICTION_PREFS, Context.MODE_PRIVATE) }
@@ -211,6 +219,30 @@ internal fun ChapterReleasePredictionSheet(
 	val imageBackground = backgroundMode != PredictionCalendarBackgroundMode.DEFAULT
 	val baseScheme = MaterialTheme.colorScheme
 	val calendarScheme = remember(baseScheme, imageBackground) { predictionCalendarColorScheme(baseScheme, imageBackground) }
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val bg = baseScheme.background
+	val darkTheme = (0.299f * bg.red + 0.587f * bg.green + 0.114f * bg.blue) <= 0.5f
+	val useSurfaceStyle = applyGlobalSurfaceStyle && surfaceConfig.isDetailsStyleActive()
+	val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+	val sheetBorder = if (useSurfaceStyle) {
+		surfaceConfig.detailsOverlayBorder(
+			darkTheme = darkTheme,
+			accent = baseScheme.primary,
+		)
+	} else {
+		null
+	}
+	val sheetContainerColor = when {
+		imageBackground -> Color.Transparent
+		useSurfaceStyle -> surfaceConfig.detailsOverlayContainerColor(
+			baseColor = baseScheme.surfaceContainerLow,
+			darkTheme = darkTheme,
+			accent = baseScheme.primary,
+			minSolidAlpha = 0.84f,
+			hasScrim = true,
+		)
+		else -> baseScheme.surface
+	}
 	val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 	val noInsets = WindowInsets(0, 0, 0, 0)
 	val dismissLabel = stringResource(R.string.close)
@@ -219,13 +251,23 @@ internal fun ChapterReleasePredictionSheet(
 			modifier = Modifier.testTag("release-prediction-sheet"),
 			onDismissRequest = onDismiss,
 			sheetState = sheetState,
+			shape = sheetShape,
 			dragHandle = if (imageBackground) null else ({ BottomSheetDefaults.DragHandle() }),
-			containerColor = if (imageBackground) Color.Transparent else MaterialTheme.colorScheme.surface,
+			containerColor = sheetContainerColor,
 			// Transparent containers cannot resolve a themed content color automatically.
 			contentColor = MaterialTheme.colorScheme.onSurface,
+			tonalElevation = if (useSurfaceStyle || imageBackground) 0.dp else 1.dp,
 			contentWindowInsets = { if (imageBackground) noInsets else BottomSheetDefaults.windowInsets },
 		) {
-			Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).testTag("release-prediction-backdrop")) {
+			Box(
+				Modifier
+					.fillMaxWidth()
+					.background(if (useSurfaceStyle && !imageBackground) Color.Transparent else MaterialTheme.colorScheme.surface)
+					.then(
+						if (sheetBorder != null && !imageBackground) Modifier.border(sheetBorder, sheetShape) else Modifier,
+					)
+					.testTag("release-prediction-backdrop"),
+			) {
 				PredictionBackground(selected, backgroundMode, blurCover, customRevision, imageLoader, Modifier.matchParentSize())
 				Column(Modifier.fillMaxWidth().windowInsetsPadding(if (imageBackground) BottomSheetDefaults.windowInsets else noInsets)) {
 					if (imageBackground) BottomSheetDefaults.DragHandle(
@@ -296,42 +338,79 @@ internal fun ChapterReleasePredictionSheet(
 				}
 			}
 		}
-		if (showBackground) AlertDialog(
-			onDismissRequest = { showBackground = false },
-			title = { Text(stringResource(R.string.release_calendar_background)) },
-			text = { Column {
-				PredictionCalendarBackgroundMode.entries.forEach { mode ->
-					val label = when (mode) {
-						PredictionCalendarBackgroundMode.DEFAULT -> R.string.release_calendar_background_default
-						PredictionCalendarBackgroundMode.MANGA_COVER -> R.string.release_calendar_background_cover
-						PredictionCalendarBackgroundMode.CUSTOM -> R.string.release_calendar_background_custom
+		val nestedDialogContainer = if (useSurfaceStyle) {
+			surfaceConfig.detailsOverlayContainerColor(
+				baseColor = baseScheme.surfaceContainerHigh,
+				darkTheme = darkTheme,
+				accent = baseScheme.primary,
+				minSolidAlpha = 0.84f,
+				hasScrim = true,
+			)
+		} else {
+			baseScheme.surfaceContainerHigh
+		}
+		if (showBackground) {
+			val bgTitle = stringResource(R.string.release_calendar_background)
+			val bgBody: @Composable () -> Unit = {
+				Column {
+					PredictionCalendarBackgroundMode.entries.forEach { mode ->
+						val label = when (mode) {
+							PredictionCalendarBackgroundMode.DEFAULT -> R.string.release_calendar_background_default
+							PredictionCalendarBackgroundMode.MANGA_COVER -> R.string.release_calendar_background_cover
+							PredictionCalendarBackgroundMode.CUSTOM -> R.string.release_calendar_background_custom
+						}
+						Row(Modifier.fillMaxWidth().clickable(enabled = !importing) {
+							if (mode == PredictionCalendarBackgroundMode.CUSTOM && !PredictionCalendarBackgroundStore.file(context).isFile) chooseImage()
+							else { backgroundMode = mode; PredictionCalendarBackgroundStore.writeMode(context, mode) }
+							if (mode != PredictionCalendarBackgroundMode.MANGA_COVER) showBackground = false
+						}, verticalAlignment = Alignment.CenterVertically) {
+							RadioButton(selected = mode == backgroundMode, onClick = null, enabled = !importing)
+							Text(stringResource(label))
+						}
+						if (mode == PredictionCalendarBackgroundMode.MANGA_COVER && backgroundMode == mode) {
+							Row(Modifier.fillMaxWidth().padding(start = 16.dp).toggleable(
+								value = blurCover, role = Role.Switch, enabled = !importing,
+								onValueChange = { blurCover = it; PredictionCalendarBackgroundStore.writeCoverBlur(context, it) },
+							), verticalAlignment = Alignment.CenterVertically) {
+								Text(stringResource(R.string.release_calendar_cover_blur), modifier = Modifier.weight(1f))
+								Switch(checked = blurCover, onCheckedChange = null, enabled = !importing)
+							}
+						}
 					}
-					Row(Modifier.fillMaxWidth().clickable(enabled = !importing) {
-						if (mode == PredictionCalendarBackgroundMode.CUSTOM && !PredictionCalendarBackgroundStore.file(context).isFile) chooseImage()
-						else { backgroundMode = mode; PredictionCalendarBackgroundStore.writeMode(context, mode) }
-						if (mode != PredictionCalendarBackgroundMode.MANGA_COVER) showBackground = false
-					}, verticalAlignment = Alignment.CenterVertically) {
-						RadioButton(selected = mode == backgroundMode, onClick = null, enabled = !importing)
-						Text(stringResource(label))
-					}
-					if (mode == PredictionCalendarBackgroundMode.MANGA_COVER && backgroundMode == mode) {
-						Row(Modifier.fillMaxWidth().padding(start = 16.dp).toggleable(
-							value = blurCover, role = Role.Switch, enabled = !importing,
-							onValueChange = { blurCover = it; PredictionCalendarBackgroundStore.writeCoverBlur(context, it) },
-						), verticalAlignment = Alignment.CenterVertically) {
-							Text(stringResource(R.string.release_calendar_cover_blur), modifier = Modifier.weight(1f))
-							Switch(checked = blurCover, onCheckedChange = null, enabled = !importing)
+					TextButton(onClick = { showBackground = false; chooseImage() }, enabled = !importing) { Text(stringResource(R.string.release_calendar_choose_image)) }
+				}
+			}
+			if (useSurfaceStyle) {
+				Dialog(onDismissRequest = { showBackground = false }) {
+					Surface(
+						shape = RoundedCornerShape(28.dp),
+						color = nestedDialogContainer,
+						contentColor = MaterialTheme.colorScheme.onSurface,
+						border = sheetBorder,
+						tonalElevation = 0.dp,
+						modifier = Modifier.fillMaxWidth(),
+					) {
+						Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+							Text(bgTitle, style = MaterialTheme.typography.headlineSmall)
+							bgBody()
+							Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+								TextButton(onClick = { showBackground = false }) { Text(stringResource(R.string.close)) }
+							}
 						}
 					}
 				}
-				TextButton(onClick = { showBackground = false; chooseImage() }, enabled = !importing) { Text(stringResource(R.string.release_calendar_choose_image)) }
-			} },
-			confirmButton = { TextButton(onClick = { showBackground = false }) { Text(stringResource(R.string.close)) } },
-		)
-		if (showDetails && selected != null) AlertDialog(
-			onDismissRequest = { showDetails = false },
-			title = { Text(stringResource(R.string.release_calendar_details)) },
-			text = {
+			} else {
+				AlertDialog(
+					onDismissRequest = { showBackground = false },
+					title = { Text(bgTitle) },
+					text = bgBody,
+					confirmButton = { TextButton(onClick = { showBackground = false }) { Text(stringResource(R.string.close)) } },
+				)
+			}
+		}
+		if (showDetails && selected != null) {
+			val detailsTitle = stringResource(R.string.release_calendar_details)
+			val detailsBody: @Composable () -> Unit = {
 				Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
 					Text(selected.manga.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 					Text(stringResource(R.string.release_calendar_source, selected.manga.source.getTitle(context)), style = MaterialTheme.typography.bodySmall)
@@ -349,9 +428,35 @@ internal fun ChapterReleasePredictionSheet(
 					HorizontalDivider()
 					Text(stringResource(R.string.release_calendar_estimate), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 				}
-			},
-			confirmButton = { TextButton(onClick = { showDetails = false }) { Text(stringResource(R.string.close)) } },
-		)
+			}
+			if (useSurfaceStyle) {
+				Dialog(onDismissRequest = { showDetails = false }) {
+					Surface(
+						shape = RoundedCornerShape(28.dp),
+						color = nestedDialogContainer,
+						contentColor = MaterialTheme.colorScheme.onSurface,
+						border = sheetBorder,
+						tonalElevation = 0.dp,
+						modifier = Modifier.fillMaxWidth(),
+					) {
+						Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+							Text(detailsTitle, style = MaterialTheme.typography.headlineSmall)
+							Column(Modifier.weight(1f, fill = false)) { detailsBody() }
+							Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+								TextButton(onClick = { showDetails = false }) { Text(stringResource(R.string.close)) }
+							}
+						}
+					}
+				}
+			} else {
+				AlertDialog(
+					onDismissRequest = { showDetails = false },
+					title = { Text(detailsTitle) },
+					text = detailsBody,
+					confirmButton = { TextButton(onClick = { showDetails = false }) { Text(stringResource(R.string.close)) } },
+				)
+			}
+		}
 	}
 }
 

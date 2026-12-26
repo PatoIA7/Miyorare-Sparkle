@@ -11,6 +11,7 @@ import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.core.prefs.MangaDetailsVisualStyle
@@ -354,34 +355,42 @@ internal fun org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.isDetailsStyleActiv
 /**
  * Resolves a high-contrast translucent/glass container color for Compose overlays
  * (dialogs, bottom sheets, dropdown menus) when Details is in classic style and **Entire UI** scope is active.
+ * Because Android popups, dialogs, and bottom sheets render in separate windows outside the main screen's
+ * [dev.chrisbanes.haze.HazeState], opacity is clamped to a high-legibility floor and blended over
+ * [baseColor] so labels, stars, and inputs remain crisp.
  */
 internal fun org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.detailsOverlayContainerColor(
 	baseColor: Color,
 	darkTheme: Boolean,
 	accent: Color = Color.Unspecified,
-	minSolidAlpha: Float = 0.65f,
+	minSolidAlpha: Float = 0.84f,
+	hasScrim: Boolean = false,
 ): Color {
 	if (!isDetailsStyleActive()) return baseColor
+	val glassFloor = if (hasScrim) {
+		if (darkTheme) 0.82f else 0.88f
+	} else {
+		if (darkTheme) 0.88f else 0.92f
+	}
 	return when (entireUi.style) {
-		org.koitharu.kotatsu.core.prefs.SurfaceStyle.LUMINOUS_GLASS ->
-			org.koitharu.kotatsu.core.ui.luminousGlassTintColor(
+		org.koitharu.kotatsu.core.prefs.SurfaceStyle.LUMINOUS_GLASS -> {
+			val tint = org.koitharu.kotatsu.core.ui.luminousGlassTintColor(
 				profile = entireUi,
 				accent = accent,
 				darkTheme = darkTheme,
 				forLiveHaze = false,
-			).copy(alpha = (org.koitharu.kotatsu.core.ui.luminousGlassTintColor(
-				profile = entireUi,
-				accent = accent,
-				darkTheme = darkTheme,
-				forLiveHaze = false,
-			).alpha.coerceAtLeast(if (darkTheme) 0.58f else 0.72f)))
+			)
+			val targetAlpha = tint.alpha.coerceIn(glassFloor, 0.96f)
+			val frosted = tint.copy(alpha = (tint.alpha * 0.65f).coerceIn(0.18f, 0.55f)).compositeOver(baseColor)
+			frosted.copy(alpha = targetAlpha)
+		}
 		org.koitharu.kotatsu.core.prefs.SurfaceStyle.LIQUID_GLASS -> {
 			val smoked = org.koitharu.kotatsu.core.ui.smokedGlassBaseColor(baseColor, accent, darkTheme)
-			val alpha = entireUi.glassTintAlpha(darkTheme).coerceAtLeast(if (darkTheme) 0.55f else 0.68f)
+			val alpha = entireUi.glassTintAlpha(darkTheme).coerceIn(glassFloor, 0.96f)
 			smoked.copy(alpha = alpha)
 		}
 		org.koitharu.kotatsu.core.prefs.SurfaceStyle.SOLID ->
-			baseColor.copy(alpha = entireUi.solidAlpha(minSolidAlpha))
+			baseColor.copy(alpha = entireUi.solidAlpha(minSolidAlpha.coerceAtLeast(0.82f)))
 	}
 }
 
@@ -395,14 +404,89 @@ internal fun org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.detailsOverlayBorde
 	if (!isDetailsStyleActive() || !entireUi.isGlass) return null
 	return if (entireUi.isLuminousGlass) {
 		androidx.compose.foundation.BorderStroke(
-			0.8.dp,
+			1.dp,
 			org.koitharu.kotatsu.core.ui.luminousGlassRimBrush(accent),
 		)
 	} else {
 		androidx.compose.foundation.BorderStroke(
-			0.75.dp,
+			0.9.dp,
 			org.koitharu.kotatsu.core.ui.liquidGlassRimBrush(darkTheme, accent),
 		)
+	}
+}
+
+/**
+ * Android View equivalent of [detailsOverlayContainerColor] + [detailsOverlayBorder] for
+ * separate popup/dialog windows that do not share the Compose [dev.chrisbanes.haze.HazeState].
+ */
+internal fun org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.detailsOverlaySurfaceDrawable(
+	baseColor: Int,
+	cornerRadiusPx: Float,
+	darkTheme: Boolean,
+	strokeWidthPx: Int = 1,
+	accentColor: Int = android.graphics.Color.TRANSPARENT,
+	hasScrim: Boolean = false,
+): android.graphics.drawable.Drawable {
+	val minAlphaFloat = if (hasScrim) {
+		if (darkTheme) 0.82f else 0.88f
+	} else {
+		if (darkTheme) 0.88f else 0.92f
+	}
+	val minAlphaInt = (minAlphaFloat * 255f).toInt().coerceIn(0, 255)
+	val maxAlphaInt = 245
+	val stroke = strokeWidthPx.coerceAtLeast(1).toFloat()
+	return when (entireUi.style) {
+		org.koitharu.kotatsu.core.prefs.SurfaceStyle.LUMINOUS_GLASS -> {
+			val tint = org.koitharu.kotatsu.core.ui.luminousGlassTintColorInt(entireUi, accentColor, darkTheme)
+			val tintAlpha = (android.graphics.Color.alpha(tint) * 0.65f).toInt().coerceIn(46, 140)
+			val frosted = androidx.core.graphics.ColorUtils.compositeColors(
+				androidx.core.graphics.ColorUtils.setAlphaComponent(tint, tintAlpha),
+				androidx.core.graphics.ColorUtils.setAlphaComponent(baseColor, 255),
+			)
+			val targetAlpha = android.graphics.Color.alpha(tint).coerceIn(minAlphaInt, maxAlphaInt)
+			val topColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+				org.koitharu.kotatsu.core.ui.luminousAccentOrWhiteInt(accentColor),
+				97,
+			)
+			val bottomColor = androidx.core.graphics.ColorUtils.setAlphaComponent(android.graphics.Color.WHITE, 15)
+			org.koitharu.kotatsu.core.ui.LiquidGlassSurfaceDrawable(
+				fillColor = androidx.core.graphics.ColorUtils.setAlphaComponent(frosted, targetAlpha),
+				cornerRadiusPx = cornerRadiusPx,
+				strokeWidthPx = stroke,
+				darkTheme = darkTheme,
+				elevated = false,
+				rimTopColor = topColor,
+				rimBottomColor = bottomColor,
+			)
+		}
+		org.koitharu.kotatsu.core.prefs.SurfaceStyle.LIQUID_GLASS -> {
+			val smoked = org.koitharu.kotatsu.core.ui.smokedGlassBaseColorInt(baseColor, accentColor, darkTheme)
+			val alphaInt = (entireUi.glassTintAlpha(darkTheme) * 255f).toInt().coerceIn(minAlphaInt, maxAlphaInt)
+			val topColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+				android.graphics.Color.WHITE,
+				if (darkTheme) 36 else 122,
+			)
+			val bottomColor = androidx.core.graphics.ColorUtils.setAlphaComponent(
+				android.graphics.Color.WHITE,
+				if (darkTheme) 16 else 52,
+			)
+			org.koitharu.kotatsu.core.ui.LiquidGlassSurfaceDrawable(
+				fillColor = androidx.core.graphics.ColorUtils.setAlphaComponent(smoked, alphaInt),
+				cornerRadiusPx = cornerRadiusPx,
+				strokeWidthPx = stroke * 0.9f,
+				darkTheme = darkTheme,
+				elevated = false,
+				rimTopColor = topColor,
+				rimBottomColor = bottomColor,
+			)
+		}
+		org.koitharu.kotatsu.core.prefs.SurfaceStyle.SOLID -> {
+			android.graphics.drawable.GradientDrawable().apply {
+				cornerRadius = cornerRadiusPx
+				val alphaInt = (entireUi.solidAlpha(0.82f) * 255f).toInt().coerceIn(209, 255)
+				setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(baseColor, alphaInt))
+			}
+		}
 	}
 }
 

@@ -468,7 +468,15 @@ class DetailsExpressiveActivity :
 			},
 			onSourceClick = { manga -> router.openList(manga.source, null, null) },
 			onLocalClick = { manga -> router.showLocalInfoDialog(manga) },
-			onFavoriteClick = { manga -> router.showFavoriteDialog(manga, null) },
+			onFavoriteClick = { manga ->
+				FavoriteDialog().withArgs(2) {
+					putParcelableArrayList(
+						AppRouter.KEY_MANGA_LIST,
+						arrayListOf(ParcelableManga(manga, withDescription = false)),
+					)
+					putBoolean(FavoriteDialog.EXTRA_APPLY_DETAILS_SURFACE_STYLE, currentDetailsMaterial.value == null)
+				}.show(supportFragmentManager, FavoriteDialog::class.java.name)
+			},
 			onFavoriteLongClick = ::openPrivateFavourite,
 			onAuthorClick = { author ->
 				val manga = viewModel.getMangaOrNull() ?: return@DetailsExpressiveActions
@@ -720,6 +728,7 @@ class DetailsExpressiveActivity :
 						useCase = favouriteReleasePredictions,
 						imageLoader = coil,
 						onDismiss = { predictionCalendarVisible.value = false },
+						applyGlobalSurfaceStyle = currentDetailsMaterial.value == null,
 					)
 				}
 
@@ -785,12 +794,13 @@ class DetailsExpressiveActivity :
 	}
 
 	private fun showPrivateFavouriteDialog(manga: Manga) {
-		FavoriteDialog().withArgs(2) {
+		FavoriteDialog().withArgs(3) {
 			putParcelableArrayList(
 				AppRouter.KEY_MANGA_LIST,
 				arrayListOf(ParcelableManga(manga, withDescription = false)),
 			)
 			putInt(EXTRA_FAVOURITE_SPACE, FavouriteSpace.PRIVATE.dbValue)
+			putBoolean(FavoriteDialog.EXTRA_APPLY_DETAILS_SURFACE_STYLE, currentDetailsMaterial.value == null)
 		}.show(supportFragmentManager, PRIVATE_FAVOURITE_DIALOG_TAG)
 	}
 
@@ -874,6 +884,150 @@ class DetailsExpressiveActivity :
 		mangaNote.value = note
 	}
 
+	override fun onPrepareOptionsMenu(menu: android.view.Menu): Boolean {
+		val result = super.onPrepareOptionsMenu(menu)
+		viewBinding.toolbar.post { installOverflowMenuInterceptor(menu) }
+		return result
+	}
+
+	private fun installOverflowMenuInterceptor(menu: android.view.Menu) {
+		val toolbar = viewBinding.toolbar
+		val overflowDesc = getString(androidx.appcompat.R.string.abc_action_menu_overflow_description)
+		var actionMenuView: androidx.appcompat.widget.ActionMenuView? = null
+		for (i in 0 until toolbar.childCount) {
+			val child = toolbar.getChildAt(i)
+			if (child is androidx.appcompat.widget.ActionMenuView) {
+				actionMenuView = child
+				break
+			}
+		}
+		val menuView = actionMenuView ?: return
+		var overflowButton: View? = null
+		for (i in 0 until menuView.childCount) {
+			val child = menuView.getChildAt(i)
+			if (child.contentDescription?.toString() == overflowDesc) {
+				overflowButton = child
+				break
+			}
+		}
+		overflowButton?.setOnClickListener { anchor ->
+			val surfaceConfig = org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.fromPreferences(this)
+			if (currentDetailsMaterial.value == null && surfaceConfig.isDetailsStyleActive()) {
+				showStyledDetailsOverflowMenu(anchor, menu, menuView, surfaceConfig)
+			} else {
+				toolbar.showOverflowMenu()
+			}
+		}
+	}
+
+	private fun showStyledDetailsOverflowMenu(
+		anchor: View,
+		menu: android.view.Menu,
+		actionMenuView: androidx.appcompat.widget.ActionMenuView,
+		surfaceConfig: org.koitharu.kotatsu.core.ui.SurfaceStyleConfig,
+	) {
+		val shownTitles = HashSet<CharSequence>()
+		for (i in 0 until actionMenuView.childCount) {
+			val child = actionMenuView.getChildAt(i)
+			if (child.visibility == View.VISIBLE) {
+				child.contentDescription?.let { shownTitles.add(it.toString()) }
+			}
+		}
+		val items = ArrayList<android.view.MenuItem>(menu.size())
+		for (i in 0 until menu.size()) {
+			val item = menu.getItem(i)
+			if (!item.isVisible) continue
+			val titleStr = item.title?.toString()
+			if (titleStr != null && titleStr in shownTitles) continue
+			items.add(item)
+		}
+		if (items.isEmpty()) return
+
+		val density = resources.displayMetrics.density
+		fun dp(v: Int) = (v * density).toInt()
+		val baseColor = getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh)
+		val accentColor = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+		val onSurface = getThemeColor(com.google.android.material.R.attr.colorOnSurface)
+		val onSurfaceVariant = getThemeColor(com.google.android.material.R.attr.colorOnSurfaceVariant)
+
+		val container = android.widget.LinearLayout(this).apply {
+			orientation = android.widget.LinearLayout.VERTICAL
+			setPadding(dp(8), dp(8), dp(8), dp(8))
+			background = surfaceConfig.detailsOverlaySurfaceDrawable(
+				baseColor = baseColor,
+				cornerRadiusPx = 22f * density,
+				darkTheme = isDarkTheme,
+				strokeWidthPx = dp(1).coerceAtLeast(1),
+				accentColor = accentColor,
+				hasScrim = false,
+			)
+		}
+		val scrollView = android.widget.ScrollView(this).apply {
+			isVerticalScrollBarEnabled = false
+			addView(container)
+		}
+		val popup = android.widget.PopupWindow(
+			scrollView,
+			android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+			android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+			true,
+		).apply {
+			isOutsideTouchable = true
+			elevation = 8f * density
+			setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+		}
+		items.forEach { item ->
+			val row = android.widget.LinearLayout(this).apply {
+				orientation = android.widget.LinearLayout.HORIZONTAL
+				gravity = Gravity.CENTER_VERTICAL
+				minimumHeight = dp(48)
+				minimumWidth = dp(200)
+				setPadding(dp(12), dp(4), dp(16), dp(4))
+				isEnabled = item.isEnabled
+				alpha = if (item.isEnabled) 1f else 0.45f
+				val typedValue = android.util.TypedValue()
+				theme.resolveAttribute(android.R.attr.selectableItemBackground, typedValue, true)
+				setBackgroundResource(typedValue.resourceId)
+				setOnClickListener {
+					popup.dismiss()
+					menuProvider.onMenuItemSelected(item)
+				}
+			}
+			item.icon?.let { src ->
+				val iconView = android.widget.ImageView(this).apply {
+					val icon = src.constantState?.newDrawable()?.mutate() ?: src.mutate()
+					androidx.core.graphics.drawable.DrawableCompat.setTint(icon, onSurfaceVariant)
+					setImageDrawable(icon)
+					scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+				}
+				row.addView(iconView, android.widget.LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+					marginEnd = dp(12)
+				})
+			}
+			val textView = android.widget.TextView(this).apply {
+				text = item.title
+				textSize = 15f
+				setTextColor(onSurface)
+			}
+			row.addView(textView, android.widget.LinearLayout.LayoutParams(
+				android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+				android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+			))
+			container.addView(row, android.widget.LinearLayout.LayoutParams(
+				android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+				android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+			))
+		}
+		scrollView.measure(
+			View.MeasureSpec.makeMeasureSpec(dp(280), View.MeasureSpec.AT_MOST),
+			View.MeasureSpec.makeMeasureSpec((resources.displayMetrics.heightPixels * 0.72f).toInt(), View.MeasureSpec.AT_MOST),
+		)
+		popup.width = scrollView.measuredWidth.coerceIn(dp(208), dp(280))
+		popup.height = scrollView.measuredHeight
+		val xOff = anchor.width - popup.width - dp(8)
+		popup.showAsDropDown(anchor, xOff, dp(4))
+	}
+
 	private fun showChapterRenameDialog(item: ChapterListItem) {
 		val currentName = viewModel.mangaDetails.value?.renameableChapterFile(item)?.nameWithoutExtension ?: return
 		val input = EditText(this).apply {
@@ -929,12 +1083,13 @@ class DetailsExpressiveActivity :
 			val baseColor = getThemeColor(com.google.android.material.R.attr.colorSurfaceContainerHigh)
 			val accentColor = getThemeColor(androidx.appcompat.R.attr.colorPrimary)
 			dialog.window?.setBackgroundDrawable(
-				surfaceConfig.createSurfaceDrawable(
+				surfaceConfig.detailsOverlaySurfaceDrawable(
 					baseColor = baseColor,
 					cornerRadiusPx = 28f * resources.displayMetrics.density,
 					darkTheme = isDarkTheme,
 					strokeWidthPx = (1f * resources.displayMetrics.density).toInt().coerceAtLeast(1),
 					accentColor = accentColor,
+					hasScrim = true,
 				),
 			)
 		}

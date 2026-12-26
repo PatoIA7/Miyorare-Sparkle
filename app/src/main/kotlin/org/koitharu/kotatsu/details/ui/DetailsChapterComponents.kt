@@ -1150,11 +1150,14 @@ internal fun InlineChapterHeader(
 						DropdownMenu(
 							expanded = moreExpanded,
 							onDismissRequest = { moreExpanded = false },
+							tonalElevation = if (menuApplyStyle) 0.dp else 3.dp,
+							shadowElevation = if (menuApplyStyle && menuSurfaceConfig.entireUi.isGlass) 2.dp else 3.dp,
 							containerColor = if (menuApplyStyle) {
 								menuSurfaceConfig.detailsOverlayContainerColor(
 									baseColor = MaterialTheme.colorScheme.surfaceContainer,
 									darkTheme = menuDark,
 									accent = MaterialTheme.colorScheme.primary,
+									hasScrim = false,
 								)
 							} else {
 								MaterialTheme.colorScheme.surfaceContainer
@@ -1585,11 +1588,14 @@ internal fun InlineChapterCard(
 						DropdownMenu(
 							expanded = showDownloadMenu,
 							onDismissRequest = { showDownloadMenu = false },
+							tonalElevation = if (dlMenuApplyStyle) 0.dp else 3.dp,
+							shadowElevation = if (dlMenuApplyStyle && dlMenuSurfaceConfig.entireUi.isGlass) 2.dp else 3.dp,
 							containerColor = if (dlMenuApplyStyle) {
 								dlMenuSurfaceConfig.detailsOverlayContainerColor(
 									baseColor = MaterialTheme.colorScheme.surfaceContainer,
 									darkTheme = dlMenuDark,
 									accent = MaterialTheme.colorScheme.primary,
+									hasScrim = false,
 								)
 							} else {
 								MaterialTheme.colorScheme.surfaceContainer
