@@ -174,19 +174,34 @@ open class DoubleReaderFragment : BaseReaderFragment<FragmentReaderDoubleBinding
 			orientation = RecyclerView.HORIZONTAL,
 			mapVisualDeltaToLogical = ::mapEdgeSwipeDelta,
 			isAtChapterBoundary = ::isAtGroupChapterBoundary,
+			shouldInterceptBoundarySwipe = { delta ->
+				val chapterId = getCurrentState()?.chapterId ?: return@LibraryGroupEdgeSwipeListener false
+				!controller.hasPreloadedSameMangaChapter(chapterId, isNext = delta > 0)
+			},
 		).also(recyclerView::addOnItemTouchListener)
 	}
 
 	private fun isAtGroupChapterBoundary(delta: Int): Boolean {
 		val current = getCurrentState() ?: return false
-		val uiState = viewModel.uiState.value ?: return false
-		if (current.chapterId != uiState.chapter.id) return false
+		val adapter = readerAdapter ?: return false
+		var found = false
+		var minIndex = Int.MAX_VALUE
+		var maxIndex = Int.MIN_VALUE
+		for (i in 0 until adapter.itemCount) {
+			val page = adapter.getItemOrNull(i) ?: continue
+			if (page.chapterId == current.chapterId) {
+				found = true
+				if (page.index < minIndex) minIndex = page.index
+				if (page.index > maxIndex) maxIndex = page.index
+			}
+		}
+		if (!found) return false
 		// A double-page spread is already at the forward boundary when either of its two visible
 		// pages is the chapter's final page. Likewise, page 0/1 form the first spread.
 		return if (delta > 0) {
-			current.page >= (uiState.totalPages - 2).coerceAtLeast(0)
+			current.page >= (maxIndex - 1).coerceAtLeast(minIndex)
 		} else {
-			current.page <= 1
+			current.page <= minIndex + 1
 		}
 	}
 

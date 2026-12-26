@@ -191,7 +191,14 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 	}
 
 	protected open fun onWheelScroll(axisValue: Float) {
-		switchPageBy(-axisValue.sign.toInt())
+		val delta = -axisValue.sign.toInt()
+		if (delta != 0) {
+			val controller = (activity as? ReaderActivity)?.let(LibraryGroupReaderNavigationController::from)
+			if (controller?.switchChapterAtPageBoundary(delta) == true) {
+				return
+			}
+		}
+		switchPageBy(delta)
 	}
 
 	protected open fun onCreateAdvancedTransformer(): PageTransformer = PageAnimTransformer()
@@ -223,18 +230,29 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 			orientation = orientation,
 			mapVisualDeltaToLogical = ::mapEdgeSwipeDelta,
 			isAtChapterBoundary = ::isAtGroupChapterBoundary,
+			shouldInterceptBoundarySwipe = { delta ->
+				val chapterId = getCurrentState()?.chapterId ?: return@LibraryGroupEdgeSwipeListener false
+				!controller.hasPreloadedSameMangaChapter(chapterId, isNext = delta > 0)
+			},
 		).also(recyclerView::addOnItemTouchListener)
 	}
 
 	private fun isAtGroupChapterBoundary(delta: Int): Boolean {
 		val current = getCurrentState() ?: return false
-		val uiState = viewModel.uiState.value ?: return false
-		if (current.chapterId != uiState.chapter.id) return false
-		return if (delta > 0) {
-			current.page >= (uiState.totalPages - 1).coerceAtLeast(0)
-		} else {
-			current.page <= 0
+		val adapter = readerAdapter ?: return false
+		var found = false
+		var minIndex = Int.MAX_VALUE
+		var maxIndex = Int.MIN_VALUE
+		for (i in 0 until adapter.itemCount) {
+			val page = adapter.getItemOrNull(i) ?: continue
+			if (page.chapterId == current.chapterId) {
+				found = true
+				if (page.index < minIndex) minIndex = page.index
+				if (page.index > maxIndex) maxIndex = page.index
+			}
 		}
+		if (!found) return false
+		return if (delta > 0) current.page >= maxIndex else current.page <= minIndex
 	}
 
 	companion object {

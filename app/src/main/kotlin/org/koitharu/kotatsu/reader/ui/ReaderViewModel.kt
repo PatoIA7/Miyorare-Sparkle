@@ -627,6 +627,27 @@ class ReaderViewModel @Inject constructor(
 
     fun getCurrentState() = readingState.value
 
+    internal var libraryGroupChapterResolver: ((Long, Boolean) -> LibraryGroupChapterTarget)? = null
+    internal var onPreloadLibraryGroupTarget: ((Boolean) -> Unit)? = null
+
+    internal fun hasLoadedChapter(chapterId: Long): Boolean = chaptersLoader.hasPages(chapterId)
+
+    internal fun refreshAdjacentChapterPreload() {
+        val pages = content.value.pages
+        if (pages.isEmpty() || loadingJob?.isActive == true || pdfRoute.value != null) return
+        val autoLoadAllowed = readerMode.value != ReaderMode.WEBTOON || !isWebtoonPullGestureEnabled.value
+        if (!autoLoadAllowed) return
+        val state = readingState.value ?: return
+        val pos = pages.indexOfFirst { it.chapterId == state.chapterId && it.index == state.page }
+        if (pos < 0) return
+        if (pos >= pages.lastIndex - BOUNDS_PAGE_OFFSET) {
+            loadPrevNextChapter(pages.last().chapterId, isNext = true)
+        }
+        if (pos <= BOUNDS_PAGE_OFFSET) {
+            loadPrevNextChapter(pages.first().chapterId, isNext = false)
+        }
+    }
+
     fun getCurrentChapterPages(): List<MangaPage>? {
         val chapterId = readingState.value?.chapterId ?: return null
         return chaptersLoader.getPages(chapterId)
@@ -1090,12 +1111,33 @@ class ReaderViewModel @Inject constructor(
     @AnyThread
     private fun loadPrevNextChapter(currentId: Long, isNext: Boolean) {
         if (mutableExhentaiFileChange.value != null) return
-        val prevJob = loadingJob
-        loadingJob = launchLoadingJob(Dispatchers.Default) {
-            prevJob?.join()
-            chaptersLoader.loadPrevNextChapter(mangaDetails.requireValue(), currentId, isNext)
-            if (mutableExhentaiFileChange.value != null) return@launchLoadingJob
-            content.value = ReaderContent(chaptersLoader.snapshot(), null)
+        val resolution = libraryGroupChapterResolver?.invoke(currentId, isNext)
+            ?: LibraryGroupChapterTarget.NativeFallback
+        when (resolution) {
+            LibraryGroupChapterTarget.Pending,
+            LibraryGroupChapterTarget.EndOfTimeline -> return
+            is LibraryGroupChapterTarget.CrossManga -> {
+                onPreloadLibraryGroupTarget?.invoke(isNext)
+                return
+            }
+            is LibraryGroupChapterTarget.SameManga -> {
+                val prevJob = loadingJob
+                loadingJob = launchLoadingJob(Dispatchers.Default) {
+                    prevJob?.join()
+                    chaptersLoader.loadAdjacentChapter(resolution.chapterId, isNext)
+                    if (mutableExhentaiFileChange.value != null) return@launchLoadingJob
+                    content.value = ReaderContent(chaptersLoader.snapshot(), null)
+                }
+            }
+            LibraryGroupChapterTarget.NativeFallback -> {
+                val prevJob = loadingJob
+                loadingJob = launchLoadingJob(Dispatchers.Default) {
+                    prevJob?.join()
+                    chaptersLoader.loadPrevNextChapter(mangaDetails.requireValue(), currentId, isNext)
+                    if (mutableExhentaiFileChange.value != null) return@launchLoadingJob
+                    content.value = ReaderContent(chaptersLoader.snapshot(), null)
+                }
+            }
         }
     }
 
