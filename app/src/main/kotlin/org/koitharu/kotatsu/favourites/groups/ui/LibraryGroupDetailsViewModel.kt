@@ -189,7 +189,7 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 					)
 				}
 				require(members.size >= 2) { "Library group no longer has enough members" }
-				val timeline = groupsRepository.getTimeline(groupId, favouriteSpace)
+				val timeline = groupsRepository.syncTimelineWithMembers(groupId, favouriteSpace)
 				val categories = favouritesRepository.observeCategories(favouriteSpace).first()
 				val memberIds = members.map { it.member.mangaId }
 				val chapterOverrides = chapterOverridesStore.get(groupId, favouriteSpace.dbValue)
@@ -523,6 +523,14 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 					}
 				}
 				updateMember(mangaId) { it.copy(isLoading = false) }
+				val synced = runCatching {
+					groupsRepository.syncTimelineWithMembers(groupId, favouriteSpace)
+				}.getOrNull()
+				if (synced != null && synced != _state.value.timeline) {
+					val progress = calculateTrackingProgress(synced)
+					val reading = calculateContinuePosition(synced)
+					_state.update { it.copy(timeline = synced, trackingProgress = progress, continuePosition = reading) }
+				}
 			} catch (cancelled: CancellationException) {
 				throw cancelled
 			} catch (error: Throwable) {

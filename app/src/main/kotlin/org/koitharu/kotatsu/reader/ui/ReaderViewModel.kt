@@ -630,6 +630,10 @@ class ReaderViewModel @Inject constructor(
     internal var libraryGroupChapterResolver: ((Long, Boolean) -> LibraryGroupChapterTarget)? = null
     internal var onPreloadLibraryGroupTarget: ((Boolean) -> Unit)? = null
 
+    internal fun setLibraryGroupMode(enabled: Boolean) {
+        chaptersLoader.isLibraryGroupMode = enabled
+    }
+
     internal fun hasLoadedChapter(chapterId: Long): Boolean = chaptersLoader.hasPages(chapterId)
 
     internal fun refreshAdjacentChapterPreload() {
@@ -1111,7 +1115,8 @@ class ReaderViewModel @Inject constructor(
     @AnyThread
     private fun loadPrevNextChapter(currentId: Long, isNext: Boolean) {
         if (mutableExhentaiFileChange.value != null) return
-        val resolution = libraryGroupChapterResolver?.invoke(currentId, isNext)
+        val groupResolver = libraryGroupChapterResolver
+        val resolution = groupResolver?.invoke(currentId, isNext)
             ?: LibraryGroupChapterTarget.NativeFallback
         when (resolution) {
             LibraryGroupChapterTarget.Pending,
@@ -1130,6 +1135,9 @@ class ReaderViewModel @Inject constructor(
                 }
             }
             LibraryGroupChapterTarget.NativeFallback -> {
+                // Inside a Library Group, the group queue is the single source of truth;
+                // never preload remaining chapters from the underlying source manga.
+                if (groupResolver != null) return
                 val prevJob = loadingJob
                 loadingJob = launchLoadingJob(Dispatchers.Default) {
                     prevJob?.join()

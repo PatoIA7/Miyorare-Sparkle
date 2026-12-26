@@ -30,6 +30,7 @@ class ChaptersLoader @Inject constructor(
 ) {
 
 	@Volatile internal var diagnostics: ReaderDiagnostics? = null
+	@Volatile internal var isLibraryGroupMode: Boolean = false
 
 	private val chapters = LongSparseArray<MangaChapter>()
 	private val sourceChapters = LongSparseArray<MangaChapter>()
@@ -70,6 +71,7 @@ class ChaptersLoader @Inject constructor(
 	}
 
 	suspend fun loadPrevNextChapter(manga: MangaDetails, currentId: Long, isNext: Boolean): Boolean {
+        if (isLibraryGroupMode) return false
         val chapters = manga.allChapters
         val index = if (isNext) chapters.indexOfFirst { it.id == currentId }
                     else chapters.indexOfLast { it.id == currentId }

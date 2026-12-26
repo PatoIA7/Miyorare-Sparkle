@@ -83,7 +83,7 @@ internal class LibraryGroupReaderNavigationController private constructor(
 		val timelineIndex = groupTimelineChapterIndex(
 			current.timeline, currentMangaId, currentChapterId,
 		)
-		if (timelineIndex < 0) return LibraryGroupChapterTarget.NativeFallback
+		if (timelineIndex < 0) return LibraryGroupChapterTarget.Pending
 		val targetItem = current.timeline.getOrNull(timelineIndex + if (isNext) 1 else -1)
 			?: return LibraryGroupChapterTarget.EndOfTimeline
 		if (targetItem.mangaId == currentMangaId) {
@@ -100,7 +100,6 @@ internal class LibraryGroupReaderNavigationController private constructor(
 	fun hasPreloadedSameMangaChapter(currentChapterId: Long, isNext: Boolean): Boolean {
 		val target = resolveAdjacentChapterTarget(currentChapterId, isNext)
 		return when (target) {
-			LibraryGroupChapterTarget.NativeFallback -> true
 			is LibraryGroupChapterTarget.SameManga -> viewModel.hasLoadedChapter(target.chapterId)
 			else -> false
 		}
@@ -153,9 +152,8 @@ internal class LibraryGroupReaderNavigationController private constructor(
 			return true
 		}
 
-		// Without an explicit timeline, Group behaves as a collection: Reader stays
-		// within the current manga and its native chapter navigation owns the action.
-		return false
+		// Inside a Library Group, never fall back to the underlying source manga's chapter list.
+		return true
 	}
 
 	fun canSwitchChapterBy(delta: Int): Boolean {
@@ -168,7 +166,7 @@ internal class LibraryGroupReaderNavigationController private constructor(
 		if (timelineIndex >= 0) {
 			return current.timeline.getOrNull(timelineIndex + if (delta > 0) 1 else -1) != null
 		}
-		return if (delta > 0) uiState.hasNextChapter() else uiState.hasPreviousChapter()
+		return false
 	}
 
 	fun switchChapterAtPageBoundary(delta: Int): Boolean {
@@ -181,8 +179,7 @@ internal class LibraryGroupReaderNavigationController private constructor(
 		}
 		if (!atBoundary || !canSwitchChapterBy(delta)) return false
 		if (activity.hasRemainingWebtoonContent(delta, uiState.chapter.id, uiState.currentPage)) return false
-		if (!switchChapterBy(delta)) viewModel.switchChapterBy(if (delta > 0) 1 else -1)
-		return true
+		return switchChapterBy(delta)
 	}
 
 	private fun beginTargetSwitch(resolver: suspend () -> ResolvedTarget) {
@@ -207,12 +204,18 @@ internal class LibraryGroupReaderNavigationController private constructor(
 		val targetGroupId = groupId ?: return
 		activity.lifecycleScope.launch {
 			activity.repeatOnLifecycle(Lifecycle.State.STARTED) {
+				launch(Dispatchers.IO) {
+					runCatching {
+						entryPoint.libraryGroupsRepository.syncTimelineWithMembers(targetGroupId, favouriteSpace)
+					}
+				}
 				combine(
 					entryPoint.libraryGroupsRepository.observeGroups(favouriteSpace),
 					entryPoint.libraryGroupsRepository.observeTimeline(targetGroupId, favouriteSpace),
 					viewModel.uiState,
-				) { groups, timeline, uiState ->
-					val currentMangaId = viewModel.getMangaOrNull()?.id
+					viewModel.manga,
+				) { groups, timeline, uiState, manga ->
+					val currentMangaId = manga?.id ?: viewModel.getMangaOrNull()?.id
 					val group = groups.firstOrNull { it.id == targetGroupId }
 					NavigationSnapshot(
 						uiState = uiState,
@@ -221,10 +224,16 @@ internal class LibraryGroupReaderNavigationController private constructor(
 					)
 				}.collect { state ->
 					val wasLoaded = isTimelineLoaded
+					val hadTimelineMatch = snapshot.uiState?.let { ui ->
+						groupTimelineChapterIndex(snapshot.timeline, snapshot.currentMangaId, ui.chapter.id) >= 0
+					} == true
+					val hasTimelineMatch = state.uiState?.let { ui ->
+						groupTimelineChapterIndex(state.timeline, state.currentMangaId, ui.chapter.id) >= 0
+					} == true
 					isTimelineLoaded = true
 					snapshot = state
 					updateChapterButtons()
-					if (!wasLoaded) {
+					if (!wasLoaded || (!hadTimelineMatch && hasTimelineMatch)) {
 						viewModel.refreshAdjacentChapterPreload()
 					}
 				}

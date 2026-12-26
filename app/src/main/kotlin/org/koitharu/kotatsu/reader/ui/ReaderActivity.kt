@@ -252,6 +252,7 @@ class ReaderActivity :
         readerManager = ReaderManager(supportFragmentManager, viewBinding.container, settings)
         val libraryGroupController = LibraryGroupReaderNavigationController.from(this)
         if (libraryGroupController.isGroupReader) {
+            viewModel.setLibraryGroupMode(true)
             viewModel.libraryGroupChapterResolver = libraryGroupController::resolveAdjacentChapterTarget
             viewModel.onPreloadLibraryGroupTarget = libraryGroupController::preloadAdjacentChapter
         }
@@ -525,6 +526,7 @@ class ReaderActivity :
         }
         viewModel.libraryGroupChapterResolver = null
         viewModel.onPreloadLibraryGroupTarget = null
+        viewModel.setLibraryGroupMode(false)
         super.onDestroy()
     }
 

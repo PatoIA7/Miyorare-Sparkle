@@ -113,6 +113,22 @@ class LibraryGroupsRepository @Inject constructor(
 		dao.findTimeline(groupId).map { it.toDomain() }
 	}
 
+	suspend fun ensureTimelineInitialized(
+		groupId: Long,
+		space: FavouriteSpace = FavouriteSpace.NORMAL,
+	): List<LibraryGroupTimelineItem> = db.withTransaction {
+		requireGroupLocked(groupId, space)
+		ensureDefaultTimelineLocked(groupId)
+	}
+
+	suspend fun syncTimelineWithMembers(
+		groupId: Long,
+		space: FavouriteSpace = FavouriteSpace.NORMAL,
+	): List<LibraryGroupTimelineItem> = db.withTransaction {
+		requireGroupLocked(groupId, space)
+		syncTimelineWithMembersLocked(groupId)
+	}
+
 	suspend fun createGroup(
 		title: String,
 		mangaIds: Collection<Long>,
@@ -142,6 +158,7 @@ class LibraryGroupsRepository @Inject constructor(
 		if (normalizedCategoryIds.isNotEmpty()) {
 			dao.insertCategories(normalizedCategoryIds.map { LibraryGroupCategoryEntity(groupId, it) })
 		}
+		ensureDefaultTimelineLocked(groupId)
 		groupId
 	}
 
@@ -176,9 +193,13 @@ class LibraryGroupsRepository @Inject constructor(
 				if (dao.countMembers(sourceGroupId) < 2) {
 					dao.deleteGroup(sourceGroupId)
 					dissolvedGroupCount++
-				} else normalizePositionsLocked(sourceGroupId)
+				} else {
+					normalizePositionsLocked(sourceGroupId)
+					syncTimelineWithMembersLocked(sourceGroupId)
+				}
 			}
 		}
+		syncTimelineWithMembersLocked(groupId)
 		LibraryGroupAddResult(idsToAdd.size, conflicts.size, dissolvedGroupCount)
 	}
 
@@ -263,7 +284,12 @@ class LibraryGroupsRepository @Inject constructor(
 	) = db.withTransaction {
 		requireGroupLocked(groupId, space)
 		dao.deleteMember(groupId, mangaId)
-		if (dao.countMembers(groupId) < 2) dao.deleteGroup(groupId) else normalizePositionsLocked(groupId)
+		if (dao.countMembers(groupId) < 2) {
+			dao.deleteGroup(groupId)
+		} else {
+			normalizePositionsLocked(groupId)
+			syncTimelineWithMembersLocked(groupId)
+		}
 	}
 
 	suspend fun deleteGroup(
@@ -285,6 +311,85 @@ class LibraryGroupsRepository @Inject constructor(
 			"Reorder must contain every group member exactly once"
 		}
 		orderedMangaIds.forEachIndexed { index, mangaId -> dao.updateMemberPosition(groupId, mangaId, index) }
+		ensureDefaultTimelineLocked(groupId)
+	}
+
+	private suspend fun ensureDefaultTimelineLocked(groupId: Long): List<LibraryGroupTimelineItem> {
+		val existing = dao.findTimeline(groupId)
+		if (existing.isNotEmpty()) return existing.map { it.toDomain() }
+		return rebuildDefaultTimelineLocked(groupId)
+	}
+
+	private suspend fun syncTimelineWithMembersLocked(groupId: Long): List<LibraryGroupTimelineItem> {
+		val members = dao.findMembers(groupId)
+		if (members.isEmpty()) {
+			dao.deleteTimeline(groupId)
+			return emptyList()
+		}
+		val memberIds = members.map { it.mangaId }
+		val memberIdSet = memberIds.toHashSet()
+		val existing = dao.findTimeline(groupId)
+		if (existing.isEmpty()) {
+			return rebuildDefaultTimelineLocked(groupId)
+		}
+		val chaptersByManga = db.getChaptersDao().findAll(memberIds).groupBy { it.mangaId }
+		val ordered = ArrayList<Pair<Long, Long>>()
+		val seen = HashSet<Pair<Long, Long>>()
+		var changed = false
+		for (item in existing) {
+			if (item.mangaId !in memberIdSet) {
+				changed = true
+				continue
+			}
+			val key = item.mangaId to item.chapterId
+			if (seen.add(key)) {
+				ordered += key
+			} else {
+				changed = true
+			}
+		}
+		for (member in members) {
+			val chapters = chaptersByManga[member.mangaId].orEmpty()
+			for (chapter in chapters) {
+				val key = member.mangaId to chapter.chapterId
+				if (seen.add(key)) {
+					ordered += key
+					changed = true
+				}
+			}
+		}
+		if (!changed) return existing.map { it.toDomain() }
+		val entities = ordered.mapIndexed { index, (mangaId, chapterId) ->
+			LibraryGroupTimelineItemEntity(groupId, mangaId, chapterId, index)
+		}
+		dao.deleteTimeline(groupId)
+		if (entities.isNotEmpty()) {
+			dao.insertTimeline(entities)
+		}
+		return entities.map { it.toDomain() }
+	}
+
+	private suspend fun rebuildDefaultTimelineLocked(groupId: Long): List<LibraryGroupTimelineItem> {
+		val members = dao.findMembers(groupId)
+		if (members.isEmpty()) return emptyList()
+		val memberIds = members.map { it.mangaId }
+		val chaptersByManga = db.getChaptersDao().findAll(memberIds).groupBy { it.mangaId }
+		val entities = ArrayList<LibraryGroupTimelineItemEntity>()
+		val seen = HashSet<Pair<Long, Long>>()
+		for (member in members) {
+			val chapters = chaptersByManga[member.mangaId].orEmpty()
+			for (chapter in chapters) {
+				val key = member.mangaId to chapter.chapterId
+				if (seen.add(key)) {
+					entities += LibraryGroupTimelineItemEntity(groupId, member.mangaId, chapter.chapterId, entities.size)
+				}
+			}
+		}
+		if (entities.isNotEmpty()) {
+			dao.deleteTimeline(groupId)
+			dao.insertTimeline(entities)
+		}
+		return entities.map { it.toDomain() }
 	}
 
 	suspend fun repairInvalidGroups(space: FavouriteSpace = FavouriteSpace.NORMAL) = db.withTransaction {
