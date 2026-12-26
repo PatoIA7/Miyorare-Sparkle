@@ -73,7 +73,7 @@ class WhatsNewFragment : BaseComposeSettingsFragment(R.string.whats_new_title) {
                         onOlderReleases = if (history.isNotEmpty() || BuildConfig.BUILD_TYPE == "release") {
                             {
                                 if (!navigationInFlight && host != null && !host.supportFragmentManager.isStateSaved) {
-                                    navigationInFlight = host.router.openExternalBrowser("https://github.com/Noirero/Miyorare/releases")
+                                    navigationInFlight = host.router.openExternalBrowser("https://github.com/PatoIA7/Miyorare-Sparkle/releases")
                                 }
                             }
                         } else null,
