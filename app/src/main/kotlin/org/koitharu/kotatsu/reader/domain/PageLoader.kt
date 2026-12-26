@@ -45,6 +45,7 @@ import org.koitharu.kotatsu.core.LocalizedAppContext
 import org.koitharu.kotatsu.core.diagnostics.PageRoute
 import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.core.image.BitmapDecoderCompat
+import org.koitharu.kotatsu.core.image.transcodeAvifFileToWebpIfNeeded
 import org.koitharu.kotatsu.core.network.CommonHeaders
 import org.koitharu.kotatsu.core.network.MangaHttpClient
 import org.koitharu.kotatsu.core.network.imageproxy.ImageProxyInterceptor
@@ -403,15 +404,16 @@ class PageLoader @Inject constructor(
 		val pageUrl = getReaderPageUrl(page)
 		check(pageUrl.isNotBlank()) { "Cannot obtain full image url for $page" }
 		val uri = pageUrl.toUri()
-		if (!skipCache && !uri.isZipUri() &&
+		val resultUri = (if (!skipCache && !uri.isZipUri() &&
 			!(page.source == LocalMangaSource && uri.scheme == ContentResolver.SCHEME_CONTENT)
 		) {
 			cache.get(pageUrl)?.let {
 				diagnostic?.route(PageRoute.CACHE)
-				return it.toUri()
+				it.toUri()
 			}
-		}
-		return when {
+		} else {
+			null
+		}) ?: when {
 			// Seekable On-device folder images are decoded from their original SAF descriptor.
 			uri.scheme == ContentResolver.SCHEME_CONTENT && page.source == LocalMangaSource -> {
 				diagnostic?.route(PageRoute.SAF)
@@ -463,6 +465,13 @@ class PageLoader @Inject constructor(
 					}
 				}.toUri()
 			}
+		}
+		return if (resultUri.isFileUri()) {
+			runInterruptible(Dispatchers.IO) {
+				transcodeAvifFileToWebpIfNeeded(context, resultUri.toFile()).toUri()
+			}
+		} else {
+			resultUri
 		}
 	}
 
