@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -198,7 +199,11 @@ private fun MangaBakaPersonalSectionHeader(title: String, onSeeAll: (() -> Unit)
 		)
 		Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
 		onSeeAll?.let { action ->
-			TextButton(onClick = action, modifier = Modifier.heightIn(min = 48.dp)) {
+			TextButton(
+				onClick = action,
+				colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+				modifier = Modifier.heightIn(min = 48.dp),
+			) {
 				Text(stringResource(R.string.hub_see_all))
 			}
 		}

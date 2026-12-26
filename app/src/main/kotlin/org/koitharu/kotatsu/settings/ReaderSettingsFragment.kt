@@ -103,7 +103,7 @@ private fun ReaderScreen(
         )
     }
 
-    var readerMode by rememberStringPref(AppSettings.KEY_READER_MODE, ReaderMode.STANDARD.name)
+    var readerMode by rememberStringPref(AppSettings.KEY_READER_MODE, ReaderMode.WEBTOON.name)
     var readerModeDetect by rememberBooleanPref(AppSettings.KEY_READER_MODE_DETECT, true)
     var zoomMode by rememberStringPref(AppSettings.KEY_ZOOM_MODE, ZoomMode.FIT_CENTER.name)
     var readerZoomButtons by rememberBooleanPref(AppSettings.KEY_READER_ZOOM_BUTTONS, false)

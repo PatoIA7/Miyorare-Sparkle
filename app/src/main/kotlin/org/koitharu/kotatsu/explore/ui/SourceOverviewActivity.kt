@@ -173,8 +173,14 @@ internal fun SourceOverview(
                 }
                 state.failed -> Column(Modifier.padding(16.dp)) {
                     Text(stringResource(R.string.source_overview_load_failed))
-                    TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
-                    TextButton(onClick = onCatalog) { Text(stringResource(R.string.source_overview_see_all)) }
+                    TextButton(
+                        onClick = onRetry,
+                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                    ) { Text(stringResource(R.string.retry)) }
+                    TextButton(
+                        onClick = onCatalog,
+                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                    ) { Text(stringResource(R.string.source_overview_see_all)) }
                 }
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize().testTag("source_overview_shelves"),
@@ -198,7 +204,10 @@ internal fun SourceOverview(
                                     stringResource(if (shelf.order == SortOrder.UPDATED) R.string.source_overview_latest else R.string.popular),
                                     Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
                                 )
-                                TextButton(onClick = { onSeeAll(shelf.order) }) {
+                                TextButton(
+                                    onClick = { onSeeAll(shelf.order) },
+                                    colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                                ) {
                                     Text(stringResource(R.string.source_overview_see_all))
                                 }
                             }
@@ -206,7 +215,10 @@ internal fun SourceOverview(
                             when {
                                 shelf.failed -> Column(Modifier.padding(horizontal = 16.dp)) {
                                     Text(stringResource(R.string.source_overview_load_failed))
-                                    TextButton(onClick = onRetry) { Text(stringResource(R.string.retry)) }
+                                    TextButton(
+                                        onClick = onRetry,
+                                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                                    ) { Text(stringResource(R.string.retry)) }
                                 }
                                 entries?.isEmpty() == true -> Text(stringResource(R.string.nothing_found), Modifier.padding(16.dp))
                                 else -> LazyRow(

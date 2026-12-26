@@ -294,7 +294,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_NAV_LEGACY, false)
 
 	val isMainFabEnabled: Boolean
-		get() = prefs.getBoolean(KEY_MAIN_FAB, true)
+		get() = prefs.getBoolean(KEY_MAIN_FAB, false)
 
 	/**
 	 * Version name of the app update whose home screen prompt was dismissed. Stored rather than a
@@ -695,7 +695,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getEnumValue(KEY_READER_BACKGROUND, ReaderBackground.DEFAULT)
 
 	val defaultReaderMode: ReaderMode
-		get() = prefs.getEnumValue(KEY_READER_MODE, ReaderMode.STANDARD)
+		get() = prefs.getEnumValue(KEY_READER_MODE, ReaderMode.WEBTOON)
 
 	val isReaderModeDetectionEnabled: Boolean
 		get() = prefs.getBoolean(KEY_READER_MODE_DETECT, true)

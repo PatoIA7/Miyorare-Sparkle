@@ -858,7 +858,7 @@ private fun HomePage(target: Int, open: (Class<out Fragment>) -> Unit) {
     val searchSuggestionEntries = remember { SearchSuggestionType.entries.map { ctx.getString(it.titleResId) } }
     val searchSuggestionValues = remember { SearchSuggestionType.entries.names().toList() }
     var searchSuggestions by rememberStringSetPref(AppSettings.KEY_SEARCH_SUGGESTION_TYPES, emptySet())
-    var mainFab by rememberBooleanPref(AppSettings.KEY_MAIN_FAB, true)
+    var mainFab by rememberBooleanPref(AppSettings.KEY_MAIN_FAB, false)
     var continuePosition by rememberStringPref(AppSettings.KEY_NAV_CONTINUE_POSITION, "RIGHT")
     var navLabels by rememberBooleanPref(AppSettings.KEY_NAV_LABELS, true)
     var solidNavBackground by rememberBooleanPref(AppSettings.KEY_NAV_SOLID_BACKGROUND, false)

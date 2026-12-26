@@ -352,7 +352,11 @@ fun CatalogSectionHeader(key: CatalogSectionKey, onSeeAll: () -> Unit) {
 				),
 		)
 		Text(catalogSectionTitle(key), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-		TextButton(onClick = onSeeAll, modifier = Modifier.heightIn(min = 48.dp).testTag("catalog_see_all_${key.kind}_${key.type}")) {
+		TextButton(
+			onClick = onSeeAll,
+			colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+			modifier = Modifier.heightIn(min = 48.dp).testTag("catalog_see_all_${key.kind}_${key.type}"),
+		) {
 			Text(stringResource(R.string.hub_see_all))
 		}
 	}
