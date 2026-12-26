@@ -37,6 +37,7 @@ import org.koitharu.kotatsu.download.ui.worker.DownloadWorker
 import org.koitharu.kotatsu.favourites.data.EXTRA_FAVOURITE_SPACE
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
+import org.koitharu.kotatsu.favourites.groups.data.LibraryGroupChapterOverridesStore
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroupAddResult
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroup
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroupMember
@@ -77,6 +78,9 @@ data class LibraryGroupDetailsState(
 	val readOverridesByMember: Map<Long, Map<Long, Boolean>> = emptyMap(),
 	val historyByMember: Map<Long, HistoryEntity> = emptyMap(),
 	val bookmarkedKeys: Set<Pair<Long, Long>> = emptySet(),
+	val excludedChapters: Set<Pair<Long, Long>> = emptySet(),
+	val chapterSubtitleOverrides: Map<Pair<Long, Long>, String> = emptyMap(),
+	val memberSubtitleOverrides: Map<Long, String> = emptyMap(),
 	val isLoading: Boolean = true,
 	val error: String? = null,
 )
@@ -94,6 +98,9 @@ private data class LibraryGroupReloadData(
 	val readOverridesByMember: Map<Long, Map<Long, Boolean>>,
 	val historyByMember: Map<Long, HistoryEntity>,
 	val bookmarkedKeys: Set<Pair<Long, Long>>,
+	val excludedChapters: Set<Pair<Long, Long>>,
+	val chapterSubtitleOverrides: Map<Pair<Long, Long>, String>,
+	val memberSubtitleOverrides: Map<Long, String>,
 )
 
 @HiltViewModel
@@ -109,6 +116,7 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 	private val chapterProgressRepository: ChapterProgressRepository,
 	private val mangaNotesRepository: MangaNotesRepository,
 	private val chapterPersonalRepository: ChapterPersonalRepository,
+	private val chapterOverridesStore: LibraryGroupChapterOverridesStore,
 	private val settings: AppSettings,
 	private val downloadScheduler: DownloadWorker.Scheduler,
 ) : ViewModel() {
@@ -184,6 +192,7 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 				val timeline = groupsRepository.getTimeline(groupId, favouriteSpace)
 				val categories = favouritesRepository.observeCategories(favouriteSpace).first()
 				val memberIds = members.map { it.member.mangaId }
+				val chapterOverrides = chapterOverridesStore.get(groupId, favouriteSpace.dbValue)
 				LibraryGroupReloadData(
 					group = group,
 					categories = categories,
@@ -197,6 +206,9 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 					readOverridesByMember = memberIds.associateWith { settings.getChapterReadOverrides(it) },
 					historyByMember = loadHistories(memberIds),
 					bookmarkedKeys = loadBookmarkedKeys(memberIds),
+					excludedChapters = chapterOverrides.excludedChapters,
+					chapterSubtitleOverrides = chapterOverrides.chapterSubtitles,
+					memberSubtitleOverrides = chapterOverrides.memberSubtitles,
 				)
 			}.onSuccess { data ->
 				val firstId = data.members.first().member.mangaId
@@ -213,6 +225,9 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 					readOverridesByMember = data.readOverridesByMember,
 					historyByMember = data.historyByMember,
 					bookmarkedKeys = data.bookmarkedKeys,
+					excludedChapters = data.excludedChapters,
+					chapterSubtitleOverrides = data.chapterSubtitleOverrides,
+					memberSubtitleOverrides = data.memberSubtitleOverrides,
 					isLoading = false,
 				)
 				// Automatically fetch chapters for any members that have none cached yet so the unified timeline is populated.
@@ -618,6 +633,42 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 		val progress = calculateTrackingProgress(orderedItems)
 		val reading = calculateContinuePosition(orderedItems)
 		_state.update { it.copy(timeline = orderedItems, trackingProgress = progress, continuePosition = reading) }
+	}
+
+	fun excludeChapter(mangaId: Long, chapterId: Long) {
+		val updated = chapterOverridesStore.excludeChapter(groupId, favouriteSpace.dbValue, mangaId, chapterId)
+		_state.update { it.copy(excludedChapters = updated) }
+	}
+
+	fun restoreExcludedChapters() {
+		chapterOverridesStore.restoreExcludedChapters(groupId, favouriteSpace.dbValue)
+		_state.update { it.copy(excludedChapters = emptySet()) }
+	}
+
+	fun setChapterSubtitle(mangaId: Long, chapterId: Long, subtitle: String?) {
+		val updated = chapterOverridesStore.setChapterSubtitle(
+			groupId = groupId,
+			space = favouriteSpace.dbValue,
+			mangaId = mangaId,
+			chapterId = chapterId,
+			subtitle = subtitle,
+		)
+		_state.update { it.copy(chapterSubtitleOverrides = updated) }
+	}
+
+	fun setMemberSubtitle(mangaId: Long, subtitle: String?) {
+		val (updatedMembers, updatedChapters) = chapterOverridesStore.setMemberSubtitle(
+			groupId = groupId,
+			space = favouriteSpace.dbValue,
+			mangaId = mangaId,
+			subtitle = subtitle,
+		)
+		_state.update {
+			it.copy(
+				memberSubtitleOverrides = updatedMembers,
+				chapterSubtitleOverrides = updatedChapters,
+			)
+		}
 	}
 
 	suspend fun clearCustomCover() = withContext(Dispatchers.Default) {

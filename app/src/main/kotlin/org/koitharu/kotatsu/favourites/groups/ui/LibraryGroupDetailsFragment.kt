@@ -130,6 +130,10 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 									.onFailure { showMessage(R.string.library_group_timeline_error) }
 							}
 						},
+						onExcludeChapter = viewModel::excludeChapter,
+						onRestoreExcludedChapters = viewModel::restoreExcludedChapters,
+						onSetChapterSubtitle = viewModel::setChapterSubtitle,
+						onSetMemberSubtitle = viewModel::setMemberSubtitle,
 						onTagClick = { tag -> router.showTagDialog(tag) },
 						onDeleteGroup = ::confirmDeleteGroup,
 					)

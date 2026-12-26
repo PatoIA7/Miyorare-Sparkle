@@ -38,6 +38,7 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -125,6 +126,7 @@ internal data class UnifiedGroupChapterRow(
 	val chapter: MangaChapter,
 	val item: ChapterListItem,
 	val sequentialNumber: Int,
+	val subtitle: String,
 )
 
 private enum class GroupFilterDialogMode {
@@ -156,6 +158,10 @@ fun LibraryGroupDetailsScreen(
 	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
 	onDownloadAllChapters: (List<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>) -> Unit,
 	onSaveUnifiedOrder: (List<Pair<Long, Long>>) -> Unit,
+	onExcludeChapter: (Long, Long) -> Unit,
+	onRestoreExcludedChapters: () -> Unit,
+	onSetChapterSubtitle: (Long, Long, String?) -> Unit,
+	onSetMemberSubtitle: (Long, String?) -> Unit,
 	onTagClick: (MangaTag) -> Unit,
 	onDeleteGroup: () -> Unit,
 ) {
@@ -184,6 +190,10 @@ fun LibraryGroupDetailsScreen(
 			onMarkChaptersRead = onMarkChaptersRead,
 			onDownloadAllChapters = onDownloadAllChapters,
 			onSaveUnifiedOrder = onSaveUnifiedOrder,
+			onExcludeChapter = onExcludeChapter,
+			onRestoreExcludedChapters = onRestoreExcludedChapters,
+			onSetChapterSubtitle = onSetChapterSubtitle,
+			onSetMemberSubtitle = onSetMemberSubtitle,
 			onTagClick = onTagClick,
 			onDeleteGroup = onDeleteGroup,
 		)
@@ -238,6 +248,10 @@ private fun GroupExpressiveContent(
 	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
 	onDownloadAllChapters: (List<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>) -> Unit,
 	onSaveUnifiedOrder: (List<Pair<Long, Long>>) -> Unit,
+	onExcludeChapter: (Long, Long) -> Unit,
+	onRestoreExcludedChapters: () -> Unit,
+	onSetChapterSubtitle: (Long, Long, String?) -> Unit,
+	onSetMemberSubtitle: (Long, String?) -> Unit,
 	onTagClick: (MangaTag) -> Unit,
 	onDeleteGroup: () -> Unit,
 ) {
@@ -284,6 +298,7 @@ private fun GroupExpressiveContent(
 	var showSources by remember { mutableStateOf(false) }
 	var topMenuExpanded by remember { mutableStateOf(false) }
 	var noteChapter by remember(group.id) { mutableStateOf<ChapterListItem?>(null) }
+	var editingSubtitleRow by remember(group.id) { mutableStateOf<UnifiedGroupChapterRow?>(null) }
 	var pendingTagSourcePicker by remember(group.id) { mutableStateOf<AggregatedGroupTag?>(null) }
 	var draggingKey by remember { mutableStateOf<String?>(null) }
 	var draggingOffsetY by remember { mutableFloatStateOf(0f) }
@@ -330,20 +345,27 @@ private fun GroupExpressiveContent(
 		state.readOverridesByMember,
 		state.historyByMember,
 		state.bookmarkedKeys,
+		state.excludedChapters,
+		state.chapterSubtitleOverrides,
+		state.memberSubtitleOverrides,
 		state.continuePosition,
 	) {
 		val orderedPairs = ArrayList<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>()
 		val seen = HashSet<Pair<Long, Long>>()
 		state.timeline.forEach { item ->
+			val pair = item.mangaId to item.chapterId
+			if (pair in state.excludedChapters) return@forEach
 			val member = membersById[item.mangaId] ?: return@forEach
 			val chapter = member.chapters.firstOrNull { it.id == item.chapterId } ?: return@forEach
-			if (seen.add(item.mangaId to item.chapterId)) {
+			if (seen.add(pair)) {
 				orderedPairs += member to chapter
 			}
 		}
 		state.members.forEach { member ->
 			member.chapters.distinctBy { it.id }.forEach { chapter ->
-				if (seen.add(member.member.mangaId to chapter.id)) {
+				val pair = member.member.mangaId to chapter.id
+				if (pair in state.excludedChapters) return@forEach
+				if (seen.add(pair)) {
 					orderedPairs += member to chapter
 				}
 			}
@@ -379,12 +401,16 @@ private fun GroupExpressiveContent(
 				personalKey = personalKey,
 				personalMetadata = personal,
 			)
+			val resolvedSubtitle = state.chapterSubtitleOverrides[mangaId to chapter.id]
+				?: state.memberSubtitleOverrides[mangaId]
+				?: member.member.displayTitle
 			UnifiedGroupChapterRow(
 				key = "group_ch_${mangaId}_${chapter.id}",
 				member = member,
 				chapter = chapter,
 				item = item,
 				sequentialNumber = index + 1,
+				subtitle = resolvedSubtitle,
 			)
 		}
 	}
@@ -714,6 +740,38 @@ private fun GroupExpressiveContent(
 					}
 
 					if (chaptersExpanded) {
+						if (isReorderMode && state.excludedChapters.isNotEmpty()) {
+							item(key = "restore-excluded-chapters", contentType = "chapters-restore") {
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.padding(horizontal = SCREEN_PADDING, vertical = 2.dp),
+									horizontalArrangement = Arrangement.Start,
+								) {
+									TextButton(
+										onClick = onRestoreExcludedChapters,
+										contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+									) {
+										Icon(
+											painter = painterResource(R.drawable.ic_refresh),
+											contentDescription = null,
+											tint = accentColor,
+											modifier = Modifier.size(16.dp),
+										)
+										Spacer(Modifier.width(6.dp))
+										Text(
+											text = stringResource(
+												R.string.library_group_restore_removed_chapters,
+												state.excludedChapters.size,
+											),
+											style = MaterialTheme.typography.labelLarge,
+											color = accentColor,
+										)
+									}
+								}
+							}
+						}
+
 						itemsIndexed(
 							items = visibleRows,
 							key = { _, row -> row.key },
@@ -737,7 +795,11 @@ private fun GroupExpressiveContent(
 									visualEffectLevel = palette.effectLevel,
 									accent = accentColor,
 									onClick = {
-										if (!isReorderMode) onChapterClick(row.member, row.chapter)
+										if (isReorderMode) {
+											editingSubtitleRow = row
+										} else {
+											onChapterClick(row.member, row.chapter)
+										}
 									},
 									onLongClick = {
 										if (!isReorderMode) onChapterPersonalClick(row.member, row.chapter, row.item)
@@ -748,52 +810,76 @@ private fun GroupExpressiveContent(
 									onNoteClick = { noteChapter = row.item },
 									hazeState = hazeState,
 									titleOverride = stringResource(R.string.chapter_number, row.sequentialNumber.toString()),
-									subtitleOverride = row.member.member.displayTitle,
+									subtitleOverride = row.subtitle,
 									trailingDragHandle = if (isReorderMode) {
 										{
-											Box(
-												modifier = Modifier
-													.size(44.dp)
-													.pointerInput(row.key) {
-														detectDragGestures(
-															onDragStart = {
-																draggingKey = row.key
-																draggingOffsetY = 0f
-															},
-															onDragEnd = {
-																draggingKey = null
-																draggingOffsetY = 0f
-															},
-															onDragCancel = {
-																draggingKey = null
-																draggingOffsetY = 0f
-															},
-															onDrag = { change, dragAmount ->
-																change.consume()
-																draggingOffsetY += dragAmount.y
-																val currentIdx = reorderDraft.indexOfFirst { it.key == row.key }
-																if (currentIdx >= 0) {
-																	val deltaPositions = (draggingOffsetY / estimatedRowHeightPx).toInt()
-																	if (deltaPositions != 0) {
-																		val targetIdx = (currentIdx + deltaPositions).coerceIn(0, reorderDraft.lastIndex)
-																		if (targetIdx != currentIdx) {
-																			val item = reorderDraft.removeAt(currentIdx)
-																			reorderDraft.add(targetIdx, item)
-																			draggingOffsetY -= (targetIdx - currentIdx) * estimatedRowHeightPx
+											Row(verticalAlignment = Alignment.CenterVertically) {
+												IconButton(
+													onClick = { editingSubtitleRow = row },
+													modifier = Modifier.size(36.dp),
+												) {
+													Icon(
+														painter = painterResource(R.drawable.ic_edit),
+														contentDescription = stringResource(R.string.library_group_edit_subtitle_action),
+														tint = scheme.onSurfaceVariant,
+														modifier = Modifier.size(18.dp),
+													)
+												}
+												IconButton(
+													onClick = { onExcludeChapter(row.member.member.mangaId, row.chapter.id) },
+													modifier = Modifier.size(36.dp),
+												) {
+													Icon(
+														painter = painterResource(R.drawable.ic_delete),
+														contentDescription = stringResource(R.string.library_group_remove_chapter_action),
+														tint = scheme.error,
+														modifier = Modifier.size(18.dp),
+													)
+												}
+												Box(
+													modifier = Modifier
+														.size(40.dp)
+														.pointerInput(row.key) {
+															detectDragGestures(
+																onDragStart = {
+																	draggingKey = row.key
+																	draggingOffsetY = 0f
+																},
+																onDragEnd = {
+																	draggingKey = null
+																	draggingOffsetY = 0f
+																},
+																onDragCancel = {
+																	draggingKey = null
+																	draggingOffsetY = 0f
+																},
+																onDrag = { change, dragAmount ->
+																	change.consume()
+																	draggingOffsetY += dragAmount.y
+																	val currentIdx = reorderDraft.indexOfFirst { it.key == row.key }
+																	if (currentIdx >= 0) {
+																		val deltaPositions = (draggingOffsetY / estimatedRowHeightPx).toInt()
+																		if (deltaPositions != 0) {
+																			val targetIdx = (currentIdx + deltaPositions).coerceIn(0, reorderDraft.lastIndex)
+																			if (targetIdx != currentIdx) {
+																				val item = reorderDraft.removeAt(currentIdx)
+																				reorderDraft.add(targetIdx, item)
+																				draggingOffsetY -= (targetIdx - currentIdx) * estimatedRowHeightPx
+																			}
 																		}
 																	}
-																}
-															},
-														)
-													},
-												contentAlignment = Alignment.Center,
-											) {
-												Icon(
-													painter = painterResource(R.drawable.ic_reorder_handle),
-													contentDescription = stringResource(R.string.library_group_drag_hint),
-													tint = accentColor,
-													modifier = Modifier.size(22.dp),
-												)
+																},
+															)
+														},
+													contentAlignment = Alignment.Center,
+												) {
+													Icon(
+														painter = painterResource(R.drawable.ic_reorder_handle),
+														contentDescription = stringResource(R.string.library_group_drag_hint),
+														tint = accentColor,
+														modifier = Modifier.size(22.dp),
+													)
+												}
 											}
 										}
 									} else null,
@@ -1014,6 +1100,22 @@ private fun GroupExpressiveContent(
 		ChapterPersonalNoteViewer(item = chapter, onDismiss = { noteChapter = null })
 	}
 
+	editingSubtitleRow?.let { row ->
+		FrostedEditChapterSubtitleDialog(
+			initialSubtitle = row.subtitle,
+			accent = accentColor,
+			onSave = { newText, applyToAll ->
+				if (applyToAll) {
+					onSetMemberSubtitle(row.member.member.mangaId, newText)
+				} else {
+					onSetChapterSubtitle(row.member.member.mangaId, row.chapter.id, newText)
+				}
+				editingSubtitleRow = null
+			},
+			onDismiss = { editingSubtitleRow = null },
+		)
+	}
+
 	activeDialogMode?.let { mode ->
 		FrostedGroupChapterOptionsDialog(
 			mode = mode,
@@ -1205,6 +1307,90 @@ private fun FrostedGroupChapterOptionsDialog(
 				Spacer(Modifier.height(12.dp))
 				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
 					TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun FrostedEditChapterSubtitleDialog(
+	initialSubtitle: String,
+	accent: Color,
+	onSave: (String?, Boolean) -> Unit,
+	onDismiss: () -> Unit,
+) {
+	val scheme = MaterialTheme.colorScheme
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val darkTheme = scheme.background.luminanceIsLight().not()
+	val applyStyle = surfaceConfig.isDetailsStyleActive()
+	val shape = RoundedCornerShape(24.dp)
+	val containerColor = if (applyStyle) {
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = scheme.surfaceContainerHigh,
+			darkTheme = darkTheme,
+			accent = accent,
+			minSolidAlpha = 0.92f,
+			hasScrim = true,
+		)
+	} else {
+		scheme.surfaceContainerHigh
+	}
+	val border = if (applyStyle) {
+		surfaceConfig.detailsOverlayBorder(darkTheme = darkTheme, accent = accent)
+	} else null
+
+	var text by remember(initialSubtitle) { mutableStateOf(initialSubtitle) }
+	var applyToAll by remember(initialSubtitle) { mutableStateOf(false) }
+
+	Dialog(onDismissRequest = onDismiss) {
+		Surface(
+			shape = shape,
+			color = containerColor,
+			border = border,
+			modifier = Modifier.fillMaxWidth(),
+		) {
+			Column(Modifier.padding(20.dp)) {
+				Text(
+					text = stringResource(R.string.library_group_edit_subtitle_title),
+					style = MaterialTheme.typography.titleLarge,
+					fontWeight = FontWeight.SemiBold,
+					color = scheme.onSurface,
+				)
+				Spacer(Modifier.height(14.dp))
+				OutlinedTextField(
+					value = text,
+					onValueChange = { text = it },
+					label = { Text(stringResource(R.string.library_group_subtitle_hint)) },
+					singleLine = true,
+					modifier = Modifier.fillMaxWidth(),
+				)
+				Spacer(Modifier.height(12.dp))
+				SortRadioRow(
+					label = stringResource(R.string.library_group_subtitle_scope_chapter),
+					selected = !applyToAll,
+				) { applyToAll = false }
+				SortRadioRow(
+					label = stringResource(R.string.library_group_subtitle_scope_manga),
+					selected = applyToAll,
+				) { applyToAll = true }
+				Spacer(Modifier.height(12.dp))
+				Row(
+					modifier = Modifier.fillMaxWidth(),
+					horizontalArrangement = Arrangement.SpaceBetween,
+					verticalAlignment = Alignment.CenterVertically,
+				) {
+					TextButton(onClick = { onSave(null, applyToAll) }) {
+						Text(stringResource(R.string.reset))
+					}
+					Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+						TextButton(onClick = onDismiss) {
+							Text(stringResource(android.R.string.cancel))
+						}
+						TextButton(onClick = { onSave(text.trim().takeIf { it.isNotEmpty() }, applyToAll) }) {
+							Text(stringResource(R.string.save))
+						}
+					}
 				}
 			}
 		}

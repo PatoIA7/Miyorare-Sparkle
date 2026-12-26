@@ -1776,4 +1776,11 @@
     <string name="library_group_placement_saved">Categorías del grupo actualizadas</string>
     <string name="library_group_placement_error">No se pudieron actualizar las categorías del grupo.</string>
     <string name="library_group_in_favourites">En favoritos</string>
+    <string name="library_group_remove_chapter_action">Quitar capítulo del grupo</string>
+    <string name="library_group_restore_removed_chapters">Restaurar capítulos eliminados (%1$d)</string>
+    <string name="library_group_edit_subtitle_action">Editar subtítulo del capítulo</string>
+    <string name="library_group_edit_subtitle_title">Editar subtítulo</string>
+    <string name="library_group_subtitle_hint">Subtítulo</string>
+    <string name="library_group_subtitle_scope_chapter">Solo este capítulo</string>
+    <string name="library_group_subtitle_scope_manga">Todos los capítulos de este manga</string>
 </resources>
