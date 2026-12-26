@@ -527,7 +527,7 @@ private fun GroupExpressiveContent(
 				if (heroManga != null) {
 					item(contentType = "hero") {
 						ModernDetailsHero(
-							centered = true,
+							centered = false,
 							manga = heroManga,
 							details = heroDetails,
 							displayTitle = group.title,
