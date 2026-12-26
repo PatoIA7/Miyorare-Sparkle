@@ -366,11 +366,12 @@ private fun GroupExpressiveContent(
 			largeCoverUrl = smartCoverUrl,
 		)
 	}
-	val heroDetails = remember(heroManga, group) {
+	val heroDetails = remember<MangaDetails?>(heroManga, group) {
 		heroManga?.let {
 			MangaDetails(
 				manga = it,
 				localManga = null,
+				override = null,
 				description = group.description,
 				isLoaded = true,
 			)
