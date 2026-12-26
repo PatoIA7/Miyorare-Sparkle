@@ -12,6 +12,9 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
@@ -43,6 +46,8 @@ import org.koitharu.kotatsu.core.ui.applyNormalInputColors
 import org.koitharu.kotatsu.core.ui.dialog.setChoiceHeading
 import org.koitharu.kotatsu.core.util.ext.tryLaunch
 import org.koitharu.kotatsu.databinding.FragmentLibraryGroupDetailsBinding
+import org.koitharu.kotatsu.details.ui.ChapterPersonalEditor
+import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.reader.ui.ReaderState
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
@@ -89,6 +94,8 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 				LaunchedEffect(state.group?.title) {
 					state.group?.title?.let { title -> requireActivity().title = title }
 				}
+				var editingPersonalTarget by remember { mutableStateOf<Triple<LibraryGroupDetailsMemberUi, MangaChapter, ChapterListItem>?>(null) }
+				var savingPersonal by remember { mutableStateOf(false) }
 				Box(Modifier.fillMaxSize().navigationBarsPadding()) {
 					LibraryGroupDetailsScreen(
 						state = state,
@@ -100,7 +107,9 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 						onOpenMember = { member -> router.openDetails(member.manga) },
 						onChapterClick = ::openChapter,
 						onChapterDownloadClick = { member, chapter -> downloadTargets(listOf(member to chapter)) },
-						onChapterPersonalClick = ::openChapterPersonalEditor,
+						onChapterPersonalClick = { member, chapter, item ->
+							editingPersonalTarget = Triple(member, chapter, item)
+						},
 						onCoverClick = ::openCoverPickerDialog,
 						onEditGroup = ::openEditGroup,
 						onEditNote = ::openGroupNoteEditor,
@@ -123,6 +132,31 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 						},
 						onDeleteGroup = ::confirmDeleteGroup,
 					)
+					editingPersonalTarget?.let { (member, chapter, item) ->
+						ChapterPersonalEditor(
+							item = item,
+							saving = savingPersonal,
+							onDismiss = { if (!savingPersonal) editingPersonalTarget = null },
+							onSave = { rating, note ->
+								savingPersonal = true
+								viewLifecycleOwner.lifecycleScope.launch {
+									runCatching {
+										viewModel.saveChapterPersonal(
+											member = member,
+											chapter = chapter,
+											rating = rating,
+											note = note,
+										)
+									}.onSuccess {
+										editingPersonalTarget = null
+									}.onFailure {
+										showMessage(R.string.library_group_error)
+									}
+									savingPersonal = false
+								}
+							},
+						)
+					}
 				}
 			}
 		}
@@ -726,56 +760,6 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 			.setNegativeButton(android.R.string.cancel, null)
 			.setPositiveButton(android.R.string.ok) { _, _ ->
 				viewModel.saveGroupNote(input.text?.toString())
-			}
-			.show()
-	}
-
-	private fun openChapterPersonalEditor(
-		member: LibraryGroupDetailsMemberUi,
-		chapter: MangaChapter,
-		item: org.koitharu.kotatsu.details.ui.model.ChapterListItem,
-	) {
-		val context = requireContext()
-		val padding = (20 * resources.displayMetrics.density).toInt()
-		val ratings = arrayOf(getString(R.string.chapter_personal_unrated)) + (1..10).map { "$it ★" }
-		var selectedRating = item.personalMetadata.rating ?: 0
-		val ratingSpinner = android.widget.Spinner(context).apply {
-			adapter = android.widget.ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, ratings)
-			setSelection(selectedRating.coerceIn(0, 10))
-			onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-				override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-					selectedRating = position
-				}
-				override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
-			}
-		}
-		val noteInput = TextInputEditText(context).apply {
-			applyNormalInputColors()
-			setText(item.personalMetadata.note.orEmpty())
-			hint = getString(R.string.details_notes)
-			minLines = 2
-		}
-		val layout = android.widget.LinearLayout(context).apply {
-			orientation = android.widget.LinearLayout.VERTICAL
-			setPadding(padding, padding / 2, padding, 0)
-			addView(ratingSpinner)
-			addView(noteInput)
-		}
-		MaterialAlertDialogBuilder(context)
-			.setTitle(chapter.title?.takeIf { it.isNotBlank() } ?: member.member.displayTitle)
-			.setView(layout)
-			.setNegativeButton(android.R.string.cancel, null)
-			.setPositiveButton(android.R.string.ok) { _, _ ->
-				viewLifecycleOwner.lifecycleScope.launch {
-					runCatching {
-						viewModel.saveChapterPersonal(
-							member = member,
-							chapter = chapter,
-							rating = selectedRating.takeIf { it > 0 },
-							note = noteInput.text?.toString(),
-						)
-					}.onFailure { showMessage(R.string.library_group_error) }
-				}
 			}
 			.show()
 	}
