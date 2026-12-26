@@ -24,10 +24,8 @@ import kotlinx.coroutines.withContext
 import okio.IOException
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
-import org.koitharu.kotatsu.core.image.getCachedAvifBitmap
 import org.koitharu.kotatsu.core.os.NetworkState
 import org.koitharu.kotatsu.core.util.ext.copyToClipboard
-import org.koitharu.kotatsu.core.util.ext.isFileUri
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.throttle
 import org.koitharu.kotatsu.parsers.model.MangaPage
@@ -188,20 +186,7 @@ class PageViewModel(
 	private suspend fun prepare(uri: Uri, converted: Boolean, animated: Boolean): PageState.Loaded {
 		val enabled = !animated && settingsProducer.value.isPagesCropEnabled(isWebtoon)
 		val bounds = if (enabled) loader.getTrimmedBounds(uri) else null
-		val source = if (!animated && bounds == null && uri.isFileUri()) {
-			val cached = getCachedAvifBitmap(uri, settingsProducer.value.bitmapConfig)
-			if (cached != null &&
-				!cached.isRecycled &&
-				cached.width <= MAX_DIRECT_TEXTURE_SIZE &&
-				cached.height <= MAX_DIRECT_TEXTURE_SIZE
-			) {
-				ImageSource.cachedBitmap(cached)
-			} else {
-				uri.toImageSource(bounds)
-			}
-		} else {
-			uri.toImageSource(bounds)
-		}
+		val source = uri.toImageSource(bounds)
 		return PageState.Loaded(
 			source, converted, animated,
 			PageCrop(enabled, bounds?.left ?: 0, bounds?.top ?: 0),
@@ -230,9 +215,5 @@ class PageViewModel(
 		} else {
 			source
 		}
-	}
-
-	private companion object {
-		const val MAX_DIRECT_TEXTURE_SIZE = 4096
 	}
 }

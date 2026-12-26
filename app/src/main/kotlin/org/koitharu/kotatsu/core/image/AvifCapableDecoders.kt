@@ -34,8 +34,13 @@ private val AVIF_MIME = MimeType("image/avif")
 private val avifCacheMaxBytes: Int =
 	minOf(192 * 1024 * 1024, (Runtime.getRuntime().maxMemory() / 5L).toInt())
 
-private val avifBitmapCache = object : LruCache<String, Bitmap>(avifCacheMaxBytes) {
-	override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount.coerceAtLeast(1)
+private class CachedAvifBitmap(
+	val bitmap: Bitmap,
+	val byteSize: Int,
+)
+
+private val avifBitmapCache = object : LruCache<String, CachedAvifBitmap>(avifCacheMaxBytes) {
+	override fun sizeOf(key: String, value: CachedAvifBitmap): Int = value.byteSize
 }
 
 private class InFlightAvifDecode {
@@ -67,7 +72,7 @@ private fun getOrDecodeAvif(
 ): Bitmap {
 	val key = avifCacheKey(uri, bitmapConfig, sampleSize)
 	while (true) {
-		avifBitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return it }
+		avifBitmapCache.get(key)?.takeIf { !it.bitmap.isRecycled }?.let { return it.bitmap }
 		val mine = InFlightAvifDecode()
 		val existing = inFlightAvifDecodes.putIfAbsent(key, mine)
 		if (existing != null) {
@@ -77,13 +82,16 @@ private fun getOrDecodeAvif(
 			continue
 		}
 		try {
-			avifBitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { cached ->
-				mine.bitmap = cached
-				return cached
+			avifBitmapCache.get(key)?.takeIf { !it.bitmap.isRecycled }?.let { cached ->
+				mine.bitmap = cached.bitmap
+				return cached.bitmap
 			}
 			val decoded = uri.decodeAvif(context, bitmapConfig, sampleSize)
-			if (!decoded.isRecycled && decoded.allocationByteCount <= avifCacheMaxBytes) {
-				avifBitmapCache.put(key, decoded)
+			if (!decoded.isRecycled) {
+				val byteSize = decoded.allocationByteCount.coerceAtLeast(1)
+				if (byteSize <= avifCacheMaxBytes) {
+					avifBitmapCache.put(key, CachedAvifBitmap(decoded, byteSize))
+				}
 			}
 			mine.bitmap = decoded
 			return decoded
@@ -103,7 +111,9 @@ fun getCachedAvifBitmap(
 	sampleSize: Int = 1,
 ): Bitmap? {
 	if (avifBitmapCache.size() == 0) return null
-	return avifBitmapCache.get(avifCacheKey(uri, bitmapConfig, sampleSize))?.takeIf { !it.isRecycled }
+	return avifBitmapCache.get(avifCacheKey(uri, bitmapConfig, sampleSize))
+		?.takeIf { !it.bitmap.isRecycled }
+		?.bitmap
 }
 
 fun predecodeAvif(
