@@ -80,12 +80,7 @@ data class ReaderSettings(
 	@CheckResult
 	fun applyBitmapConfig(ssiv: SubsamplingScaleImageView): Boolean {
 		val config = bitmapConfig
-		return if (
-			ssiv.regionDecoderFactory !is AvifCapableRegionDecoder.Factory ||
-			ssiv.regionDecoderFactory.bitmapConfig != config ||
-			ssiv.bitmapDecoderFactory !is AvifCapableImageDecoder.Factory ||
-			ssiv.bitmapDecoderFactory.bitmapConfig != config
-		) {
+		return if (ssiv.regionDecoderFactory.bitmapConfig != config) {
 			// AVIF-capable factories: sources like Mangago serve AVIF mislabelled as image/jpeg,
 			// which the stock Skia/platform decoders can't handle. These delegate all other formats
 			// to the same Skia decoders unchanged.
