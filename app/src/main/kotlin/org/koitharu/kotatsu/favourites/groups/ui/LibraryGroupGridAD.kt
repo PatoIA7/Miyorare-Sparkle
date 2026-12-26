@@ -15,7 +15,6 @@ import org.koitharu.kotatsu.list.ui.size.ItemSizeResolver
 
 internal fun libraryGroupGridAD(
 	sizeResolver: ItemSizeResolver,
-	onManage: (LibraryGroup, View) -> Unit,
 	onLongClick: (LibraryGroup, View) -> Boolean,
 	covers: LibraryGroupCoverActions,
 ) = adapterDelegateViewBinding<LibraryGroupGridModel, ListModel, ItemLibraryGroupGridBinding>(
@@ -30,7 +29,6 @@ internal fun libraryGroupGridAD(
 		)
 	}
 	itemView.setOnLongClickListener { view -> onLongClick(item.group, view) }
-	binding.imageViewMore.setOnClickListener { view -> onManage(item.group, view) }
 
 	val collageViews: List<CoverImageView> = listOf(
 		binding.imageViewCover1,

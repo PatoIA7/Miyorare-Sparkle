@@ -1,13 +1,32 @@
 package org.koitharu.kotatsu.favourites.groups.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
+data class LibraryGroupChapterKey(
+	@ColumnInfo(name = "group_id") val groupId: Long,
+	@ColumnInfo(name = "manga_id") val mangaId: Long,
+	@ColumnInfo(name = "chapter_id") val chapterId: Long,
+)
+
 @Dao
 abstract class LibraryGroupsDao {
+
+	@Query(
+		"SELECT DISTINCT gm.group_id AS group_id, c.manga_id AS manga_id, c.chapter_id AS chapter_id " +
+			"FROM chapters c " +
+			"INNER JOIN library_group_members gm ON gm.manga_id = c.manga_id " +
+			"INNER JOIN library_groups g ON g.group_id = gm.group_id " +
+			"WHERE g.space = :space AND (" +
+			"(:space = 0 AND EXISTS(SELECT 1 FROM favourites f WHERE f.manga_id = gm.manga_id AND f.deleted_at = 0)) OR " +
+			"(:space = 1 AND EXISTS(SELECT 1 FROM private_favourites pf WHERE pf.manga_id = gm.manga_id AND pf.deleted_at = 0))" +
+			")",
+	)
+	abstract fun observeGroupChapterKeys(space: Int): Flow<List<LibraryGroupChapterKey>>
 
 	@Query("SELECT * FROM library_groups WHERE space = :space ORDER BY created_at ASC, group_id ASC")
 	abstract fun observeGroups(space: Int): Flow<List<LibraryGroupEntity>>

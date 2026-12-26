@@ -13,6 +13,7 @@ import org.koitharu.kotatsu.core.model.isNovelContentPath
 import org.koitharu.kotatsu.core.model.isNovelContentSource
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.favourites.groups.data.LibraryGroupCategoryEntity
+import org.koitharu.kotatsu.favourites.groups.data.LibraryGroupChapterOverridesStore
 import org.koitharu.kotatsu.favourites.groups.data.LibraryGroupEntity
 import org.koitharu.kotatsu.favourites.groups.data.LibraryGroupMemberDisplay
 import org.koitharu.kotatsu.favourites.groups.data.LibraryGroupMemberEntity
@@ -66,6 +67,7 @@ data class LibraryGroupAddResult(
 @Reusable
 class LibraryGroupsRepository @Inject constructor(
 	private val db: MangaDatabase,
+	private val chapterOverridesStore: LibraryGroupChapterOverridesStore,
 ) {
 
 	private val dao
@@ -84,6 +86,21 @@ class LibraryGroupsRepository @Inject constructor(
 				.orEmpty()
 				.mapTo(LinkedHashSet()) { it.categoryId }
 			group.toDomain(groupMembers, categoryIds).takeIf { it.members.size >= 2 }
+		}
+	}.distinctUntilChanged()
+
+	fun observeActiveChapterCounts(space: FavouriteSpace = FavouriteSpace.NORMAL): Flow<Map<Long, Int>> = combine(
+		dao.observeGroupChapterKeys(space.dbValue),
+		chapterOverridesStore.overridesVersion,
+	) { keys, _ ->
+		if (keys.isEmpty()) return@combine emptyMap()
+		keys.groupBy { it.groupId }.mapValues { (groupId, groupKeys) ->
+			val excluded = chapterOverridesStore.getExcludedChapters(groupId, space.dbValue)
+			if (excluded.isEmpty()) {
+				groupKeys.size
+			} else {
+				groupKeys.count { (it.mangaId to it.chapterId) !in excluded }
+			}
 		}
 	}.distinctUntilChanged()
 

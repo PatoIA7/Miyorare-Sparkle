@@ -630,17 +630,13 @@ class FavouritesListFragment : MangaListFragment() {
 		).apply {
 			addDelegate(
 				ListItemType.LIBRARY_GROUP,
-				libraryGroupAD(::onLibraryGroupManage, ::onLibraryGroupLongClick, covers),
+				libraryGroupAD(::onLibraryGroupLongClick, covers),
 			)
 			addDelegate(
 				ListItemType.LIBRARY_GROUP_GRID,
-				libraryGroupGridAD(sizeResolver, ::onLibraryGroupManage, ::onLibraryGroupLongClick, covers),
+				libraryGroupGridAD(sizeResolver, ::onLibraryGroupLongClick, covers),
 			)
 		}
-	}
-
-	private fun onLibraryGroupManage(group: LibraryGroup, @Suppress("UNUSED_PARAMETER") view: View) {
-		showLibraryGroupOverview(group.id)
 	}
 
 	private fun onLibraryGroupLongClick(group: LibraryGroup, @Suppress("UNUSED_PARAMETER") view: View): Boolean {
@@ -1386,25 +1382,6 @@ class FavouritesListFragment : MangaListFragment() {
 							.onFailure(::showLibraryGroupError)
 					}
 				}
-				.show()
-		}
-	}
-
-	private fun showLibraryGroupOverview(groupId: Long) {
-		viewLifecycleScope.launch {
-			val loaded = runCatching { viewModel.getLibraryGroupManageItems(groupId) }
-				.onFailure(::showLibraryGroupError)
-				.getOrNull() ?: return@launch
-			val (group, members) = loaded
-			if (members.isEmpty()) return@launch
-			MaterialAlertDialogBuilder(requireContext())
-				.setTitle(group.title)
-				.setItems(members.map { it.member.displayTitle }.toTypedArray()) { _, which ->
-					members.getOrNull(which)?.let { showLibraryGroupMemberActions(group, it) }
-				}
-				.setNegativeButton(R.string.close, null)
-				.setNeutralButton(R.string.library_group_edit) { _, _ -> showEditLibraryGroupDialog(group) }
-				.setPositiveButton(R.string.library_group_manage_order) { _, _ -> showLibraryGroupOrderDialog(group.id) }
 				.show()
 		}
 	}

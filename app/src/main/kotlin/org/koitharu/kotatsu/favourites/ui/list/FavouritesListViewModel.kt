@@ -223,6 +223,12 @@ class FavouritesListViewModel @Inject constructor(
 		emptyList(),
 	)
 
+	private val libraryGroupChapterCounts = libraryGroupsRepository.observeActiveChapterCounts(favouriteSpace).stateIn(
+		viewModelScope + Dispatchers.Default,
+		SharingStarted.Eagerly,
+		emptyMap(),
+	)
+
 	init {
 		if (isDownloadedShelf) onDownloadedShelfOpened()
 		viewModelScope.launch(Dispatchers.Default) {
@@ -384,8 +390,8 @@ class FavouritesListViewModel @Inject constructor(
 		get() = libraryGroups.value.isNotEmpty()
 
 	override val content = combine(
-		combine(observeFavorites(), libraryGroups, pinnedGroupIds) { items, groups, groupPins ->
-			Triple(items, groups, groupPins)
+		combine(observeFavorites(), libraryGroups, pinnedGroupIds, libraryGroupChapterCounts) { items, groups, groupPins, groupCounts ->
+			LibraryListSnapshot(items, groups, groupPins, groupCounts)
 		},
 		combine(
 			observeListModeWithTriggers(),
@@ -400,7 +406,7 @@ class FavouritesListViewModel @Inject constructor(
 			displayAndCard to scan
 		},
 	) contentTransform@{ listGroupsAndPins, _, scalingTip, pinned, displayAndCardAndScan ->
-		val (list, allGroups, groupPins) = listGroupsAndPins
+		val (list, allGroups, groupPins, groupChapterCounts) = listGroupsAndPins
 		val (displayAndCardEnrichment, scanState) = displayAndCardAndScan
 		val (display, currentCardEnrichment) = displayAndCardEnrichment
 		if (scanState != null) {
@@ -448,6 +454,7 @@ class FavouritesListViewModel @Inject constructor(
 				if (display.options.showDownloaded) currentCardEnrichment?.downloadedIds else null,
 				knownCardIds,
 				if (currentCardEnrichment?.downloadedIds != null) knownCardIds else emptySet(),
+				emptyMap(),
 			)
 			return@contentTransform listOf(header) + mapped
 		}
@@ -528,6 +535,7 @@ class FavouritesListViewModel @Inject constructor(
 			downloadedIds,
 			knownCardIds,
 			knownDownloadedIds,
+			groupChapterCounts,
 		)
 	}.distinctUntilChanged().onEach {
 		isPaginationReady.set(true)
@@ -1047,6 +1055,7 @@ class FavouritesListViewModel @Inject constructor(
 		downloadedIds: Set<Long>?,
 		knownCardIds: Set<Long>,
 		knownDownloadedIds: Set<Long>,
+		groupChapterCounts: Map<Long, Int>,
 	): List<ListModel> {
 		val explicitGroups = explicitGroupsForRender(groups, filters, isSearchActive)
 		val pinnedGroupSet = pinnedGroups.toSet()
@@ -1058,7 +1067,7 @@ class FavouritesListViewModel @Inject constructor(
 				quickFilter.filterItem(filters)?.let(result::add)
 				explicitGroups
 					.sortedWith(compareBy<LibraryGroup> { pinOrder[it.id] ?: Int.MAX_VALUE }.thenBy { it.title.lowercase() })
-					.mapTo(result) { group -> group.toUiModel(mode, group.id in pinnedGroupSet) }
+					.mapTo(result) { group -> group.toUiModel(mode, group.id in pinnedGroupSet, groupChapterCounts[group.id] ?: 0) }
 				return result
 			}
 			if (isSearchActive) {
@@ -1162,6 +1171,7 @@ class FavouritesListViewModel @Inject constructor(
 			mode = mode,
 			pinnedGroupIds = pinnedGroups,
 			elevatePinned = !isSearchActive && filters.all { it == ListFilterOption.SFW },
+			groupChapterCounts = groupChapterCounts,
 		)
 	}
 
@@ -1172,6 +1182,7 @@ class FavouritesListViewModel @Inject constructor(
 		mode: ListMode,
 		pinnedGroupIds: List<Long>,
 		elevatePinned: Boolean,
+		groupChapterCounts: Map<Long, Int>,
 	): List<ListModel> {
 		if (groups.isEmpty()) return models
 		val pinnedSet = pinnedGroupIds.toSet()
@@ -1184,18 +1195,11 @@ class FavouritesListViewModel @Inject constructor(
 		val firstMangaIndex = models.indexOfFirst { it is MangaListModel }.let { if (it < 0) models.size else it }
 		for (index in 0 until firstMangaIndex) result += models[index]
 
-		val countersByGroup = HashMap<Long, Int>()
-		for (index in firstMangaIndex until models.size) {
-			val model = models[index] as? MangaListModel ?: continue
-			val group = byMember[model.manga.id] ?: continue
-			countersByGroup[group.id] = (countersByGroup[group.id] ?: 0) + model.counter
-		}
-
 		if (elevatePinned) {
 			val groupsById = groups.associateBy { it.id }
 			for (groupId in pinnedGroupIds) {
 				val group = groupsById[groupId] ?: continue
-				if (emitted.add(group.id)) result += group.toUiModel(mode, true, countersByGroup[group.id] ?: 0)
+				if (emitted.add(group.id)) result += group.toUiModel(mode, true, groupChapterCounts[group.id] ?: 0)
 			}
 		}
 
@@ -1209,11 +1213,11 @@ class FavouritesListViewModel @Inject constructor(
 			if (group == null) {
 				result += model
 			} else if (emitted.add(group.id)) {
-				result += group.toUiModel(mode, group.id in pinnedSet, countersByGroup[group.id] ?: 0)
+				result += group.toUiModel(mode, group.id in pinnedSet, groupChapterCounts[group.id] ?: 0)
 			}
 		}
 		for (group in explicitGroups) {
-			if (emitted.add(group.id)) result += group.toUiModel(mode, group.id in pinnedSet, countersByGroup[group.id] ?: 0)
+			if (emitted.add(group.id)) result += group.toUiModel(mode, group.id in pinnedSet, groupChapterCounts[group.id] ?: 0)
 		}
 		return result
 	}
@@ -1453,5 +1457,12 @@ class FavouritesListViewModel @Inject constructor(
 		val key: CardEnrichmentKey,
 		val snapshot: FavouriteUnreadCounter.Snapshot,
 		val downloadedIds: Set<Long>?,
+	)
+
+	private data class LibraryListSnapshot(
+		val items: List<Manga>,
+		val groups: List<LibraryGroup>,
+		val groupPins: List<Long>,
+		val groupChapterCounts: Map<Long, Int>,
 	)
 }

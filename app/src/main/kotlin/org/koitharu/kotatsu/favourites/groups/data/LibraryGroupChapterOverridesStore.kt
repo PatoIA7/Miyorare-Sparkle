@@ -3,6 +3,10 @@ package org.koitharu.kotatsu.favourites.groups.data
 import android.content.Context
 import androidx.core.content.edit
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.json.JSONObject
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,6 +22,8 @@ class LibraryGroupChapterOverridesStore @Inject constructor(
 	@ApplicationContext context: Context,
 ) {
 	private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+	private val _overridesVersion = MutableStateFlow(0L)
+	val overridesVersion: StateFlow<Long> = _overridesVersion.asStateFlow()
 
 	fun get(groupId: Long, space: Int): LibraryGroupChapterOverrides {
 		val excluded = readExcludedSet(groupId, space)
@@ -30,10 +36,14 @@ class LibraryGroupChapterOverridesStore @Inject constructor(
 		)
 	}
 
+	fun getExcludedChapters(groupId: Long, space: Int): Set<Pair<Long, Long>> =
+		readExcludedSet(groupId, space)
+
 	fun excludeChapter(groupId: Long, space: Int, mangaId: Long, chapterId: Long): Set<Pair<Long, Long>> {
 		val updated = readExcludedSet(groupId, space).toMutableSet()
 		updated.add(mangaId to chapterId)
 		writeExcludedSet(groupId, space, updated)
+		_overridesVersion.update { it + 1L }
 		return updated
 	}
 
@@ -41,6 +51,7 @@ class LibraryGroupChapterOverridesStore @Inject constructor(
 		preferences.edit {
 			remove(excludedKey(groupId, space))
 		}
+		_overridesVersion.update { it + 1L }
 	}
 
 	fun setChapterSubtitle(
