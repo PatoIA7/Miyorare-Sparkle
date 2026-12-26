@@ -31,15 +31,7 @@ object BitmapDecoderCompat {
 
 	@Blocking
 	fun decode(file: File): Bitmap = when (val format = probeMimeType(file)?.subtype) {
-		FORMAT_AVIF -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-			runCatching {
-				ImageDecoder.decodeBitmap(ImageDecoder.createSource(file))
-			}.getOrElse {
-				file.source().buffer().use { decodeAvif(it.readByteBuffer()) }
-			}
-		} else {
-			file.source().buffer().use { decodeAvif(it.readByteBuffer()) }
-		}
+		FORMAT_AVIF -> file.source().buffer().use { decodeAvif(it.readByteBuffer()) }
 		else -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
 			ImageDecoder.decodeBitmap(ImageDecoder.createSource(file))
 		} else {
@@ -50,19 +42,20 @@ object BitmapDecoderCompat {
 	@Blocking
 	fun decode(stream: InputStream, type: MimeType?, isMutable: Boolean = false): Bitmap {
 		val format = type?.subtype
+		if (format == FORMAT_AVIF) {
+			return decodeAvif(stream.toByteBuffer())
+		}
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
-			if (format == FORMAT_AVIF) {
-				return decodeAvif(stream.toByteBuffer())
-			}
 			val opts = BitmapFactory.Options()
 			opts.inMutable = isMutable
 			return checkBitmapNotNull(BitmapFactory.decodeStream(stream, null, opts), format)
 		}
 		val byteBuffer = stream.toByteBuffer()
-		if (format == FORMAT_AVIF || AvifDecoder.isAvifImage(byteBuffer)) {
-			return decodeAvifWithPlatformFallback(byteBuffer, isMutable)
+		return if (AvifDecoder.isAvifImage(byteBuffer)) {
+			decodeAvif(byteBuffer)
+		} else {
+			ImageDecoder.decodeBitmap(ImageDecoder.createSource(byteBuffer), DecoderConfigListener(isMutable))
 		}
-		return ImageDecoder.decodeBitmap(ImageDecoder.createSource(byteBuffer), DecoderConfigListener(isMutable))
 	}
 
 	@Blocking
@@ -94,23 +87,6 @@ object BitmapDecoderCompat {
 
 	private fun checkBitmapNotNull(bitmap: Bitmap?, format: String?): Bitmap =
 		bitmap ?: throw ImageDecodeException(null, format)
-
-	@RequiresApi(Build.VERSION_CODES.P)
-	private fun decodeAvifWithPlatformFallback(bytes: ByteBuffer, isMutable: Boolean): Bitmap {
-		if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-			return runCatching {
-				bytes.rewind()
-				ImageDecoder.decodeBitmap(
-					ImageDecoder.createSource(bytes),
-					DecoderConfigListener(isMutable),
-				)
-			}.getOrElse {
-				bytes.rewind()
-				decodeAvif(bytes)
-			}
-		}
-		return decodeAvif(bytes)
-	}
 
 	private fun decodeAvif(bytes: ByteBuffer): Bitmap {
 		val info = Info()
