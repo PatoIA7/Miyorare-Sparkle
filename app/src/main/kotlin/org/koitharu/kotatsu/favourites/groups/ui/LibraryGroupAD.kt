@@ -27,8 +27,6 @@ internal fun libraryGroupAD(
 		)
 	}
 	itemView.setOnLongClickListener { view -> onLongClick(item.group, view) }
-	val preview = LibraryGroupCoverBinding(itemView, binding.imageViewCover, covers)
-	onViewRecycled { preview.clear() }
 	bind {
 		binding.textViewTitle.text = item.title
 		binding.textViewSubtitle.textAndVisible = context.resources.getQuantityString(
@@ -36,17 +34,11 @@ internal fun libraryGroupAD(
 			item.memberCount,
 			item.memberCount,
 		)
-		val paging = preview.bind(item.group)
-		if (paging) {
-			if (binding.imageViewCover.isVisible) binding.imageViewCover.disposeImage()
-			binding.imageViewCover.visibility = View.INVISIBLE
+		binding.imageViewCover.isVisible = true
+		if (item.group.coverUrl != null || item.group.members.isEmpty()) {
+			binding.imageViewCover.setImageAsync(item.coverUrl, manga = null)
 		} else {
-			binding.imageViewCover.isVisible = true
-			if (item.group.coverUrl != null || item.group.members.isEmpty()) {
-				binding.imageViewCover.setImageAsync(item.coverUrl, manga = null)
-			} else {
-				binding.imageViewCover.setImageAsync(item.coverUrl, item.fallbackCoverSource)
-			}
+			binding.imageViewCover.setImageAsync(item.coverUrl, item.fallbackCoverSource)
 		}
 		binding.imageViewPin.isVisible = item.isPinned
 		binding.badge.isVisible = false

@@ -40,8 +40,6 @@ internal fun libraryGroupGridAD(
 		binding.imageViewCover4,
 	)
 
-	val preview = LibraryGroupCoverBinding(itemView, binding.imageViewCustom, covers)
-	onViewRecycled { preview.clear() }
 	bind {
 		binding.textViewTitle.text = item.title
 		binding.textViewSubtitle.text = context.resources.getQuantityString(
@@ -51,21 +49,17 @@ internal fun libraryGroupGridAD(
 		)
 		binding.imageViewPin.isVisible = item.isPinned
 
-		val paging = preview.bind(item.group)
-		val customCover = item.group.coverUrl
-		if (customCover == null && binding.imageViewCustom.isVisible) binding.imageViewCustom.disposeImage()
-		binding.imageViewCustom.isVisible = customCover != null
-		binding.layoutCollage.isVisible = !paging && customCover == null
-		if (paging) return@bind
-		if (customCover != null) {
-			binding.imageViewCustom.setImageAsync(customCover, manga = null)
-		} else {
-			val slots = collageCoverSlots(item.group.members, collageViews.size)
-			collageViews.forEachIndexed { index, imageView ->
-				val member = slots.getOrNull(index)
-				imageView.isVisible = member != null
-				if (member != null) imageView.setImageAsync(member.displayCoverUrl, MangaSource(member.source))
+		binding.layoutCollage.isVisible = false
+		val coverUrl = item.coverUrl
+		binding.imageViewCustom.isVisible = coverUrl != null
+		if (coverUrl != null) {
+			if (item.group.coverUrl != null || item.group.members.isEmpty()) {
+				binding.imageViewCustom.setImageAsync(coverUrl, manga = null)
+			} else {
+				binding.imageViewCustom.setImageAsync(coverUrl, item.fallbackCoverSource)
 			}
+		} else {
+			binding.imageViewCustom.disposeImage()
 		}
 	}
 }
