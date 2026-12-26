@@ -66,6 +66,7 @@ data class LibraryGroupMemberCandidate(val manga: Manga, val currentGroupName: S
 
 data class LibraryGroupDetailsState(
 	val group: LibraryGroup? = null,
+	val categories: List<FavouriteCategory> = emptyList(),
 	val members: List<LibraryGroupDetailsMemberUi> = emptyList(),
 	val timeline: List<LibraryGroupTimelineItem> = emptyList(),
 	val tracking: List<LibraryGroupTracking> = emptyList(),
@@ -82,6 +83,7 @@ data class LibraryGroupDetailsState(
 
 private data class LibraryGroupReloadData(
 	val group: LibraryGroup,
+	val categories: List<FavouriteCategory>,
 	val members: List<LibraryGroupDetailsMemberUi>,
 	val timeline: List<LibraryGroupTimelineItem>,
 	val tracking: List<LibraryGroupTracking>,
@@ -180,9 +182,11 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 				}
 				require(members.size >= 2) { "Library group no longer has enough members" }
 				val timeline = groupsRepository.getTimeline(groupId, favouriteSpace)
+				val categories = favouritesRepository.observeCategories(favouriteSpace).first()
 				val memberIds = members.map { it.member.mangaId }
 				LibraryGroupReloadData(
 					group = group,
+					categories = categories,
 					members = members,
 					timeline = timeline,
 					tracking = trackingRepository.get(groupId),
@@ -198,6 +202,7 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 				val firstId = data.members.first().member.mangaId
 				_state.value = LibraryGroupDetailsState(
 					group = data.group,
+					categories = data.categories,
 					members = data.members.map { it.copy(isExpanded = it.member.mangaId == firstId) },
 					timeline = data.timeline,
 					tracking = data.tracking,
@@ -295,8 +300,12 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 	suspend fun setCategoryPlacement(categoryIds: Collection<Long>) = withContext(Dispatchers.Default) {
 		groupsRepository.replaceCategories(groupId, categoryIds, favouriteSpace)
 		val normalized = LinkedHashSet(categoryIds.filter { it > 0L })
+		val categories = favouritesRepository.observeCategories(favouriteSpace).first()
 		_state.update { current ->
-			current.copy(group = current.group?.copy(categoryIds = normalized))
+			current.copy(
+				group = current.group?.copy(categoryIds = normalized),
+				categories = categories,
+			)
 		}
 	}
 

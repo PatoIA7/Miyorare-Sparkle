@@ -1770,4 +1770,10 @@
     <string name="surface_style_preview_message">3 nuevos capítulos descargados para tu biblioteca de Favoritos.</string>
     <string name="surface_style_preview_read">Leer</string>
     <string name="surface_style_preview_dismiss">Descartar</string>
+    <string name="library_group_placement">Categorías del grupo</string>
+    <string name="library_group_placement_summary">Elige dónde aparecerá la tarjeta de este grupo. Deja todas las categorías desmarcadas para seguir las categorías de los mangas miembros como antes. La pertenencia de los mangas a sus categorías nunca se modifica.</string>
+    <string name="library_group_placement_empty">Crea una categoría de favoritos antes de asignar este grupo.</string>
+    <string name="library_group_placement_saved">Categorías del grupo actualizadas</string>
+    <string name="library_group_placement_error">No se pudieron actualizar las categorías del grupo.</string>
+    <string name="library_group_in_favourites">En favoritos</string>
 </resources>

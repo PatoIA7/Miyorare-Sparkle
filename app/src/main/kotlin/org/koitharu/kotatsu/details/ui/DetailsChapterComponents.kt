@@ -725,10 +725,18 @@ internal fun PrimaryDetailsActions(
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.Center,
 			) {
+				val isDarkSurface = MaterialTheme.colorScheme.background.luminance() < 0.5f
+				val heartTint = if (isFavourite) {
+					val lowContrastDark = isDarkSurface && accent.luminance() < 0.18f
+					val lowContrastLight = !isDarkSurface && accent.luminance() > 0.82f
+					if (lowContrastDark || lowContrastLight) MaterialTheme.colorScheme.onSurface else accent
+				} else {
+					MaterialTheme.colorScheme.onSurface
+				}
 				Icon(
 					painter = painterResource(if (isFavourite) R.drawable.ic_heart else R.drawable.ic_heart_outline),
 					contentDescription = null,
-					tint = if (isFavourite) accent else MaterialTheme.colorScheme.onSurface,
+					tint = heartTint,
 					modifier = Modifier.size(20.dp),
 				)
 				Spacer(Modifier.width(8.dp))

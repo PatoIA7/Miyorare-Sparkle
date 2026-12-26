@@ -1713,4 +1713,10 @@
     <string name="surface_style_preview_message">3 new chapters downloaded for your Favourites library.</string>
     <string name="surface_style_preview_read">Read</string>
     <string name="surface_style_preview_dismiss">Dismiss</string>
+    <string name="library_group_placement">Group categories</string>
+    <string name="library_group_placement_summary">Choose where this group card appears. Leave every category unchecked to follow the member manga categories as before. Manga category memberships are never changed.</string>
+    <string name="library_group_placement_empty">Create a favourite category before assigning this group.</string>
+    <string name="library_group_placement_saved">Group categories updated</string>
+    <string name="library_group_placement_error">Unable to update group categories.</string>
+    <string name="library_group_in_favourites">In favourites</string>
 </resources>

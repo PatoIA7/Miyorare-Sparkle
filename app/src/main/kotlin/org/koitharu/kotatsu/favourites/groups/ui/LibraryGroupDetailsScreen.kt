@@ -591,10 +591,15 @@ private fun GroupExpressiveContent(
 
 					item(contentType = "primary-actions") {
 						Spacer(Modifier.height(8.dp))
-						val categoryLabel = if (group.categoryIds.isNotEmpty()) {
-							stringResource(R.string.library_group_placement)
-						} else {
-							stringResource(R.string.add_to_favourites)
+						val assignedCategoryNames = remember(group.categoryIds, state.categories) {
+							state.categories
+								.filter { it.id in group.categoryIds }
+								.map { it.title }
+						}
+						val categoryLabel = when {
+							assignedCategoryNames.isNotEmpty() -> assignedCategoryNames.joinToString()
+							group.categoryIds.isNotEmpty() -> stringResource(R.string.library_group_in_favourites)
+							else -> stringResource(R.string.add_to_favourites)
 						}
 						PrimaryDetailsActions(
 							favouriteLabel = categoryLabel,
