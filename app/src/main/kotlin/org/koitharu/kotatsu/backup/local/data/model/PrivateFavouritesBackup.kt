@@ -72,6 +72,7 @@ data class PrivateFavouriteItemBackup(
 	@SerialName("created_at") val createdAt: Long,
 	@SerialName("manga") val manga: MangaBackup,
 	@SerialName("personal_metadata") val personalMetadata: List<ChapterPersonalBackup> = emptyList(),
+	@SerialName("manga_note") val mangaNote: String? = null,
 ) {
 	constructor(entity: PrivateFavouriteManga) : this(
 		mangaId = entity.manga.id,

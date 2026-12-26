@@ -90,6 +90,7 @@ import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
 import javax.inject.Inject
 import org.koitharu.kotatsu.backup.local.data.model.ChapterPersonalBackup
+import org.koitharu.kotatsu.details.data.MangaNotesRepository
 
 @Reusable
 class LocalBackupRepository @Inject constructor(
@@ -103,6 +104,7 @@ class LocalBackupRepository @Inject constructor(
 	private val favouriteContentTypeStore: FavouriteContentTypeStore,
 	private val downloadDestinations: DownloadDestinationStore,
 	private val downloadMaintenance: DownloadMaintenanceUseCase,
+	private val mangaNotesRepository: MangaNotesRepository,
 ) {
 
 	private val json = Json {
@@ -472,6 +474,9 @@ class LocalBackupRepository @Inject constructor(
 								item.chapters.map { chapter -> chapter.toEntity().copy(mangaId = item.manga.id) },
 							)
 							annotations.forEach { getChapterPersonalDao().upsert(it) }
+							if (!item.mangaNote.isNullOrBlank()) {
+								mangaNotesRepository.set(item.manga.id, item.mangaNote)
+							}
 						}
 
 					BackupSection.FEED -> restoreFeed(
@@ -654,6 +659,7 @@ class LocalBackupRepository @Inject constructor(
 	}
 
 	private fun dumpPrivateFavouritesWithPersonalMetadata(): Flow<PrivateFavouriteItemBackup> = flow {
+		val notesByManga = mangaNotesRepository.snapshot()
 		val batch = ArrayList<org.koitharu.kotatsu.favourites.data.PrivateFavouriteManga>(BACKUP_DB_BATCH_SIZE)
 		suspend fun flushBatch() {
 			if (batch.isEmpty()) return
@@ -661,6 +667,7 @@ class LocalBackupRepository @Inject constructor(
 			for (favourite in batch) {
 				emit(PrivateFavouriteItemBackup(favourite).copy(
 					personalMetadata = personalByManga[favourite.manga.id].orEmpty().map(::ChapterPersonalBackup),
+					mangaNote = notesByManga[favourite.manga.id],
 				))
 			}
 			batch.clear()
@@ -845,6 +852,9 @@ class LocalBackupRepository @Inject constructor(
 						item.personalMetadata.forEach { annotation ->
 							database.getChapterPersonalDao().upsert(annotation.toEntity(item.manga.id))
 						}
+						if (!item.mangaNote.isNullOrBlank()) {
+							mangaNotesRepository.set(item.manga.id, item.mangaNote)
+						}
 					}
 				}
 			}
@@ -1021,6 +1031,7 @@ class LocalBackupRepository @Inject constructor(
 	private fun dumpMangaChapters(): Flow<MangaWithChaptersBackup> = flow {
 		val mangaDao = database.getMangaDao()
 		val chaptersDao = database.getChaptersDao()
+		val notesByManga = mangaNotesRepository.snapshot()
 		var afterMangaId: Long? = null
 		while (currentCoroutineContext().isActive) {
 			val items = afterMangaId?.let { mangaDao.findAllForBackup(it, BACKUP_DB_BATCH_SIZE) }
@@ -1032,8 +1043,16 @@ class LocalBackupRepository @Inject constructor(
 			for (item in items) {
 				val chapters = chaptersByManga[item.manga.id].orEmpty()
 				val annotations = personalByManga[item.manga.id].orEmpty()
-				if (chapters.isNotEmpty() || annotations.isNotEmpty()) {
-					emit(MangaWithChaptersBackup(MangaBackup(item), chapters.map(::ChapterBackup), annotations.map(::ChapterPersonalBackup)))
+				val mangaNote = notesByManga[item.manga.id]
+				if (chapters.isNotEmpty() || annotations.isNotEmpty() || mangaNote != null) {
+					emit(
+						MangaWithChaptersBackup(
+							manga = MangaBackup(item),
+							chapters = chapters.map(::ChapterBackup),
+							personalMetadata = annotations.map(::ChapterPersonalBackup),
+							mangaNote = mangaNote,
+						),
+					)
 				}
 			}
 			afterMangaId = items.last().manga.id
