@@ -8,15 +8,15 @@ internal data class FavouriteCoverOverlayMetrics(val scale: Float) {
 	private val compact: Boolean get() = scale < 0.8f
 	// Blend to the exact legacy minima at 0.8; do not introduce visible jumps as size slides.
 	private val compactProgress: Float get() = ((scale - 0.64f) / 0.16f).coerceIn(0f, 1f)
-	val inset = (4f * scale).coerceIn(if (compact) 2f else 3f, 8f)
-	val gap = (3f * scale).coerceIn(if (compact) 1.5f else 2f, 5f)
-	val padding = if (compact) 1.5f + 0.5f * compactProgress else (2f * scale).coerceIn(2f, 4f)
-	val radius = (7f * scale).coerceIn(if (compact) 4f else 5f, 10f)
-	val statusSize = if (compact) 14f + 4f * compactProgress else (22f * scale).coerceIn(18f, 30f)
-	val unreadSize = if (compact) 18f + 4f * compactProgress else (24f * scale).coerceIn(22f, 34f)
+	val inset = (3f * scale).coerceIn(if (compact) 2f else 3f, 6f)
+	val gap = (2.5f * scale).coerceIn(if (compact) 1.5f else 2f, 4f)
+	val padding = if (compact) 1f + 0.5f * compactProgress else (1.5f * scale).coerceIn(1.5f, 3f)
+	val radius = (6f * scale).coerceIn(if (compact) 4f else 5f, 8f)
+	val statusSize = if (compact) 13f + 3f * compactProgress else (19f * scale).coerceIn(16f, 26f)
+	val unreadSize = if (compact) 16f + 3f * compactProgress else (20f * scale).coerceIn(18f, 28f)
 	val titleSp = if (compact) 9f + compactProgress else (10.5f * scale).coerceIn(10f, 15f)
-	val badgeSp = if (compact) 9f + compactProgress else (10f * scale).coerceIn(10f, 14f)
-	val metadataSp = if (compact) 8f + compactProgress else (9f * scale).coerceIn(9f, 12f)
+	val badgeSp = if (compact) 9f + compactProgress else (10f * scale).coerceIn(10f, 11f)
+	val metadataSp = if (compact) 8f + compactProgress else (9f * scale).coerceIn(9f, 11f)
 	// The visual circle can shrink; the interactive 48dp target never does.
 	val actionSize = if (compact) 24f + 8f * compactProgress else (34f * scale).coerceIn(32f, 48f)
 

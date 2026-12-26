@@ -106,7 +106,7 @@
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:layout_gravity="top|start"
-				android:layout_margin="@dimen/margin_small"
+				android:layout_margin="4dp"
 				android:visibility="gone"
 				app:maxCharacterCount="@integer/manga_badge_max_character_count"
 				tools:number="8"
@@ -116,15 +116,15 @@
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:layout_gravity="top|end"
-				android:layout_margin="6dp"
+				android:layout_margin="4dp"
 				android:gravity="center"
 				android:orientation="horizontal">
 
 				<ImageView
 					android:id="@+id/imageView_pin"
-					android:layout_width="26dp"
-					android:layout_height="26dp"
-					android:layout_marginEnd="4dp"
+					android:layout_width="22dp"
+					android:layout_height="22dp"
+					android:layout_marginEnd="3dp"
 					android:background="@drawable/bg_pin_badge"
 					android:padding="4dp"
 					android:src="@drawable/ic_pin_small"
@@ -134,8 +134,8 @@
 
 				<ImageView
 					android:id="@+id/imageView_more"
-					android:layout_width="26dp"
-					android:layout_height="26dp"
+					android:layout_width="22dp"
+					android:layout_height="22dp"
 					android:background="@drawable/bg_pin_badge"
 					android:contentDescription="@string/library_group_manage"
 					android:padding="4dp"

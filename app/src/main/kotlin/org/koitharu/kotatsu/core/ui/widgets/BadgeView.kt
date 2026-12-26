@@ -36,6 +36,7 @@ class BadgeView @JvmOverloads constructor(
 			).build()
 			background = MaterialShapeDrawable(shape).also { bg ->
 				bg.fillColor = getColorStateList(R.styleable.BadgeView_backgroundColor)
+				bg.setStroke(resources.displayMetrics.density, 0x26FFFFFF)
 			}
 		}
 	}
