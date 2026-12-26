@@ -201,10 +201,12 @@ class FavouriteCoverOverlayView @JvmOverloads constructor(context: Context, attr
 			} else {
 				R.color.favourite_cover_unread
 			}
-			unread.background = shape(R.color.favourite_cover_protection, readingOutline, radius)
-			unread.setPadding(padding, padding, padding, padding)
+			unread.background = null
+			unread.setPadding(0, 0, 0, 0)
 			number.backgroundTintList = null
-			number.background = shape(readingFill, readingOutline, px(metrics.unreadSize) / 2f)
+			number.isSingleLine = true
+			number.maxLines = 1
+			number.ellipsize = null
 			val readingBadgeForeground = if (value.useDarkReadingBadgeForeground) {
 				color(R.color.cover_reading_badge_foreground)
 			} else {
@@ -213,15 +215,19 @@ class FavouriteCoverOverlayView @JvmOverloads constructor(context: Context, attr
 			number.setTextColor(if (value.readingState == ModernCoverReadingState.IN_PROGRESS) readingBadgeForeground else Color.WHITE)
 			number.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.badgeSp)
 			number.includeFontPadding = false
-			val diameter = maxOf(px(metrics.unreadSize), number.paint.measureText(number.text.toString()).roundToInt() + padding * 2,
+			number.setShadowLayer(2f * density, 0f, density, 0x80000000.toInt())
+			val hPadding = maxOf(padding * 2, px(5f))
+			val badgeHeight = maxOf(px(metrics.unreadSize),
 				(number.paint.fontMetrics.descent - number.paint.fontMetrics.ascent).roundToInt() + padding * 2)
-			(number.background as GradientDrawable).cornerRadius = diameter / 2f
-			number.layoutParams = LayoutParams(diameter, diameter)
+			val diameter = maxOf(badgeHeight, number.paint.measureText(number.text.toString()).roundToInt() + hPadding * 2)
+			number.background = shape(readingFill, readingOutline, badgeHeight / 2f)
+			number.setPadding(hPadding, 0, hPadding, 0)
+			number.layoutParams = LayoutParams(diameter, badgeHeight)
 			caughtUp.backgroundTintList = null
-			caughtUp.background = shape(R.color.cover_caught_up, R.color.cover_caught_up_outline, diameter / 2f)
+			caughtUp.background = shape(R.color.cover_caught_up, R.color.cover_caught_up_outline, badgeHeight / 2f)
 			caughtUp.imageTintList = ColorStateList.valueOf(readingBadgeForeground)
 			caughtUp.setPadding(padding, padding, padding, padding)
-			caughtUp.layoutParams = LayoutParams(diameter, diameter)
+			caughtUp.layoutParams = LayoutParams(badgeHeight, badgeHeight)
 			// Chapter/update counts retain their host meaning; a stack glyph and rectangular shield
 			// distinguish them from the circular reading-state badge without restoring legacy chrome.
 			chapterCounter.background = shape(R.color.favourite_cover_protection, R.color.favourite_cover_outline, radius)
@@ -233,17 +239,16 @@ class FavouriteCoverOverlayView @JvmOverloads constructor(context: Context, attr
 			val activeStatuses = statusItems.filter { it.isVisible }
 			val compact = metrics.scale < 0.8f
 			val statusGap = if (compact) px(minOf(metrics.gap, 1f)) else gap
-			val horizontalStatusPadding = if (compact) px(minOf(metrics.padding, 1f)) else padding
-			// Outer unread width includes frame padding; otherwise rounded icon tiles can
-			// overflow by a pixel and force a second row on 5-column compact covers.
+			val horizontalStatusPadding = 0
+			// Reserve real pixel width for the unread pill width.
 			val leadingWidth = if (value.readingState == ModernCoverReadingState.NONE) 0f
-				else (diameter + padding * 2) / density
+				else diameter / density
 			val fittedStatusSize = px(metrics.fittedStatusSize(innerWidth / density, leadingWidth, activeStatuses.size))
 			// dp-fit can round each of three tiles up independently. Reserve real pixel
-			// widths for the unread frame, between-group gap and all status spacing.
+			// widths for the unread badge, between-group gap and all status spacing.
 			val statusSize = if (compact && value.readingState != ModernCoverReadingState.NONE &&
 				activeStatuses.size > 1) {
-				val remainingPx = innerWidth - (diameter + padding * 2) - gap -
+				val remainingPx = innerWidth - diameter - gap -
 					horizontalStatusPadding * 2 - statusGap * (activeStatuses.size - 1)
 				minOf(fittedStatusSize, (remainingPx / activeStatuses.size).coerceAtLeast(px(12f)))
 			} else fittedStatusSize
@@ -251,14 +256,18 @@ class FavouriteCoverOverlayView @JvmOverloads constructor(context: Context, attr
 			counterIcon.layoutParams = LinearLayout.LayoutParams(counterIconSize, counterIconSize).apply { marginEnd = gap }
 			counterNumber.backgroundTintList = null
 			counterNumber.background = null
+			counterNumber.isSingleLine = true
+			counterNumber.maxLines = 1
+			counterNumber.ellipsize = null
 			counterNumber.setTextColor(Color.WHITE)
 			counterNumber.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.badgeSp)
 			counterNumber.includeFontPadding = false
+			counterNumber.setShadowLayer(2f * density, 0f, density, 0x80000000.toInt())
 			counterNumber.setPadding(0, 0, 0, 0)
-			statuses.background = shape(R.color.favourite_cover_protection, R.color.favourite_cover_outline, radius)
-			statuses.setPadding(horizontalStatusPadding, padding, horizontalStatusPadding, padding)
+			statuses.background = null
+			statuses.setPadding(0, 0, 0, 0)
 			statuses.orientation = if (activeStatuses.size * statusSize +
-				max(0, activeStatuses.size - 1) * statusGap + horizontalStatusPadding * 2 <= innerWidth) {
+				max(0, activeStatuses.size - 1) * statusGap <= innerWidth) {
 				LinearLayout.HORIZONTAL
 			} else LinearLayout.VERTICAL
 			statusItems.forEachIndexed { index, icon ->
@@ -272,12 +281,13 @@ class FavouriteCoverOverlayView @JvmOverloads constructor(context: Context, attr
 					}
 				}
 			}
-			metadata.background = shape(R.color.favourite_cover_protection, R.color.favourite_cover_action_outline, radius)
-			metadata.setPadding(padding, padding, padding, padding)
+			metadata.background = null
+			metadata.setPadding(0, 0, 0, 0)
 			listOf(local, language).forEach { badge ->
 				badge.setTextColor(Color.WHITE)
 				badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, metrics.metadataSp)
 				badge.includeFontPadding = false
+				badge.setShadowLayer(2f * density, 0f, density, 0x80000000.toInt())
 				badge.setPadding(padding * 2, padding, padding * 2, padding)
 				badge.background = if (badge === local) shape(R.color.favourite_cover_local, R.color.favourite_cover_local_outline, radius * 0.7f)
 					else shape(R.color.favourite_cover_item, R.color.favourite_cover_outline, radius * 0.7f)

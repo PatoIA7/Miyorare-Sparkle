@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 	<!-- Cover-local protection keeps white content readable over artwork in either app theme. -->
-	<color name="favourite_cover_protection">#CC141418</color>
-	<color name="favourite_cover_item">#CC141418</color>
-	<color name="favourite_cover_outline">#26FFFFFF</color>
-	<color name="favourite_cover_unread">#CC141418</color>
-	<color name="favourite_cover_unread_outline">#26FFFFFF</color>
+	<color name="favourite_cover_protection">#990D0D12</color>
+	<color name="favourite_cover_item">#990D0D12</color>
+	<color name="favourite_cover_outline">#33FFFFFF</color>
+	<color name="favourite_cover_unread">#990D0D12</color>
+	<color name="favourite_cover_unread_outline">#33FFFFFF</color>
 	<color name="favourite_cover_local">#B0009858</color>
 	<color name="favourite_cover_local_outline">#FF55E5A3</color>
 	<color name="favourite_cover_action">#007AFF</color>

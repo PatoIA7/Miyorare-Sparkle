@@ -26,6 +26,9 @@ class BadgeView @JvmOverloads constructor(
 		}
 
 	init {
+		isSingleLine = true
+		maxLines = 1
+		ellipsize = null
 		context.withStyledAttributes(attrs, R.styleable.BadgeView, R.attr.badgeViewStyle) {
 			maxCharacterCount = getInt(R.styleable.BadgeView_maxCharacterCount, maxCharacterCount)
 			number = getInt(R.styleable.BadgeView_number, number)
@@ -36,7 +39,7 @@ class BadgeView @JvmOverloads constructor(
 			).build()
 			background = MaterialShapeDrawable(shape).also { bg ->
 				bg.fillColor = getColorStateList(R.styleable.BadgeView_backgroundColor)
-				bg.setStroke(resources.displayMetrics.density, 0x26FFFFFF)
+				bg.setStroke(resources.displayMetrics.density, 0x33FFFFFF)
 			}
 		}
 	}

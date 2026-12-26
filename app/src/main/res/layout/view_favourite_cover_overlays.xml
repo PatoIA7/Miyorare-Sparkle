@@ -5,7 +5,8 @@
 		android:layout_width="wrap_content" android:layout_height="wrap_content">
 		<org.koitharu.kotatsu.core.ui.widgets.BadgeView android:id="@+id/cover_unread_number"
 			android:layout_width="wrap_content" android:layout_height="wrap_content"
-			android:importantForAccessibility="no"
+			android:ellipsize="none" android:importantForAccessibility="no"
+			android:maxLines="1" android:singleLine="true"
 			app:maxCharacterCount="@integer/manga_badge_max_character_count" />
 		<ImageView android:id="@+id/cover_caught_up"
 			android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -21,7 +22,8 @@
 			android:importantForAccessibility="no" android:src="@drawable/ic_chapter_stack" />
 		<org.koitharu.kotatsu.core.ui.widgets.BadgeView android:id="@+id/cover_legacy_counter"
 			android:layout_width="wrap_content" android:layout_height="wrap_content"
-			android:importantForAccessibility="no"
+			android:ellipsize="none" android:importantForAccessibility="no"
+			android:maxLines="1" android:singleLine="true"
 			app:maxCharacterCount="@integer/manga_badge_max_character_count" />
 	</LinearLayout>
 	<LinearLayout android:id="@+id/cover_permanent_status"
