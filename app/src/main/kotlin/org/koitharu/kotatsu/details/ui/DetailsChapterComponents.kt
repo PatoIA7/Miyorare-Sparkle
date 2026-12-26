@@ -1072,14 +1072,33 @@ internal fun InlineChapterHeader(
 			}
 			ChapterHeaderTitle(title, prediction, Modifier.weight(1f), estimatedTimeText, onPredictionClick)
 			if (onToggleReorder != null) {
+				val scheme = MaterialTheme.colorScheme
+				val isDarkSurface = manageSurface?.dark ?: (scheme.background.luminance() < 0.5f)
+				val accentReadable = if (isDarkSurface) accent.luminance() >= 0.25f else accent.luminance() <= 0.72f
+				val actionShape = RoundedCornerShape(8.dp)
+				val actionModifier = if (isReorderMode) {
+					val pillColor = if (accentReadable) accent.copy(alpha = 0.22f) else scheme.onSurface.copy(alpha = 0.16f)
+					val pillBorder = if (accentReadable) accent.copy(alpha = 0.55f) else scheme.onSurface.copy(alpha = 0.28f)
+					Modifier
+						.clip(actionShape)
+						.background(pillColor)
+						.border(BorderStroke(0.75.dp, pillBorder), actionShape)
+				} else {
+					manageBackground
+				}
+				val actionTextColor = if (isReorderMode && accentReadable) {
+					if (isDarkSurface) lerp(accent, Color.White, 0.22f) else lerp(accent, Color.Black, 0.15f)
+				} else {
+					scheme.onSurface
+				}
 				Text(
 					text = stringResource(if (isReorderMode) R.string.done else R.string.edit),
-					color = if (isReorderMode) accent else MaterialTheme.colorScheme.onSurface,
+					color = actionTextColor,
 					fontWeight = FontWeight.SemiBold,
 					maxLines = 1,
-					modifier = manageBackground
+					modifier = actionModifier
 						.clickable(onClick = onToggleReorder)
-						.padding(horizontal = 8.dp, vertical = 4.dp),
+						.padding(horizontal = 10.dp, vertical = 4.dp),
 				)
 			} else {
 				Text(

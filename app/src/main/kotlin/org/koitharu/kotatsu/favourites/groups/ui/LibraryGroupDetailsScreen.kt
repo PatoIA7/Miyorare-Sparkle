@@ -285,6 +285,12 @@ private fun GroupExpressiveContent(
 		scheme.primary
 	}
 	val screenSurface = if (palette.isModern) scheme.background else scheme.surface
+	val isAccentReadable = if (lightMode) accentColor.luminance() <= 0.72f else accentColor.luminance() >= 0.25f
+	val editActionColor = if (isAccentReadable) {
+		if (lightMode) lerp(accentColor, Color.Black, 0.12f) else lerp(accentColor, Color.White, 0.22f)
+	} else {
+		scheme.onSurface
+	}
 	val hazeState = remember { HazeState() }
 	val listState = rememberLazyListState()
 
@@ -755,7 +761,7 @@ private fun GroupExpressiveContent(
 										Icon(
 											painter = painterResource(R.drawable.ic_refresh),
 											contentDescription = null,
-											tint = accentColor,
+											tint = editActionColor,
 											modifier = Modifier.size(16.dp),
 										)
 										Spacer(Modifier.width(6.dp))
@@ -765,7 +771,7 @@ private fun GroupExpressiveContent(
 												state.excludedChapters.size,
 											),
 											style = MaterialTheme.typography.labelLarge,
-											color = accentColor,
+											color = editActionColor,
 										)
 									}
 								}
@@ -813,7 +819,10 @@ private fun GroupExpressiveContent(
 									subtitleOverride = row.subtitle,
 									trailingDragHandle = if (isReorderMode) {
 										{
-											Row(verticalAlignment = Alignment.CenterVertically) {
+											Row(
+												verticalAlignment = Alignment.CenterVertically,
+												horizontalArrangement = Arrangement.spacedBy(10.dp),
+											) {
 												IconButton(
 													onClick = { editingSubtitleRow = row },
 													modifier = Modifier.size(36.dp),
@@ -876,7 +885,7 @@ private fun GroupExpressiveContent(
 													Icon(
 														painter = painterResource(R.drawable.ic_reorder_handle),
 														contentDescription = stringResource(R.string.library_group_drag_hint),
-														tint = accentColor,
+														tint = scheme.onSurface.copy(alpha = 0.85f),
 														modifier = Modifier.size(22.dp),
 													)
 												}
