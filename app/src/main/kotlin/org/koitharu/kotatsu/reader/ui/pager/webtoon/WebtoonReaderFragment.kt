@@ -199,16 +199,27 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 	}
 
 	internal fun hasRemainingContent(delta: Int, chapterId: Long, page: Int): Boolean {
-		val rv = viewBinding?.recyclerView ?: return true
+		val rv = viewBinding?.recyclerView ?: return false
+		if (rv.canScrollVertically(delta)) return true
+		val matched = findWebtoonChild(rv, chapterId, page)
+			?: if (rv.childCount > 0) {
+				rv.getChildAt(if (delta > 0) rv.childCount - 1 else 0) as? WebtoonFrameLayout
+			} else {
+				null
+			}
+			?: return false
+		val image = matched.target
+		if (!image.isReady) return false
+		return if (delta > 0) image.getScroll() < image.getScrollRange() else image.getScroll() > 0
+	}
+
+	private fun findWebtoonChild(rv: RecyclerView, chapterId: Long, page: Int): WebtoonFrameLayout? {
 		for (i in 0 until rv.childCount) {
 			val child = rv.getChildAt(i) as? WebtoonFrameLayout ?: continue
 			val item = readerAdapter?.getItemOrNull(rv.getChildAdapterPosition(child)) ?: continue
-			if (item.chapterId != chapterId || item.index != page) continue
-			val image = child.target
-			if (image.isShown && !image.isReady) return true
-			return hasPageRemainder(delta, child.top, child.bottom, rv.height, image.getScroll(), image.getScrollRange())
+			if (item.chapterId == chapterId && item.index == page) return child
 		}
-		return true
+		return null
 	}
 
 	override fun switchPageBy(delta: Int) {
@@ -365,29 +376,42 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 				if (recyclerView.isPullGestureEnabled || recyclerView.canScrollVertically(delta)) {
 					return@LibraryGroupEdgeSwipeListener false
 				}
-				val current = getCurrentState() ?: return@LibraryGroupEdgeSwipeListener false
-				!controller.hasPreloadedSameMangaChapter(current.chapterId, isNext = delta > 0)
+				val chapterId = currentGroupBoundaryState(delta)?.first
+					?: return@LibraryGroupEdgeSwipeListener false
+				!controller.hasPreloadedSameMangaChapter(chapterId, isNext = delta > 0)
 			},
 		).also(recyclerView::addOnItemTouchListener)
 	}
 
+	private fun currentGroupBoundaryState(delta: Int): Pair<Long, Int>? {
+		getCurrentState()?.let { return it.chapterId to it.page }
+		val rv = viewBinding?.recyclerView
+		val adapter = readerAdapter
+		if (rv != null && adapter != null && rv.childCount > 0) {
+			val edgeChild = rv.getChildAt(if (delta > 0) rv.childCount - 1 else 0)
+			val edgePage = adapter.getItemOrNull(rv.getChildAdapterPosition(edgeChild))
+			if (edgePage != null) return edgePage.chapterId to edgePage.index
+		}
+		return viewModel.uiState.value?.let { it.chapter.id to it.currentPage }
+	}
+
 	private fun isAtGroupChapterBoundary(delta: Int): Boolean {
-		val current = getCurrentState() ?: return false
-		if (hasRemainingContent(delta, current.chapterId, current.page)) return false
+		val (chapterId, currentPage) = currentGroupBoundaryState(delta) ?: return false
+		if (hasRemainingContent(delta, chapterId, currentPage)) return false
 		val adapter = readerAdapter ?: return false
 		var found = false
 		var minIndex = Int.MAX_VALUE
 		var maxIndex = Int.MIN_VALUE
 		for (i in 0 until adapter.itemCount) {
 			val page = adapter.getItemOrNull(i) ?: continue
-			if (page.chapterId == current.chapterId) {
+			if (page.chapterId == chapterId) {
 				found = true
 				if (page.index < minIndex) minIndex = page.index
 				if (page.index > maxIndex) maxIndex = page.index
 			}
 		}
 		if (!found) return false
-		return if (delta > 0) current.page >= maxIndex else current.page <= minIndex
+		return if (delta > 0) currentPage >= maxIndex else currentPage <= minIndex
 	}
 
 	private fun RecyclerView.findCurrentPagePosition(): Int {

@@ -231,28 +231,32 @@ abstract class BasePagerReaderFragment : BaseReaderFragment<FragmentReaderPagerB
 			mapVisualDeltaToLogical = ::mapEdgeSwipeDelta,
 			isAtChapterBoundary = ::isAtGroupChapterBoundary,
 			shouldInterceptBoundarySwipe = { delta ->
-				val chapterId = getCurrentState()?.chapterId ?: return@LibraryGroupEdgeSwipeListener false
+				val chapterId = currentGroupBoundaryState()?.first ?: return@LibraryGroupEdgeSwipeListener false
 				!controller.hasPreloadedSameMangaChapter(chapterId, isNext = delta > 0)
 			},
 		).also(recyclerView::addOnItemTouchListener)
 	}
 
+	private fun currentGroupBoundaryState(): Pair<Long, Int>? =
+		getCurrentState()?.let { it.chapterId to it.page }
+			?: viewModel.uiState.value?.let { it.chapter.id to it.currentPage }
+
 	private fun isAtGroupChapterBoundary(delta: Int): Boolean {
-		val current = getCurrentState() ?: return false
+		val (chapterId, currentPage) = currentGroupBoundaryState() ?: return false
 		val adapter = readerAdapter ?: return false
 		var found = false
 		var minIndex = Int.MAX_VALUE
 		var maxIndex = Int.MIN_VALUE
 		for (i in 0 until adapter.itemCount) {
 			val page = adapter.getItemOrNull(i) ?: continue
-			if (page.chapterId == current.chapterId) {
+			if (page.chapterId == chapterId) {
 				found = true
 				if (page.index < minIndex) minIndex = page.index
 				if (page.index > maxIndex) maxIndex = page.index
 			}
 		}
 		if (!found) return false
-		return if (delta > 0) current.page >= maxIndex else current.page <= minIndex
+		return if (delta > 0) currentPage >= maxIndex else currentPage <= minIndex
 	}
 
 	companion object {

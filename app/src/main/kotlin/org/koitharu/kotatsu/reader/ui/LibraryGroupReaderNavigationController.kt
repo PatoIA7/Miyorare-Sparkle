@@ -67,6 +67,7 @@ internal class LibraryGroupReaderNavigationController private constructor(
 	private var isSwitchingMember = false
 	private var preloadedTarget: Pair<LibraryGroupTimelineItem, ResolvedTarget>? = null
 	private var preloadJob: Job? = null
+	private var preloadJobItem: LibraryGroupTimelineItem? = null
 
 	val isGroupReader: Boolean
 		get() = groupId != null
@@ -111,7 +112,9 @@ internal class LibraryGroupReaderNavigationController private constructor(
 		val uiState = current.uiState ?: viewModel.uiState.value ?: return
 		val target = resolveAdjacentChapterTarget(uiState.chapter.id, isNext)
 		val targetItem = (target as? LibraryGroupChapterTarget.CrossManga)?.item ?: return
-		if (preloadedTarget?.first == targetItem || preloadJob?.isActive == true) return
+		if (preloadedTarget?.first == targetItem || (preloadJob?.isActive == true && preloadJobItem == targetItem)) return
+		preloadJob?.cancel()
+		preloadJobItem = targetItem
 		preloadJob = activity.lifecycleScope.launch {
 			try {
 				val resolved = withContext(Dispatchers.Default) { resolveTimelineTarget(targetItem) }
@@ -120,6 +123,8 @@ internal class LibraryGroupReaderNavigationController private constructor(
 				throw cancelled
 			} catch (_: Throwable) {
 				// Best-effort preload; the actual transition will retry and report errors if needed.
+			} finally {
+				if (preloadJobItem == targetItem) preloadJobItem = null
 			}
 		}
 	}
@@ -191,6 +196,8 @@ internal class LibraryGroupReaderNavigationController private constructor(
 				val target = withContext(Dispatchers.Default) { resolver() }
 				openTarget(target)
 			} catch (cancelled: CancellationException) {
+				isSwitchingMember = false
+				updateChapterButtons()
 				throw cancelled
 			} catch (_: Throwable) {
 				isSwitchingMember = false
