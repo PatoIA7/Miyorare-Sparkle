@@ -31,6 +31,9 @@ import androidx.core.view.ancestors
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -1225,6 +1228,9 @@ class FavouritesListFragment : MangaListFragment() {
 		dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
 		val isSubmittingState = androidx.compose.runtime.mutableStateOf(false)
 		val content = androidx.compose.ui.platform.ComposeView(requireContext()).apply {
+			setViewTreeLifecycleOwner(viewLifecycleOwner)
+			setViewTreeViewModelStoreOwner(this@FavouritesListFragment)
+			setViewTreeSavedStateRegistryOwner(this@FavouritesListFragment)
 			setViewCompositionStrategy(androidx.compose.ui.platform.ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 			setContent {
 				org.koitharu.kotatsu.settings.compose.MiyorareTheme {
@@ -1268,6 +1274,9 @@ class FavouritesListFragment : MangaListFragment() {
 		}
 		dialog.setContentView(content)
 		dialog.window?.apply {
+			decorView.setViewTreeLifecycleOwner(viewLifecycleOwner)
+			decorView.setViewTreeViewModelStoreOwner(this@FavouritesListFragment)
+			decorView.setViewTreeSavedStateRegistryOwner(this@FavouritesListFragment)
 			setBackgroundDrawable(android.graphics.drawable.ColorDrawable(Color.TRANSPARENT))
 			setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
 			setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE)

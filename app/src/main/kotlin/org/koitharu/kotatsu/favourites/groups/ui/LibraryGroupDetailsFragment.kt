@@ -21,6 +21,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -443,6 +446,9 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 				.getOrElse { showMessage(R.string.library_group_error); return@launch }
 			val sheet = BottomSheetDialog(requireContext())
 			val content = ComposeView(requireContext()).apply {
+				setViewTreeLifecycleOwner(viewLifecycleOwner)
+				setViewTreeViewModelStoreOwner(this@LibraryGroupDetailsFragment)
+				setViewTreeSavedStateRegistryOwner(this@LibraryGroupDetailsFragment)
 				setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
 				setContent {
 					MiyorareTheme {
@@ -458,6 +464,11 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 				}
 			}
 			sheet.setContentView(content)
+			sheet.window?.decorView?.let { decorView ->
+				decorView.setViewTreeLifecycleOwner(viewLifecycleOwner)
+				decorView.setViewTreeViewModelStoreOwner(this@LibraryGroupDetailsFragment)
+				decorView.setViewTreeSavedStateRegistryOwner(this@LibraryGroupDetailsFragment)
+			}
 			sheet.show()
 		}
 	}
