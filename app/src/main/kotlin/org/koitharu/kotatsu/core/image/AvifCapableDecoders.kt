@@ -9,7 +9,6 @@ import android.graphics.Point
 import android.graphics.Rect
 import android.net.Uri
 import android.os.Build
-import android.util.LruCache
 import androidx.core.graphics.scale
 import androidx.core.net.toFile
 import com.davemorrissey.labs.subscaleview.ImageSource
@@ -20,8 +19,6 @@ import com.davemorrissey.labs.subscaleview.decoder.SkiaImageDecoder
 import com.davemorrissey.labs.subscaleview.decoder.SkiaImageRegionDecoder
 import com.davemorrissey.labs.subscaleview.decoder.SkiaPooledImageRegionDecoder
 import org.koitharu.kotatsu.core.util.ext.MimeType
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.CountDownLatch
 
 // Some sources (e.g. Mangago) serve AVIF images mislabelled as image/jpeg. The subsampling
 // library's stock Skia decoders hand them to the platform BitmapRegionDecoder, which doesn't
@@ -30,72 +27,6 @@ import java.util.concurrent.CountDownLatch
 // (much faster multi-threaded/hardware AV1 path) and fall back to the bundled software decoder
 // (BitmapDecoderCompat/AvifDecoder) on older APIs or if the platform decoder rejects the frame.
 private val AVIF_MIME = MimeType("image/avif")
-
-private val avifCacheMaxBytes: Int =
-	minOf(128 * 1024 * 1024, (Runtime.getRuntime().maxMemory() / 6L).toInt())
-
-private val avifBitmapCache = object : LruCache<String, Bitmap>(avifCacheMaxBytes) {
-	override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount.coerceAtLeast(1)
-}
-
-private class InFlightAvifDecode {
-	val latch = CountDownLatch(1)
-
-	@Volatile
-	var bitmap: Bitmap? = null
-
-	@Volatile
-	var error: Throwable? = null
-}
-
-private val inFlightAvifDecodes = ConcurrentHashMap<String, InFlightAvifDecode>()
-
-private fun Uri.lastModifiedOrZero(): Long = if (scheme == ContentResolver.SCHEME_FILE) {
-	runCatching { toFile().lastModified() }.getOrDefault(0L)
-} else {
-	0L
-}
-
-private fun avifCacheKey(uri: Uri, bitmapConfig: Bitmap.Config, sampleSize: Int): String =
-	"$uri|${uri.lastModifiedOrZero()}|$sampleSize|$bitmapConfig"
-
-private fun getOrDecodeAvif(
-	context: Context,
-	uri: Uri,
-	bitmapConfig: Bitmap.Config,
-	sampleSize: Int = 1,
-): Bitmap {
-	val key = avifCacheKey(uri, bitmapConfig, sampleSize)
-	while (true) {
-		avifBitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { return it }
-		val mine = InFlightAvifDecode()
-		val existing = inFlightAvifDecodes.putIfAbsent(key, mine)
-		if (existing != null) {
-			existing.latch.await()
-			existing.bitmap?.takeIf { !it.isRecycled }?.let { return it }
-			existing.error?.let { throw it }
-			continue
-		}
-		try {
-			avifBitmapCache.get(key)?.takeIf { !it.isRecycled }?.let { cached ->
-				mine.bitmap = cached
-				return cached
-			}
-			val decoded = uri.decodeAvif(context, bitmapConfig, sampleSize)
-			if (!decoded.isRecycled && decoded.allocationByteCount <= avifCacheMaxBytes) {
-				avifBitmapCache.put(key, decoded)
-			}
-			mine.bitmap = decoded
-			return decoded
-		} catch (t: Throwable) {
-			mine.error = t
-			throw t
-		} finally {
-			inFlightAvifDecodes.remove(key, mine)
-			mine.latch.countDown()
-		}
-	}
-}
 
 // ponytail: header sniff (ISO-BMFF `ftyp` + avif/avis brand) instead of full parse; enough since
 // we only need to divert AVIF away from the crashing platform path.
@@ -171,7 +102,7 @@ class AvifCapableImageDecoder(private val bitmapConfig: Bitmap.Config) : ImageDe
 
 	override fun decode(context: Context, uri: Uri, sampleSize: Int): Bitmap =
 		if (uri.sniffAvif(context)) {
-			getOrDecodeAvif(context, uri, bitmapConfig, sampleSize)
+			uri.decodeAvif(context, bitmapConfig, sampleSize)
 		} else {
 			delegate.decode(context, uri, sampleSize)
 		}
@@ -192,11 +123,7 @@ class AvifCapableRegionDecoder(
 ) : ImageRegionDecoder {
 
 	private var delegate: ImageRegionDecoder? = null
-
-	@Volatile
 	private var full: Bitmap? = null
-	private var appContext: Context? = null
-	private var avifUri: Uri? = null
 
 	private fun newDelegate(): ImageRegionDecoder = if (lowRam) {
 		SkiaImageRegionDecoder(bitmapConfig)
@@ -206,9 +133,7 @@ class AvifCapableRegionDecoder(
 
 	override fun init(context: Context, uri: Uri): Point {
 		if (uri.sniffAvif(context)) {
-			val bmp = getOrDecodeAvif(context, uri, bitmapConfig)
-			appContext = context.applicationContext
-			avifUri = uri
+			val bmp = uri.decodeAvif(context, bitmapConfig)
 			full = bmp
 			return Point(bmp.width, bmp.height)
 		}
@@ -218,9 +143,7 @@ class AvifCapableRegionDecoder(
 	override fun init(context: Context, source: ImageSource): Point {
 		val uri = (source as? ImageSource.Uri)?.uri
 		if (uri != null && uri.sniffAvif(context)) {
-			val bmp = getOrDecodeAvif(context, uri, bitmapConfig)
-			appContext = context.applicationContext
-			avifUri = uri
+			val bmp = uri.decodeAvif(context, bitmapConfig)
 			full = bmp
 			return Point(bmp.width, bmp.height)
 		}
@@ -229,19 +152,7 @@ class AvifCapableRegionDecoder(
 	}
 
 	override fun decodeRegion(sRect: Rect, sampleSize: Int): Bitmap {
-		val cached = full
-		if (cached != null) {
-			val src = if (!cached.isRecycled) {
-				cached
-			} else {
-				val ctx = appContext
-				val uri = avifUri
-				if (ctx != null && uri != null) {
-					getOrDecodeAvif(ctx, uri, bitmapConfig).also { full = it }
-				} else {
-					throw IllegalStateException("Cached AVIF bitmap was recycled")
-				}
-			}
+		full?.let { src ->
 			val w = (sRect.width() / sampleSize).coerceAtLeast(1)
 			val h = (sRect.height() / sampleSize).coerceAtLeast(1)
 			val out = Bitmap.createBitmap(w, h, src.config ?: bitmapConfig)
@@ -252,14 +163,11 @@ class AvifCapableRegionDecoder(
 	}
 
 	override val isReady: Boolean
-		get() = full?.takeIf { !it.isRecycled } != null || delegate?.isReady == true
+		get() = full != null || delegate?.isReady == true
 
 	override fun recycle() {
-		// Do not recycle the bitmap here: it is owned by the shared LruCache so scrolling back
-		// to a recently viewed AVIF page reuses it without re-decoding on CPU.
+		full?.recycle()
 		full = null
-		appContext = null
-		avifUri = null
 		delegate?.recycle()
 		delegate = null
 	}
