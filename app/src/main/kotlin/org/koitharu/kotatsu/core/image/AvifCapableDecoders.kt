@@ -32,7 +32,7 @@ import java.util.concurrent.CountDownLatch
 private val AVIF_MIME = MimeType("image/avif")
 
 private val avifCacheMaxBytes: Int =
-	minOf(128 * 1024 * 1024, (Runtime.getRuntime().maxMemory() / 6L).toInt())
+	minOf(192 * 1024 * 1024, (Runtime.getRuntime().maxMemory() / 5L).toInt())
 
 private val avifBitmapCache = object : LruCache<String, Bitmap>(avifCacheMaxBytes) {
 	override fun sizeOf(key: String, value: Bitmap): Int = value.allocationByteCount.coerceAtLeast(1)
@@ -95,6 +95,25 @@ private fun getOrDecodeAvif(
 			mine.latch.countDown()
 		}
 	}
+}
+
+fun getCachedAvifBitmap(
+	uri: Uri,
+	bitmapConfig: Bitmap.Config,
+	sampleSize: Int = 1,
+): Bitmap? {
+	if (avifBitmapCache.size() == 0) return null
+	return avifBitmapCache.get(avifCacheKey(uri, bitmapConfig, sampleSize))?.takeIf { !it.isRecycled }
+}
+
+fun predecodeAvif(
+	context: Context,
+	uri: Uri,
+	bitmapConfig: Bitmap.Config,
+	sampleSize: Int = 1,
+) {
+	if (!uri.sniffAvif(context)) return
+	getOrDecodeAvif(context, uri, bitmapConfig, sampleSize)
 }
 
 // ponytail: header sniff (ISO-BMFF `ftyp` + avif/avis brand) instead of full parse; enough since

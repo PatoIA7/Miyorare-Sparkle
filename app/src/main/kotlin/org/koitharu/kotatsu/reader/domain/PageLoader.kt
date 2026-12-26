@@ -2,6 +2,7 @@ package org.koitharu.kotatsu.reader.domain
 
 import android.content.ContentResolver
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.Animatable
@@ -45,6 +46,7 @@ import org.koitharu.kotatsu.core.LocalizedAppContext
 import org.koitharu.kotatsu.core.diagnostics.PageRoute
 import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.core.image.BitmapDecoderCompat
+import org.koitharu.kotatsu.core.image.predecodeAvif
 import org.koitharu.kotatsu.core.network.CommonHeaders
 import org.koitharu.kotatsu.core.network.MangaHttpClient
 import org.koitharu.kotatsu.core.network.imageproxy.ImageProxyInterceptor
@@ -115,6 +117,7 @@ class PageLoader @Inject constructor(
 	// Background read-ahead must not occupy every page-load slot. Reserving at least two
 	// shared permits for demand loads keeps page turns/scroll input responsive while prefetch runs.
 	private val prefetchSemaphore = Semaphore(PREFETCH_MAX_PARALLELISM)
+	private val avifPredecodeSemaphore = Semaphore(1)
 	private val convertLock = Mutex()
 	private val prefetchLock = Mutex()
 	private val cbzMaterializeLock = Mutex()
@@ -387,10 +390,28 @@ class PageLoader @Inject constructor(
 		skipCache: Boolean,
 	): Uri = if (isPrefetch) {
 		prefetchSemaphore.withPermit {
-			loadPageWithPermit(page, progress, isPrefetch = true, skipCache = skipCache)
+			loadPageWithPermit(page, progress, isPrefetch = true, skipCache = skipCache).also { uri ->
+				scheduleAvifPredecode(uri)
+			}
 		}
 	} else {
 		loadPageWithPermit(page, progress, isPrefetch = false, skipCache = skipCache)
+	}
+
+	private fun scheduleAvifPredecode(uri: Uri) {
+		if (!uri.isFileUri()) return
+		val bitmapConfig = if (settings.is32BitColorsEnabled) {
+			Bitmap.Config.ARGB_8888
+		} else {
+			Bitmap.Config.RGB_565
+		}
+		loaderScope.launch(Dispatchers.IO) {
+			avifPredecodeSemaphore.withPermit {
+				runCatchingCancellable {
+					predecodeAvif(context, uri, bitmapConfig)
+				}
+			}
+		}
 	}
 
 	private suspend fun loadPageWithPermit(
