@@ -79,6 +79,7 @@ import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.model.titleResId
 import org.koitharu.kotatsu.core.parser.favicon.faviconUri
+import dev.chrisbanes.haze.HazeState
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
@@ -678,9 +679,11 @@ internal fun PrimaryDetailsActions(
 	onFavouriteClick: () -> Unit,
 	onFavouriteLongClick: () -> Unit,
 	onReadClick: () -> Unit,
+	hazeState: HazeState? = null,
 ) {
 	val palette = LocalMiyorareVisualPalette.current
 	val material = LocalMangaDetailsMaterial.current
+	val applyPilotGlass = shouldApplyDetailsPilotGlass()
 	val isChaptersLoading = isLoading && (historyInfo.totalChapters <= 0 || historyInfo.isChapterMissing)
 	val readEnabled = !isChaptersLoading && historyInfo.isValid
 	val readLabel = when {
@@ -715,49 +718,7 @@ internal fun PrimaryDetailsActions(
 		horizontalArrangement = Arrangement.spacedBy(10.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
-		DetailsMaterialSurface(
-			role = DetailsMaterialRole.CONTROL,
-			highlighted = isFavourite,
-			shape = controlShape,
-			color = if (palette.isModern) {
-				if (isFavourite) {
-					palette.selectedSurface.copy(
-						alpha = if (palette.effectLevel == VisualEffectLevel.FULL) 0.76f else 0.64f,
-					)
-				} else {
-					lerp(MaterialTheme.colorScheme.surfaceContainer, Color.Black, 0.16f).copy(
-						alpha = if (palette.effectLevel == VisualEffectLevel.FULL) 0.72f else 0.68f,
-					)
-				}
-			} else if (isFavourite) {
-				accent.copy(alpha = 0.20f)
-			} else {
-				MaterialTheme.colorScheme.surfaceContainerHigh
-			},
-			border = if (palette.isModern) {
-				BorderStroke(
-					1.dp,
-					accent.copy(
-						alpha = if (palette.effectLevel == VisualEffectLevel.FULL) {
-							if (isFavourite) 0.72f else 0.52f
-						} else {
-							if (isFavourite) 0.60f else 0.42f
-						},
-					),
-				)
-			} else {
-				null
-			},
-			tonalElevation = 0.dp,
-			shadowElevation = if (palette.isModern && palette.effectLevel == VisualEffectLevel.FULL && isFavourite) 1.dp else 0.dp,
-			modifier = Modifier
-				.weight(0.5f)
-				.height(42.dp)
-				.combinedClickable(
-					onClick = onFavouriteClick,
-					onLongClick = onFavouriteLongClick,
-				),
-		) {
+		val favContent: @Composable () -> Unit = {
 			Row(
 				modifier = Modifier.padding(horizontal = 14.dp),
 				verticalAlignment = Alignment.CenterVertically,
@@ -778,6 +739,71 @@ internal fun PrimaryDetailsActions(
 					maxLines = 1,
 					overflow = TextOverflow.Ellipsis,
 				)
+			}
+		}
+		if (applyPilotGlass) {
+			Box(
+				modifier = Modifier
+					.weight(0.5f)
+					.height(42.dp)
+					.detailsPilotGlassSurface(
+						shape = controlShape,
+						accent = accent,
+						hazeState = hazeState,
+					)
+					.combinedClickable(
+						onClick = onFavouriteClick,
+						onLongClick = onFavouriteLongClick,
+					),
+				contentAlignment = Alignment.Center,
+			) {
+				favContent()
+			}
+		} else {
+			DetailsMaterialSurface(
+				role = DetailsMaterialRole.CONTROL,
+				highlighted = isFavourite,
+				shape = controlShape,
+				color = if (palette.isModern) {
+					if (isFavourite) {
+						palette.selectedSurface.copy(
+							alpha = if (palette.effectLevel == VisualEffectLevel.FULL) 0.76f else 0.64f,
+						)
+					} else {
+						lerp(MaterialTheme.colorScheme.surfaceContainer, Color.Black, 0.16f).copy(
+							alpha = if (palette.effectLevel == VisualEffectLevel.FULL) 0.72f else 0.68f,
+						)
+					}
+				} else if (isFavourite) {
+					accent.copy(alpha = 0.20f)
+				} else {
+					MaterialTheme.colorScheme.surfaceContainerHigh
+				},
+				border = if (palette.isModern) {
+					BorderStroke(
+						1.dp,
+						accent.copy(
+							alpha = if (palette.effectLevel == VisualEffectLevel.FULL) {
+								if (isFavourite) 0.72f else 0.52f
+							} else {
+								if (isFavourite) 0.60f else 0.42f
+							},
+						),
+					)
+				} else {
+					null
+				},
+				tonalElevation = 0.dp,
+				shadowElevation = if (palette.isModern && palette.effectLevel == VisualEffectLevel.FULL && isFavourite) 1.dp else 0.dp,
+				modifier = Modifier
+					.weight(0.5f)
+					.height(42.dp)
+					.combinedClickable(
+						onClick = onFavouriteClick,
+						onLongClick = onFavouriteLongClick,
+					),
+			) {
+				favContent()
 			}
 		}
 
@@ -1286,9 +1312,11 @@ internal fun InlineChapterCard(
 	canAnimateTitle: () -> Boolean = { false },
 	hasExhentaiPresence: Boolean = false,
 	isHighlighted: Boolean = false,
+	hazeState: HazeState? = null,
 ) {
 	val context = LocalContext.current
 	val palette = LocalMiyorareVisualPalette.current
+	val applyPilotGlass = shouldApplyDetailsPilotGlass()
 	var showDownloadMenu by remember(item.chapter.id, item.chapter.url) { mutableStateOf(false) }
 	val container = if (palette.isModern) {
 		when (visualEffectLevel) {
@@ -1363,13 +1391,23 @@ internal fun InlineChapterCard(
 		null
 	}
 
+	val chapterShape = RoundedCornerShape(MiyorareVisualTokens.RADIUS_CARD_DP.dp)
+	val chapterGlassModifier = if (applyPilotGlass && !isSelected && !item.isCurrent && highlightAlpha <= 0f) {
+		Modifier.detailsPilotGlassSurface(
+			shape = chapterShape,
+			accent = accent,
+			hazeState = hazeState,
+		)
+	} else {
+		Modifier
+	}
 	DetailsMaterialSurface(
 		role = DetailsMaterialRole.CHAPTER,
 		highlighted = isSelected || item.isCurrent || highlightAlpha > 0.2f,
-		shape = RoundedCornerShape(MiyorareVisualTokens.RADIUS_CARD_DP.dp),
-		color = rowColor,
-		border = border,
-		tonalElevation = if (palette.isModern) {
+		shape = chapterShape,
+		color = if (applyPilotGlass && !isSelected && !item.isCurrent && highlightAlpha <= 0f) Color.Transparent else rowColor,
+		border = if (applyPilotGlass && !isSelected && !item.isCurrent && highlightAlpha <= 0f) null else border,
+		tonalElevation = if (palette.isModern || applyPilotGlass) {
 			0.dp
 		} else {
 			when (visualEffectLevel) {
@@ -1378,10 +1416,11 @@ internal fun InlineChapterCard(
 				VisualEffectLevel.FULL -> 2.dp
 			}
 		},
-		shadowElevation = if (palette.isModern) 0.dp else if (visualEffectLevel == VisualEffectLevel.FULL) 1.dp else 0.dp,
+		shadowElevation = if (palette.isModern || applyPilotGlass) 0.dp else if (visualEffectLevel == VisualEffectLevel.FULL) 1.dp else 0.dp,
 		modifier = Modifier
 			.fillMaxWidth()
 			.padding(horizontal = SCREEN_PADDING, vertical = if (palette.isModern) 2.dp else 4.dp)
+			.then(chapterGlassModifier)
 			.then(if (isSelectionMode) Modifier.semantics { selected = isSelected } else Modifier)
 			.combinedClickable(onClick = onClick, onLongClick = onLongClick),
 	) {

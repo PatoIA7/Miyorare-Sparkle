@@ -1,7 +1,9 @@
 package org.koitharu.kotatsu.details.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,27 +28,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
 import org.koitharu.kotatsu.details.ui.model.ChapterRange
 
 @Composable
-internal fun InlineChapterRangeHeader(range: ChapterRange, accent: Color, onClick: () -> Unit) {
+internal fun InlineChapterRangeHeader(
+	range: ChapterRange,
+	accent: Color,
+	onClick: () -> Unit,
+	hazeState: HazeState? = null,
+) {
 	val palette = LocalMiyorareVisualPalette.current
 	val read = range.readCount
 	val state = stringResource(if (range.expanded) R.string.collapse else R.string.expand)
-	DetailsMaterialSurface(
-		role = DetailsMaterialRole.RANGE,
-		onClick = onClick,
-		shape = RoundedCornerShape(MiyorareVisualTokens.RADIUS_CONTROL_DP.dp),
-		color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (palette.isModern) 0.82f else 1f),
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		border = BorderStroke(0.75.dp, if (palette.isModern) palette.borderHighlight.copy(alpha = 0.28f)
-			else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
-		modifier = Modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING, vertical = 3.dp)
-			.semantics { stateDescription = state },
-	) {
+	val shape = RoundedCornerShape(MiyorareVisualTokens.RADIUS_CONTROL_DP.dp)
+	val rowContent: @Composable () -> Unit = {
 		Row(
 			modifier = Modifier.heightIn(min = 48.dp).padding(horizontal = 12.dp, vertical = 6.dp),
 			verticalAlignment = Alignment.CenterVertically,
@@ -66,6 +65,36 @@ internal fun InlineChapterRangeHeader(range: ChapterRange, accent: Color, onClic
 				LinearProgressIndicator(progress = { read.toFloat() / range.totalCount }, color = accent,
 					modifier = Modifier.fillMaxWidth().height(3.dp))
 			}
+		}
+	}
+	if (shouldApplyDetailsPilotGlass()) {
+		Box(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(horizontal = SCREEN_PADDING, vertical = 3.dp)
+				.detailsPilotGlassSurface(
+					shape = shape,
+					accent = accent,
+					hazeState = hazeState,
+				)
+				.clickable(onClick = onClick)
+				.semantics { stateDescription = state },
+		) {
+			rowContent()
+		}
+	} else {
+		DetailsMaterialSurface(
+			role = DetailsMaterialRole.RANGE,
+			onClick = onClick,
+			shape = shape,
+			color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = if (palette.isModern) 0.82f else 1f),
+			contentColor = MaterialTheme.colorScheme.onSurface,
+			border = BorderStroke(0.75.dp, if (palette.isModern) palette.borderHighlight.copy(alpha = 0.28f)
+				else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+			modifier = Modifier.fillMaxWidth().padding(horizontal = SCREEN_PADDING, vertical = 3.dp)
+				.semantics { stateDescription = state },
+		) {
+			rowContent()
 		}
 	}
 }

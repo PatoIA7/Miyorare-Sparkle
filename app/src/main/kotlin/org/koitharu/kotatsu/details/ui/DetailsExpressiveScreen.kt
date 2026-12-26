@@ -566,6 +566,7 @@ internal fun DetailsExpressiveScreen(
 							onFavouriteClick = { actions.onFavoriteClick(manga) },
 							onFavouriteLongClick = { actions.onFavoriteLongClick(manga) },
 							onReadClick = actions.onReadClick,
+							hazeState = pilotHazeState,
 						)
 					}
 
@@ -593,6 +594,7 @@ internal fun DetailsExpressiveScreen(
 								onChapterLongClick = { chapterItem ->
 									actions.onChapterPersonalClick(chapterItem)
 								},
+								hazeState = pilotHazeState,
 							)
 						}
 					}
@@ -615,6 +617,7 @@ internal fun DetailsExpressiveScreen(
 								tags = tags,
 								accent = accentColor,
 								onTagClick = actions.onTagClick,
+								hazeState = pilotHazeState,
 							)
 						}
 					}
@@ -672,7 +675,12 @@ internal fun DetailsExpressiveScreen(
 						if (chaptersExpanded && chapterRanges.isNotEmpty()) {
 					for (range in chapterRanges) {
 						item(key = "chapter-range:${range.key}", contentType = "chapter-range") {
-							InlineChapterRangeHeader(range, accentColor) { actions.onChapterRangeToggle(range) }
+							InlineChapterRangeHeader(
+								range = range,
+								accent = accentColor,
+								onClick = { actions.onChapterRangeToggle(range) },
+								hazeState = pilotHazeState,
+							)
 						}
 						if (range.expanded) items(
 							items = range.chapters,
@@ -705,6 +713,7 @@ internal fun DetailsExpressiveScreen(
 										!listState.isScrollInProgress && listState.layoutInfo.visibleItemsInfo.any { it.key == chapterKey }
 									},
 									isHighlighted = chapterKey == highlightedChapterKey,
+									hazeState = pilotHazeState,
 								)
 							}
 						}
@@ -740,6 +749,7 @@ internal fun DetailsExpressiveScreen(
 								!listState.isScrollInProgress && listState.layoutInfo.visibleItemsInfo.any { it.key == chapterKey }
 							},
 							isHighlighted = chapterKey == highlightedChapterKey,
+							hazeState = pilotHazeState,
 						)
 					}
 				}
@@ -1124,6 +1134,7 @@ internal fun NoteCard(
 	onCollapse: () -> Unit = {},
 	onChapterClick: (ChapterListItem) -> Unit = {},
 	onChapterLongClick: (ChapterListItem) -> Unit = {},
+	hazeState: HazeState? = null,
 ) {
 	val hasGeneralNote = !note.isNullOrBlank()
 	val hasChapterNotes = chapterNotes.entries.isNotEmpty()
@@ -1144,8 +1155,10 @@ internal fun NoteCard(
 	val scheme = MaterialTheme.colorScheme
 	val context = LocalContext.current
 	val locale = context.resources.configuration.locales[0]
+	val palette = LocalMiyorareVisualPalette.current
+	val vPad = if (isExpanded) 8.dp else 4.dp
 
-	SectionCard(verticalPadding = if (isExpanded) 8.dp else 4.dp) {
+	val noteBody: @Composable ColumnScope.() -> Unit = {
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
@@ -1279,6 +1292,34 @@ internal fun NoteCard(
 				}
 			}
 		}
+	}
+	if (shouldApplyDetailsPilotGlass()) {
+		val shape = if (palette.isModern) {
+			RoundedCornerShape(MiyorareVisualTokens.RADIUS_SURFACE_DP.dp)
+		} else {
+			RoundedCornerShape(CARD_CORNER)
+		}
+		val horizontalPadding = if (palette.isModern) 12.dp else 20.dp
+		Box(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(
+					horizontal = SCREEN_PADDING,
+					vertical = if (palette.isModern) 3.dp else 4.dp,
+				)
+				.detailsPilotGlassSurface(
+					shape = shape,
+					accent = accent,
+					hazeState = hazeState,
+				),
+		) {
+			Column(
+				modifier = Modifier.padding(horizontal = horizontalPadding, vertical = vPad),
+				content = noteBody,
+			)
+		}
+	} else {
+		SectionCard(verticalPadding = vPad, content = noteBody)
 	}
 }
 

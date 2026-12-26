@@ -280,8 +280,39 @@ private fun formatDescriptionMarkdown(text: String) = buildAnnotatedString {
 }
 
 @Composable
-private fun GenreGlassSection(content: @Composable ColumnScope.() -> Unit) {
+private fun GenreGlassSection(
+	accent: Color,
+	hazeState: HazeState? = null,
+	content: @Composable ColumnScope.() -> Unit,
+) {
 	val palette = LocalMiyorareVisualPalette.current
+	if (shouldApplyDetailsPilotGlass()) {
+		val shape = if (palette.isModern) {
+			RoundedCornerShape(MiyorareVisualTokens.RADIUS_SURFACE_DP.dp)
+		} else {
+			RoundedCornerShape(CARD_CORNER)
+		}
+		val horizontalPadding = if (palette.isModern) 12.dp else 20.dp
+		Box(
+			modifier = Modifier
+				.fillMaxWidth()
+				.padding(
+					horizontal = SCREEN_PADDING,
+					vertical = if (palette.isModern) 3.dp else 4.dp,
+				)
+				.detailsPilotGlassSurface(
+					shape = shape,
+					accent = accent,
+					hazeState = hazeState,
+				),
+		) {
+			Column(
+				modifier = Modifier.padding(horizontal = horizontalPadding, vertical = 8.dp),
+				content = content,
+			)
+		}
+		return
+	}
 	if (!palette.isModern || LocalMangaDetailsMaterial.current != null) {
 		SectionCard(verticalPadding = 8.dp, content = content)
 		return
@@ -460,13 +491,18 @@ private fun GenreGlassSection(content: @Composable ColumnScope.() -> Unit) {
 
 @Composable
 @Suppress("DEPRECATION")
-internal fun TagsSection(tags: List<ChipsView.ChipModel>, accent: Color, onTagClick: (MangaTag) -> Unit) {
+internal fun TagsSection(
+	tags: List<ChipsView.ChipModel>,
+	accent: Color,
+	onTagClick: (MangaTag) -> Unit,
+	hazeState: HazeState? = null,
+) {
 	if (tags.isEmpty()) return
 	var canExpand by remember(tags) { mutableStateOf(false) }
 	var expanded by rememberSaveable(tags.size) { mutableStateOf(false) }
 	val actionColor = accent
 
-	GenreGlassSection {
+	GenreGlassSection(accent = accent, hazeState = hazeState) {
 		Row(
 			modifier = Modifier.fillMaxWidth(),
 			verticalAlignment = Alignment.CenterVertically,

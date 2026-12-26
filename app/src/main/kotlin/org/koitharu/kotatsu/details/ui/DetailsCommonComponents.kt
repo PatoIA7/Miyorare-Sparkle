@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.details.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,17 +19,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.chrisbanes.haze.HazeState
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
+import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.MiyorareVisualTokens
+import org.koitharu.kotatsu.core.ui.liquidGlassRimBrush
 import org.koitharu.kotatsu.core.ui.miyorareReadableAccentContentColor
+import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 
 internal val SCREEN_PADDING = 20.dp
 internal val CARD_CORNER = 26.dp
@@ -362,6 +371,50 @@ internal fun Pill(
 			)
 		}
 	}
+}
+
+@Composable
+internal fun shouldApplyDetailsPilotGlass(): Boolean {
+	val material = LocalMangaDetailsMaterial.current
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	return material == null && surfaceConfig.appliesToDetailsUi()
+}
+
+@Composable
+internal fun Modifier.detailsPilotGlassSurface(
+	shape: Shape,
+	accent: Color,
+	hazeState: HazeState? = null,
+): Modifier {
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val darkTheme = !MaterialTheme.colorScheme.background.luminanceIsLight()
+	val isAmoledBlack = darkTheme && MaterialTheme.colorScheme.background == Color.Black
+	val baseColor = when {
+		isAmoledBlack -> Color(0xFF0A0A0C)
+		else -> MaterialTheme.colorScheme.surfaceContainerHigh
+	}
+	val effectiveHaze = hazeState ?: LocalHazeState.current
+	val liquidRim = if (surfaceConfig.entireUi.style == SurfaceStyle.LIQUID_GLASS) {
+		Modifier.border(
+			width = 0.75.dp,
+			brush = liquidGlassRimBrush(darkTheme = darkTheme, accent = accent),
+			shape = shape,
+		)
+	} else {
+		Modifier
+	}
+	return this
+		.clip(shape)
+		.surfaceStyleFinish(
+			config = surfaceConfig,
+			baseColor = baseColor,
+			shape = shape,
+			darkTheme = darkTheme,
+			accent = accent,
+			isFloatingNavBar = false,
+			hazeState = effectiveHaze,
+		)
+		.then(liquidRim)
 }
 
 @Composable
