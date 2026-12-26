@@ -33,6 +33,7 @@ import org.koitharu.kotatsu.reader.ui.ReaderState
 import org.koitharu.kotatsu.reader.ui.WebtoonBookmark
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderAdapter
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderFragment
+import org.koitharu.kotatsu.reader.ui.pager.LibraryGroupEdgeSwipeListener
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
 import javax.inject.Inject
 
@@ -71,6 +72,7 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 	}
 
 	private var recyclerLifecycleDispatcher: RecyclerViewLifecycleDispatcher? = null
+	private var libraryGroupEdgeSwipeListener: LibraryGroupEdgeSwipeListener? = null
 	private var canGoPrev = true
 	private var canGoNext = true
 
@@ -89,6 +91,7 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 				addOnScrollListener(it)
 			}
 			setOnPullGestureListener(pullGestureListener)
+			attachLibraryGroupEdgeSwipe(this)
 		}
 		binding.frame.isTouchLocked = viewModel.isTouchLocked.value
 		viewModel.isTouchLocked.observe(viewLifecycleOwner) {
@@ -125,6 +128,10 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 	}
 
 	override fun onDestroyView() {
+		viewBinding?.recyclerView?.let { recyclerView ->
+			libraryGroupEdgeSwipeListener?.let(recyclerView::removeOnItemTouchListener)
+		}
+		libraryGroupEdgeSwipeListener = null
 		recyclerLifecycleDispatcher = null
 		requireViewBinding().recyclerView.adapter = null
 		super.onDestroyView()
@@ -343,6 +350,44 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 		if (libraryGroupNavigationController?.switchChapterBy(delta) != true) {
 			viewModel.switchChapterBy(delta)
 		}
+	}
+
+	private fun attachLibraryGroupEdgeSwipe(recyclerView: WebtoonRecyclerView) {
+		val controller = libraryGroupNavigationController ?: return
+		if (!controller.isGroupReader) return
+		libraryGroupEdgeSwipeListener = LibraryGroupEdgeSwipeListener(
+			context = requireContext(),
+			controller = controller,
+			orientation = RecyclerView.VERTICAL,
+			mapVisualDeltaToLogical = { it },
+			isAtChapterBoundary = ::isAtGroupChapterBoundary,
+			shouldInterceptBoundarySwipe = { delta ->
+				if (recyclerView.isPullGestureEnabled || recyclerView.canScrollVertically(delta)) {
+					return@LibraryGroupEdgeSwipeListener false
+				}
+				val current = getCurrentState() ?: return@LibraryGroupEdgeSwipeListener false
+				!controller.hasPreloadedSameMangaChapter(current.chapterId, isNext = delta > 0)
+			},
+		).also(recyclerView::addOnItemTouchListener)
+	}
+
+	private fun isAtGroupChapterBoundary(delta: Int): Boolean {
+		val current = getCurrentState() ?: return false
+		if (hasRemainingContent(delta, current.chapterId, current.page)) return false
+		val adapter = readerAdapter ?: return false
+		var found = false
+		var minIndex = Int.MAX_VALUE
+		var maxIndex = Int.MIN_VALUE
+		for (i in 0 until adapter.itemCount) {
+			val page = adapter.getItemOrNull(i) ?: continue
+			if (page.chapterId == current.chapterId) {
+				found = true
+				if (page.index < minIndex) minIndex = page.index
+				if (page.index > maxIndex) maxIndex = page.index
+			}
+		}
+		if (!found) return false
+		return if (delta > 0) current.page >= maxIndex else current.page <= minIndex
 	}
 
 	private fun RecyclerView.findCurrentPagePosition(): Int {

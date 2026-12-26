@@ -75,23 +75,27 @@ class ChaptersLoader @Inject constructor(
                     else chapters.indexOfLast { it.id == currentId }
         if (index == -1) return false
         val newChapter = chapters.getOrNull(if (isNext) index + 1 else index - 1) ?: return false
+        return loadAdjacentChapter(newChapter.id, isNext)
+    }
+
+	suspend fun loadAdjacentChapter(chapterId: Long, isNext: Boolean): Boolean {
         return mutex.withLock {
-            if (newChapter.id in chapterPages) return@withLock true
+            if (chapterId in chapterPages) return@withLock true
             val token = Any()
             try {
-                val newPages = loadChapter(newChapter.id, token)
+                val newPages = loadChapter(chapterId, token)
                 if (newPages.isEmpty()) return@withLock false
                 if (chapterPages.chaptersSize > 1 && chapterPages.size > PAGES_TRIM_THRESHOLD) {
                     val removedId = (if (isNext) chapterPages.first() else chapterPages.last()).chapterId
                     if (isNext) chapterPages.removeFirst() else chapterPages.removeLast()
                     owners.remove(removedId)?.let { releaseLease(it) }
                 }
-                val inserted = if (isNext) chapterPages.addLast(newChapter.id, newPages)
-                               else chapterPages.addFirst(newChapter.id, newPages)
-                if (inserted) owners[newChapter.id] = token
+                val inserted = if (isNext) chapterPages.addLast(chapterId, newPages)
+                               else chapterPages.addFirst(chapterId, newPages)
+                if (inserted) owners[chapterId] = token
                 inserted
             } finally {
-                if (owners[newChapter.id] !== token) releaseLease(token)
+                if (owners[chapterId] !== token) releaseLease(token)
             }
         }
     }

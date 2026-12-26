@@ -13,6 +13,7 @@ import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -28,6 +29,15 @@ import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroupsRepository
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.reader.ui.pager.ReaderUiState
+
+/** Result of resolving the next/previous chapter relative to an active Library Group timeline. */
+internal sealed interface LibraryGroupChapterTarget {
+	data object NativeFallback : LibraryGroupChapterTarget
+	data object Pending : LibraryGroupChapterTarget
+	data object EndOfTimeline : LibraryGroupChapterTarget
+	data class SameManga(val chapterId: Long) : LibraryGroupChapterTarget
+	data class CrossManga(val item: LibraryGroupTimelineItem) : LibraryGroupChapterTarget
+}
 
 /** Group-aware chapter/member navigation for readers launched from Advanced Library Groups. */
 internal class LibraryGroupReaderNavigationController private constructor(
@@ -53,7 +63,10 @@ internal class LibraryGroupReaderNavigationController private constructor(
 	}
 
 	private var snapshot = NavigationSnapshot()
+	private var isTimelineLoaded = false
 	private var isSwitchingMember = false
+	private var preloadedTarget: Pair<LibraryGroupTimelineItem, ResolvedTarget>? = null
+	private var preloadJob: Job? = null
 
 	val isGroupReader: Boolean
 		get() = groupId != null
@@ -62,10 +75,60 @@ internal class LibraryGroupReaderNavigationController private constructor(
 		if (groupId != null) observeNavigation()
 	}
 
+	fun resolveAdjacentChapterTarget(currentChapterId: Long, isNext: Boolean): LibraryGroupChapterTarget {
+		if (groupId == null) return LibraryGroupChapterTarget.NativeFallback
+		if (!isTimelineLoaded) return LibraryGroupChapterTarget.Pending
+		val current = snapshot
+		val currentMangaId = current.currentMangaId
+		val timelineIndex = groupTimelineChapterIndex(
+			current.timeline, currentMangaId, currentChapterId,
+		)
+		if (timelineIndex < 0) return LibraryGroupChapterTarget.NativeFallback
+		val targetItem = current.timeline.getOrNull(timelineIndex + if (isNext) 1 else -1)
+			?: return LibraryGroupChapterTarget.EndOfTimeline
+		if (targetItem.mangaId == currentMangaId) {
+			val chapters = viewModel.getMangaOrNull()?.chapters.orEmpty()
+			val currentBranch = chapters.firstOrNull { it.id == currentChapterId }?.branch
+			val targetChapter = chapters.firstOrNull { it.id == targetItem.chapterId }
+			if (targetChapter != null && targetChapter.branch == currentBranch) {
+				return LibraryGroupChapterTarget.SameManga(targetChapter.id)
+			}
+		}
+		return LibraryGroupChapterTarget.CrossManga(targetItem)
+	}
+
+	fun hasPreloadedSameMangaChapter(currentChapterId: Long, isNext: Boolean): Boolean {
+		val target = resolveAdjacentChapterTarget(currentChapterId, isNext)
+		return when (target) {
+			LibraryGroupChapterTarget.NativeFallback -> true
+			is LibraryGroupChapterTarget.SameManga -> viewModel.hasLoadedChapter(target.chapterId)
+			else -> false
+		}
+	}
+
+	fun preloadAdjacentChapter(isNext: Boolean) {
+		if (groupId == null || !isTimelineLoaded) return
+		val current = snapshot
+		val uiState = current.uiState ?: viewModel.uiState.value ?: return
+		val target = resolveAdjacentChapterTarget(uiState.chapter.id, isNext)
+		val targetItem = (target as? LibraryGroupChapterTarget.CrossManga)?.item ?: return
+		if (preloadedTarget?.first == targetItem || preloadJob?.isActive == true) return
+		preloadJob = activity.lifecycleScope.launch {
+			try {
+				val resolved = withContext(Dispatchers.Default) { resolveTimelineTarget(targetItem) }
+				preloadedTarget = targetItem to resolved
+			} catch (cancelled: CancellationException) {
+				throw cancelled
+			} catch (_: Throwable) {
+				// Best-effort preload; the actual transition will retry and report errors if needed.
+			}
+		}
+	}
+
 	fun switchChapterBy(delta: Int): Boolean {
 		if (groupId == null || delta == 0) return false
 		val current = snapshot
-		val uiState = current.uiState ?: return true
+		val uiState = current.uiState ?: viewModel.uiState.value ?: return true
 		val step = if (delta > 0) 1 else -1
 
 		val timelineIndex = groupTimelineChapterIndex(
@@ -81,7 +144,12 @@ internal class LibraryGroupReaderNavigationController private constructor(
 					return true
 				}
 			}
-			beginTargetSwitch { resolveTimelineTarget(targetItem) }
+			val cached = preloadedTarget?.takeIf { it.first == targetItem }?.second
+			if (cached != null) {
+				beginTargetSwitch { cached }
+			} else {
+				beginTargetSwitch { resolveTimelineTarget(targetItem) }
+			}
 			return true
 		}
 
@@ -93,7 +161,7 @@ internal class LibraryGroupReaderNavigationController private constructor(
 	fun canSwitchChapterBy(delta: Int): Boolean {
 		if (groupId == null || delta == 0) return false
 		val current = snapshot
-		val uiState = current.uiState ?: return false
+		val uiState = current.uiState ?: viewModel.uiState.value ?: return false
 		val timelineIndex = groupTimelineChapterIndex(
 			current.timeline, current.currentMangaId, uiState.chapter.id,
 		)
@@ -105,7 +173,7 @@ internal class LibraryGroupReaderNavigationController private constructor(
 
 	fun switchChapterAtPageBoundary(delta: Int): Boolean {
 		if (groupId == null || delta == 0) return false
-		val uiState = snapshot.uiState ?: return false
+		val uiState = snapshot.uiState ?: viewModel.uiState.value ?: return false
 		val atBoundary = if (delta > 0) {
 			uiState.currentPage >= (uiState.totalPages - 1).coerceAtLeast(0)
 		} else {
@@ -152,8 +220,13 @@ internal class LibraryGroupReaderNavigationController private constructor(
 						timeline = timeline,
 					)
 				}.collect { state ->
+					val wasLoaded = isTimelineLoaded
+					isTimelineLoaded = true
 					snapshot = state
 					updateChapterButtons()
+					if (!wasLoaded) {
+						viewModel.refreshAdjacentChapterPreload()
+					}
 				}
 			}
 		}
@@ -180,6 +253,7 @@ internal class LibraryGroupReaderNavigationController private constructor(
 	private suspend fun loadDetails(mangaId: Long) = entryPoint.detailsLoadUseCase(
 		MangaIntent(SavedStateHandle(mapOf(AppRouter.KEY_ID to mangaId))),
 		force = false,
+		favouriteSpace = favouriteSpace,
 	).first { it.isLoaded }
 
 	private fun openTarget(target: ResolvedTarget) {
