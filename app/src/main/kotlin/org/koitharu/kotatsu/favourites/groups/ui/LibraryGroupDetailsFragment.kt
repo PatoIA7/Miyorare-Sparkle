@@ -130,6 +130,7 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 									.onFailure { showMessage(R.string.library_group_timeline_error) }
 							}
 						},
+						onTagClick = { tag -> router.showTagDialog(tag) },
 						onDeleteGroup = ::confirmDeleteGroup,
 					)
 					editingPersonalTarget?.let { (member, chapter, item) ->

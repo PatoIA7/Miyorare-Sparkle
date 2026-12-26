@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -74,12 +75,14 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import dev.chrisbanes.haze.HazeState
+import java.util.Locale
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.util.StatusBarScrim
+import org.koitharu.kotatsu.core.ui.widgets.ChipsView
 import org.koitharu.kotatsu.core.util.ext.mangaExtra
 import org.koitharu.kotatsu.details.data.ChapterPersonalMetadata
 import org.koitharu.kotatsu.details.data.MangaDetails
@@ -95,6 +98,7 @@ import org.koitharu.kotatsu.details.ui.NoteCard
 import org.koitharu.kotatsu.details.ui.PrimaryDetailsActions
 import org.koitharu.kotatsu.details.ui.SCREEN_PADDING
 import org.koitharu.kotatsu.details.ui.SectionHeader
+import org.koitharu.kotatsu.details.ui.TagsSection
 import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
 import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
 import org.koitharu.kotatsu.details.ui.detailsPilotGlassSurface
@@ -108,6 +112,12 @@ import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroup
 import org.koitharu.kotatsu.favourites.groups.tracking.LibraryGroupTracking
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.model.MangaTag
+
+private data class AggregatedGroupTag(
+	val normalizedKey: String,
+	val displayTag: MangaTag,
+	val tagsBySource: List<MangaTag>,
+)
 
 internal data class UnifiedGroupChapterRow(
 	val key: String,
@@ -146,6 +156,7 @@ fun LibraryGroupDetailsScreen(
 	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
 	onDownloadAllChapters: (List<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>) -> Unit,
 	onSaveUnifiedOrder: (List<Pair<Long, Long>>) -> Unit,
+	onTagClick: (MangaTag) -> Unit,
 	onDeleteGroup: () -> Unit,
 ) {
 	when {
@@ -173,6 +184,7 @@ fun LibraryGroupDetailsScreen(
 			onMarkChaptersRead = onMarkChaptersRead,
 			onDownloadAllChapters = onDownloadAllChapters,
 			onSaveUnifiedOrder = onSaveUnifiedOrder,
+			onTagClick = onTagClick,
 			onDeleteGroup = onDeleteGroup,
 		)
 	}
@@ -226,6 +238,7 @@ private fun GroupExpressiveContent(
 	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
 	onDownloadAllChapters: (List<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>) -> Unit,
 	onSaveUnifiedOrder: (List<Pair<Long, Long>>) -> Unit,
+	onTagClick: (MangaTag) -> Unit,
 	onDeleteGroup: () -> Unit,
 ) {
 	val group = requireNotNull(state.group)
@@ -271,8 +284,41 @@ private fun GroupExpressiveContent(
 	var showSources by remember { mutableStateOf(false) }
 	var topMenuExpanded by remember { mutableStateOf(false) }
 	var noteChapter by remember(group.id) { mutableStateOf<ChapterListItem?>(null) }
+	var pendingTagSourcePicker by remember(group.id) { mutableStateOf<AggregatedGroupTag?>(null) }
 	var draggingKey by remember { mutableStateOf<String?>(null) }
 	var draggingOffsetY by remember { mutableFloatStateOf(0f) }
+
+	val aggregatedTags = remember(state.members) {
+		val grouped = LinkedHashMap<String, MutableMap<String, MangaTag>>()
+		state.members.forEach { member ->
+			member.manga.tags.forEach { tag ->
+				val trimmed = tag.title.trim()
+				if (trimmed.isEmpty()) return@forEach
+				val key = trimmed.lowercase(Locale.ROOT)
+				val bySource = grouped.getOrPut(key) { LinkedHashMap() }
+				bySource.putIfAbsent(tag.source.name, tag)
+			}
+		}
+		grouped.map { (key, bySource) ->
+			val entries = bySource.values.toList()
+			AggregatedGroupTag(
+				normalizedKey = key,
+				displayTag = entries.first(),
+				tagsBySource = entries,
+			)
+		}
+	}
+	val aggregatedTagByKey = remember(aggregatedTags) {
+		aggregatedTags.associateBy { it.normalizedKey }
+	}
+	val tagChips = remember(aggregatedTags) {
+		aggregatedTags.map { entry ->
+			ChipsView.ChipModel(
+				title = entry.displayTag.title.trim(),
+				data = entry.displayTag,
+			)
+		}
+	}
 
 	val membersById = remember(state.members) { state.members.associateBy { it.member.mangaId } }
 
@@ -602,6 +648,25 @@ private fun GroupExpressiveContent(
 							accent = accentColor,
 							hazeState = hazeState,
 						)
+					}
+
+					if (tagChips.isNotEmpty()) {
+						item(contentType = "genres") {
+							TagsSection(
+								tags = tagChips,
+								accent = accentColor,
+								onTagClick = { clickedTag ->
+									val entry = aggregatedTagByKey[clickedTag.title.trim().lowercase(Locale.ROOT)]
+									val sourceTags = entry?.tagsBySource.orEmpty()
+									if (sourceTags.size <= 1) {
+										onTagClick(sourceTags.firstOrNull() ?: clickedTag)
+									} else {
+										pendingTagSourcePicker = entry
+									}
+								},
+								hazeState = hazeState,
+							)
+						}
 					}
 
 					item(contentType = "chapters-header") {
@@ -959,6 +1024,19 @@ private fun GroupExpressiveContent(
 		)
 	}
 
+	pendingTagSourcePicker?.let { entry ->
+		FrostedTagSourcePickerDialog(
+			tagTitle = entry.displayTag.title.trim(),
+			sourceTags = entry.tagsBySource,
+			accent = accentColor,
+			onSelect = { selectedTag ->
+				pendingTagSourcePicker = null
+				onTagClick(selectedTag)
+			},
+			onDismiss = { pendingTagSourcePicker = null },
+		)
+	}
+
 	if (showSources) {
 		SourceEntriesSheet(
 			members = state.members,
@@ -1122,6 +1200,110 @@ private fun FrostedGroupChapterOptionsDialog(
 				Spacer(Modifier.height(12.dp))
 				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
 					TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun FrostedTagSourcePickerDialog(
+	tagTitle: String,
+	sourceTags: List<MangaTag>,
+	accent: Color,
+	onSelect: (MangaTag) -> Unit,
+	onDismiss: () -> Unit,
+) {
+	val context = LocalContext.current
+	val scheme = MaterialTheme.colorScheme
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val darkTheme = scheme.background.luminanceIsLight().not()
+	val applyStyle = surfaceConfig.isDetailsStyleActive()
+	val shape = RoundedCornerShape(24.dp)
+	val containerColor = if (applyStyle) {
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = scheme.surfaceContainerHigh,
+			darkTheme = darkTheme,
+			accent = accent,
+			minSolidAlpha = 0.92f,
+			hasScrim = true,
+		)
+	} else {
+		scheme.surfaceContainerHigh
+	}
+	val border = if (applyStyle) {
+		surfaceConfig.detailsOverlayBorder(darkTheme = darkTheme, accent = accent)
+	} else null
+
+	Dialog(onDismissRequest = onDismiss) {
+		Surface(
+			shape = shape,
+			color = containerColor,
+			border = border,
+			modifier = Modifier.fillMaxWidth(),
+		) {
+			Column(Modifier.padding(20.dp)) {
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					modifier = Modifier.fillMaxWidth(),
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_tag),
+						contentDescription = null,
+						tint = accent,
+						modifier = Modifier.size(20.dp),
+					)
+					Spacer(Modifier.width(10.dp))
+					Text(
+						text = tagTitle,
+						style = MaterialTheme.typography.titleLarge,
+						fontWeight = FontWeight.SemiBold,
+						color = scheme.onSurface,
+						maxLines = 2,
+						overflow = TextOverflow.Ellipsis,
+					)
+				}
+				Spacer(Modifier.height(12.dp))
+				LazyColumn(
+					modifier = Modifier
+						.fillMaxWidth()
+						.heightIn(max = 360.dp),
+					verticalArrangement = Arrangement.spacedBy(4.dp),
+				) {
+					items(
+						items = sourceTags,
+						key = { it.source.name },
+					) { tag ->
+						val sourceTitle = tag.source.getTitle(context)
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.clip(RoundedCornerShape(12.dp))
+								.clickable { onSelect(tag) }
+								.padding(horizontal = 12.dp, vertical = 12.dp),
+							verticalAlignment = Alignment.CenterVertically,
+						) {
+							Text(
+								text = stringResource(R.string.search_on_s, sourceTitle),
+								style = MaterialTheme.typography.bodyLarge,
+								color = scheme.onSurface,
+								modifier = Modifier.weight(1f),
+								maxLines = 2,
+								overflow = TextOverflow.Ellipsis,
+							)
+							Spacer(Modifier.width(8.dp))
+							Icon(
+								painter = painterResource(R.drawable.ic_arrow_forward),
+								contentDescription = null,
+								tint = scheme.onSurfaceVariant,
+								modifier = Modifier.size(18.dp),
+							)
+						}
+					}
+				}
+				Spacer(Modifier.height(8.dp))
+				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+					TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
 				}
 			}
 		}
