@@ -1184,11 +1184,18 @@ class FavouritesListViewModel @Inject constructor(
 		val firstMangaIndex = models.indexOfFirst { it is MangaListModel }.let { if (it < 0) models.size else it }
 		for (index in 0 until firstMangaIndex) result += models[index]
 
+		val countersByGroup = HashMap<Long, Int>()
+		for (index in firstMangaIndex until models.size) {
+			val model = models[index] as? MangaListModel ?: continue
+			val group = byMember[model.manga.id] ?: continue
+			countersByGroup[group.id] = (countersByGroup[group.id] ?: 0) + model.counter
+		}
+
 		if (elevatePinned) {
 			val groupsById = groups.associateBy { it.id }
 			for (groupId in pinnedGroupIds) {
 				val group = groupsById[groupId] ?: continue
-				if (emitted.add(group.id)) result += group.toUiModel(mode, true)
+				if (emitted.add(group.id)) result += group.toUiModel(mode, true, countersByGroup[group.id] ?: 0)
 			}
 		}
 
@@ -1202,17 +1209,17 @@ class FavouritesListViewModel @Inject constructor(
 			if (group == null) {
 				result += model
 			} else if (emitted.add(group.id)) {
-				result += group.toUiModel(mode, group.id in pinnedSet)
+				result += group.toUiModel(mode, group.id in pinnedSet, countersByGroup[group.id] ?: 0)
 			}
 		}
 		for (group in explicitGroups) {
-			if (emitted.add(group.id)) result += group.toUiModel(mode, group.id in pinnedSet)
+			if (emitted.add(group.id)) result += group.toUiModel(mode, group.id in pinnedSet, countersByGroup[group.id] ?: 0)
 		}
 		return result
 	}
 
-	private fun LibraryGroup.toUiModel(mode: ListMode, isPinned: Boolean): ListModel = when (mode) {
-		ListMode.COVER_ONLY, ListMode.GRID -> LibraryGroupGridModel(this, isPinned)
+	private fun LibraryGroup.toUiModel(mode: ListMode, isPinned: Boolean, counter: Int = 0): ListModel = when (mode) {
+		ListMode.COVER_ONLY, ListMode.GRID -> LibraryGroupGridModel(this, isPinned, counter)
 		ListMode.LIST, ListMode.DETAILED_LIST -> LibraryGroupListModel(this, isPinned)
 	}
 

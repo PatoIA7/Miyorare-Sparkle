@@ -101,25 +101,16 @@
 				tools:src="@tools:sample/backgrounds/scenic[4]"
 				tools:visibility="visible" />
 
-			<LinearLayout
+			<org.koitharu.kotatsu.core.ui.widgets.BadgeView
+				android:id="@+id/badge"
 				android:layout_width="wrap_content"
 				android:layout_height="wrap_content"
 				android:layout_gravity="top|start"
-				android:layout_margin="6dp"
-				android:background="@drawable/bg_pin_badge"
-				android:gravity="center"
-				android:orientation="horizontal"
-				android:paddingHorizontal="6dp"
-				android:paddingVertical="4dp">
-
-				<ImageView
-					android:layout_width="14dp"
-					android:layout_height="14dp"
-					android:contentDescription="@string/library_groups"
-					android:src="@drawable/ic_select_group"
-					app:tint="@android:color/white" />
-
-			</LinearLayout>
+				android:layout_margin="@dimen/margin_small"
+				android:visibility="gone"
+				app:maxCharacterCount="@integer/manga_badge_max_character_count"
+				tools:number="8"
+				tools:visibility="visible" />
 
 			<LinearLayout
 				android:layout_width="wrap_content"
@@ -161,30 +152,16 @@
 		android:id="@+id/textView_title"
 		android:layout_width="0dp"
 		android:layout_height="wrap_content"
+		android:elegantTextHeight="false"
 		android:ellipsize="end"
 		android:maxLines="2"
 		android:paddingHorizontal="2dp"
-		android:paddingTop="6dp"
+		android:paddingVertical="6dp"
 		android:textAppearance="@style/TextAppearance.Kotatsu.GridTitle"
 		android:textColor="?android:attr/textColorPrimary"
 		app:layout_constraintEnd_toEndOf="parent"
 		app:layout_constraintStart_toStartOf="parent"
 		app:layout_constraintTop_toBottomOf="@id/card_cover"
 		tools:text="Reading group" />
-
-	<TextView
-		android:id="@+id/textView_subtitle"
-		android:layout_width="0dp"
-		android:layout_height="wrap_content"
-		android:ellipsize="end"
-		android:maxLines="1"
-		android:paddingHorizontal="2dp"
-		android:paddingBottom="6dp"
-		android:textAppearance="?attr/textAppearanceBodySmall"
-		android:textColor="?android:attr/textColorSecondary"
-		app:layout_constraintEnd_toEndOf="parent"
-		app:layout_constraintStart_toStartOf="parent"
-		app:layout_constraintTop_toBottomOf="@id/textView_title"
-		tools:text="12 manga" />
 
 </androidx.constraintlayout.widget.ConstraintLayout>

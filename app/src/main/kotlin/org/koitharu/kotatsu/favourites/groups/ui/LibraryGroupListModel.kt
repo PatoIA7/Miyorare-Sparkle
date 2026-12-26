@@ -37,6 +37,7 @@ data class LibraryGroupListModel(
 data class LibraryGroupGridModel(
 	override val group: LibraryGroup,
 	override val isPinned: Boolean = false,
+	val counter: Int = 0,
 ) : LibraryGroupUiModel {
 
 	override fun areItemsTheSame(other: ListModel): Boolean =

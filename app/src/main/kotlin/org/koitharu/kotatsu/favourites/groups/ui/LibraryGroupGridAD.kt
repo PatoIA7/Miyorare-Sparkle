@@ -4,7 +4,6 @@ import android.content.Intent
 import android.view.View
 import androidx.core.view.isVisible
 import com.hannesdorfmann.adapterdelegates4.dsl.adapterDelegateViewBinding
-import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.MangaSource
 import org.koitharu.kotatsu.databinding.ItemLibraryGroupGridBinding
 import org.koitharu.kotatsu.favourites.data.EXTRA_FAVOURITE_SPACE
@@ -42,11 +41,8 @@ internal fun libraryGroupGridAD(
 
 	bind {
 		binding.textViewTitle.text = item.title
-		binding.textViewSubtitle.text = context.resources.getQuantityString(
-			R.plurals.library_group_members,
-			item.memberCount,
-			item.memberCount,
-		)
+		binding.badge.number = item.counter
+		binding.badge.isVisible = item.counter > 0
 		binding.imageViewPin.isVisible = item.isPinned
 
 		binding.layoutCollage.isVisible = false
