@@ -18,10 +18,9 @@ internal class LibraryGroupEdgeSwipeListener(
 	private val orientation: Int,
 	private val mapVisualDeltaToLogical: (Int) -> Int,
 	private val isAtChapterBoundary: (Int) -> Boolean,
-	private val shouldInterceptBoundarySwipe: (Int) -> Boolean = { true },
 ) : RecyclerView.SimpleOnItemTouchListener() {
 
-	private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+	private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop * 2
 	private var downX = 0f
 	private var downY = 0f
 	private var armed = false
@@ -36,11 +35,12 @@ internal class LibraryGroupEdgeSwipeListener(
 			}
 
 			MotionEvent.ACTION_MOVE -> if (armed) {
-				val dx = downX - e.x
-				val dy = downY - e.y
-				val displacement = if (orientation == RecyclerView.VERTICAL) dy else dx
-				val crossDisplacement = if (orientation == RecyclerView.VERTICAL) dx else dy
-				if (abs(displacement) >= touchSlop && abs(displacement) > abs(crossDisplacement)) {
+				val displacement = if (orientation == RecyclerView.VERTICAL) {
+					downY - e.y
+				} else {
+					downX - e.x
+				}
+				if (abs(displacement) >= touchSlop) {
 					// Evaluate exactly once per gesture. This is important when a normal swipe starts
 					// on the second-to-last page and settles on the last page: that gesture must not be
 					// reinterpreted as a chapter transition after the pager updates its position.
@@ -48,7 +48,6 @@ internal class LibraryGroupEdgeSwipeListener(
 					val visualDelta = if (displacement > 0f) 1 else -1
 					val logicalDelta = mapVisualDeltaToLogical(visualDelta)
 					if (
-						shouldInterceptBoundarySwipe(logicalDelta) &&
 						isAtChapterBoundary(logicalDelta) &&
 						controller.canSwitchChapterBy(logicalDelta) &&
 						controller.switchChapterBy(logicalDelta)

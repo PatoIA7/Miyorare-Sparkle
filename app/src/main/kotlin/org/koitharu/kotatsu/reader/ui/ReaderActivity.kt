@@ -250,11 +250,6 @@ class ReaderActivity :
             ViewGroup.LayoutParams(0, 0),
         )
         readerManager = ReaderManager(supportFragmentManager, viewBinding.container, settings)
-        val libraryGroupController = LibraryGroupReaderNavigationController.from(this)
-        if (libraryGroupController.isGroupReader) {
-            viewModel.libraryGroupChapterResolver = libraryGroupController::resolveAdjacentChapterTarget
-            viewModel.onPreloadLibraryGroupTarget = libraryGroupController::preloadAdjacentChapter
-        }
         setDisplayHomeAsUp(isEnabled = true, showUpAsClose = false)
         applyTranslucentReaderBars()
         touchHelper = TapGridDispatcher(viewBinding.root, this)
@@ -523,8 +518,6 @@ class ReaderActivity :
             tts.stop()
             ReaderTtsService.stop(this)
         }
-        viewModel.libraryGroupChapterResolver = null
-        viewModel.onPreloadLibraryGroupTarget = null
         super.onDestroy()
     }
 
