@@ -97,6 +97,7 @@ import org.koitharu.kotatsu.details.ui.SectionHeader
 import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
 import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
 import org.koitharu.kotatsu.details.ui.detailsPilotGlassSurface
+import org.koitharu.kotatsu.details.ui.isDetailsStyleActive
 import org.koitharu.kotatsu.details.ui.luminanceIsLight
 import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
@@ -424,9 +425,11 @@ private fun GroupExpressiveContent(
 		HistoryInfo(
 			totalChapters = baseUnifiedRows.size,
 			currentChapter = if (hasStartedReading) (continueRow?.sequentialNumber ?: 1) - 1 else -1,
-			history = if (hasStartedReading) state.historyByMember.values.firstOrNull() else null,
+			history = null,
+			isIncognitoMode = false,
 			isChapterMissing = false,
-			canContinue = hasStartedReading && continueRow != null,
+			canDownload = false,
+			estimatedTime = null,
 		)
 	}
 

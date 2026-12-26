@@ -46,6 +46,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
 import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
+import org.koitharu.kotatsu.details.ui.isDetailsStyleActive
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroup
 
 @Composable
