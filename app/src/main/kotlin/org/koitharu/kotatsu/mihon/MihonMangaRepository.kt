@@ -4,7 +4,6 @@ package org.koitharu.kotatsu.mihon
 
 import android.content.Context
 import android.util.Log
-import android.util.LruCache
 import androidx.core.net.toUri
 import eu.kanade.tachiyomi.network.HttpException
 import eu.kanade.tachiyomi.network.awaitSuccess
@@ -20,9 +19,6 @@ import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.koitharu.kotatsu.core.exceptions.CloudFlareProtectedException
 import org.koitharu.kotatsu.core.exceptions.InteractiveActionRequiredException
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.core.cache.MemoryContentCache
@@ -45,7 +41,6 @@ import org.koitharu.kotatsu.parsers.model.MangaPage
 import org.koitharu.kotatsu.parsers.model.SortOrder
 import tachiyomi.domain.chapter.service.ChapterRecognition
 import java.util.EnumSet
-import java.util.concurrent.ConcurrentHashMap
 
 @OptIn(InternalParsersApi::class)
 class MihonMangaRepository(
@@ -66,15 +61,9 @@ class MihonMangaRepository(
 		private const val QUERY_PAGE_URL = "page_url"
 		private const val QUERY_IMAGE_URL = "image_url"
 		private const val QUERY_INDEX = "index"
-		private const val RESOLVED_URL_CACHE_SIZE = 512
 	}
 
 	val mihonSource = source.catalogueSource
-
-	// In-memory cache and in-flight deduplication exclusively for mihon://resolve?... URIs
-	// so extensions like Hitomi don't re-invoke httpSource.getImageUrl() for the same page.
-	private val resolvedImageUrls = LruCache<String, String>(RESOLVED_URL_CACHE_SIZE)
-	private val pendingImageUrlResolutions = ConcurrentHashMap<String, Deferred<String>>()
 
 	// Keyed by (order, query/tags) so a search fired while a plain browse listing is still paging
 	// doesn't corrupt the browse listing's page counter, and vice versa — each distinct listing gets
@@ -360,43 +349,12 @@ class MihonMangaRepository(
 		val ref = page.url.toMihonPageRef() ?: return@withContext page.url
 		try {
 			when (ref.host) {
-				MIHON_RESOLVE_HOST -> resolvePageUrl(httpSource, page.url, ref)
+				MIHON_RESOLVE_HOST -> httpSource.getImageUrl(Page(ref.index, ref.pageUrl))
 				MIHON_IMAGE_HOST -> ref.imageUrl ?: page.url
 				else -> page.url
 			}
-		} catch (e: CancellationException) {
-			throw e
 		} catch (e: Exception) {
 			throw translateExtensionException(e)
-		}
-	}
-
-	private suspend fun resolvePageUrl(
-		httpSource: HttpSource,
-		key: String,
-		ref: MihonPageRef,
-	): String {
-		resolvedImageUrls.get(key)?.let { return it }
-		val newDeferred = CompletableDeferred<String>()
-		val existingDeferred = pendingImageUrlResolutions.putIfAbsent(key, newDeferred)
-		if (existingDeferred != null) {
-			return existingDeferred.await()
-		}
-		return try {
-			val resolved = httpSource.getImageUrl(Page(ref.index, ref.pageUrl))
-			if (resolved.isNotBlank()) {
-				resolvedImageUrls.put(key, resolved)
-			}
-			newDeferred.complete(resolved)
-			resolved
-		} catch (e: CancellationException) {
-			newDeferred.cancel(e)
-			throw e
-		} catch (e: Throwable) {
-			newDeferred.completeExceptionally(e)
-			throw e
-		} finally {
-			pendingImageUrlResolutions.remove(key, newDeferred)
 		}
 	}
 
@@ -434,15 +392,8 @@ class MihonMangaRepository(
 			}
 			val httpSource = mihonSource as? HttpSource ?: return@withContext null
 			try {
-				val response = httpSource.getImage(page.toMihonPage(pageUrl))
-				if (!response.isSuccessful && page.url.toMihonPageRef()?.host == MIHON_RESOLVE_HOST) {
-					resolvedImageUrls.remove(page.url)
-				}
-				response
+				httpSource.getImage(page.toMihonPage(pageUrl))
 			} catch (e: Exception) {
-				if (e is HttpException && page.url.toMihonPageRef()?.host == MIHON_RESOLVE_HOST) {
-					resolvedImageUrls.remove(page.url)
-				}
 				throw translateExtensionException(e)
 			}
 		}
