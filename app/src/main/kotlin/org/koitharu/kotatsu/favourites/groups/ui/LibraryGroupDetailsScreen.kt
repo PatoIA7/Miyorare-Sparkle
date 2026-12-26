@@ -1,114 +1,176 @@
 package org.koitharu.kotatsu.favourites.groups.ui
 
-
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
+import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import dev.chrisbanes.haze.HazeState
 import org.koitharu.kotatsu.R
-import org.koitharu.kotatsu.core.model.getLocalizedTitle
 import org.koitharu.kotatsu.core.model.getTitle
-import org.koitharu.kotatsu.core.model.MangaSource
+import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
-import org.koitharu.kotatsu.core.ui.miyorareSurface
+import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.util.StatusBarScrim
 import org.koitharu.kotatsu.core.util.ext.mangaExtra
-import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
+import org.koitharu.kotatsu.details.data.ChapterPersonalMetadata
+import org.koitharu.kotatsu.details.data.MangaDetails
+import org.koitharu.kotatsu.details.ui.ChapterNotesSummary
+import org.koitharu.kotatsu.details.ui.ChapterPersonalNoteViewer
+import org.koitharu.kotatsu.details.ui.DescriptionCard
+import org.koitharu.kotatsu.details.ui.DetailsExpressiveActions
+import org.koitharu.kotatsu.details.ui.ExpressiveBackdrop
+import org.koitharu.kotatsu.details.ui.InlineChapterCard
+import org.koitharu.kotatsu.details.ui.InlineChapterHeader
+import org.koitharu.kotatsu.details.ui.ModernDetailsHero
+import org.koitharu.kotatsu.details.ui.NoteCard
+import org.koitharu.kotatsu.details.ui.PrimaryDetailsActions
+import org.koitharu.kotatsu.details.ui.SCREEN_PADDING
+import org.koitharu.kotatsu.details.ui.SectionHeader
+import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
+import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
+import org.koitharu.kotatsu.details.ui.detailsPilotGlassSurface
+import org.koitharu.kotatsu.details.ui.luminanceIsLight
+import org.koitharu.kotatsu.details.ui.model.ChapterListItem
+import org.koitharu.kotatsu.details.ui.model.HistoryInfo
+import org.koitharu.kotatsu.details.ui.resolveChapterPersonalKey
+import org.koitharu.kotatsu.details.ui.shouldApplyDetailsPilotGlass
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroup
-import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroupTimelineItem
 import org.koitharu.kotatsu.favourites.groups.tracking.LibraryGroupTracking
 import org.koitharu.kotatsu.parsers.model.MangaChapter
+import org.koitharu.kotatsu.parsers.model.MangaTag
 
-private data class ReadingTimelineRowUi(
-	val position: Int,
+internal data class UnifiedGroupChapterRow(
+	val key: String,
 	val member: LibraryGroupDetailsMemberUi,
 	val chapter: MangaChapter,
+	val item: ChapterListItem,
+	val sequentialNumber: Int,
 )
+
+private enum class GroupFilterDialogMode {
+	FILTER,
+	SORT,
+}
 
 @Composable
 fun LibraryGroupDetailsScreen(
 	state: LibraryGroupDetailsState,
+	imageLoader: ImageLoader,
+	onBack: () -> Unit,
 	onRetry: () -> Unit,
 	onToggleMember: (Long) -> Unit,
 	onRefreshMember: (Long) -> Unit,
 	onOpenMember: (LibraryGroupDetailsMemberUi) -> Unit,
 	onChapterClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
+	onChapterDownloadClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
+	onChapterPersonalClick: (LibraryGroupDetailsMemberUi, MangaChapter, ChapterListItem) -> Unit,
+	onCoverClick: () -> Unit,
 	onEditGroup: () -> Unit,
-	onManageMembers: () -> Unit,
+	onEditNote: () -> Unit,
+	onOpenMembersDialog: () -> Unit,
 	onAddMembers: () -> Unit,
 	onContinueChapter: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
-	onManageTimeline: () -> Unit,
 	onManagePlacement: () -> Unit,
 	onManageTracking: () -> Unit,
 	onSyncTracking: () -> Unit,
+	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
+	onDownloadAllChapters: (List<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>) -> Unit,
+	onSaveUnifiedOrder: (List<Pair<Long, Long>>) -> Unit,
 	onDeleteGroup: () -> Unit,
 ) {
 	when {
 		state.isLoading && state.group == null -> LoadingGroupState()
 		state.group == null -> GroupErrorState(state.error, onRetry)
-		else -> GroupContent(
+		else -> GroupExpressiveContent(
 			state = state,
+			imageLoader = imageLoader,
+			onBack = onBack,
 			onToggleMember = onToggleMember,
 			onRefreshMember = onRefreshMember,
 			onOpenMember = onOpenMember,
 			onChapterClick = onChapterClick,
+			onChapterDownloadClick = onChapterDownloadClick,
+			onChapterPersonalClick = onChapterPersonalClick,
+			onCoverClick = onCoverClick,
 			onEditGroup = onEditGroup,
-			onManageMembers = onManageMembers,
+			onEditNote = onEditNote,
+			onOpenMembersDialog = onOpenMembersDialog,
 			onAddMembers = onAddMembers,
 			onContinueChapter = onContinueChapter,
-			onManageTimeline = onManageTimeline,
 			onManagePlacement = onManagePlacement,
 			onManageTracking = onManageTracking,
 			onSyncTracking = onSyncTracking,
+			onMarkChaptersRead = onMarkChaptersRead,
+			onDownloadAllChapters = onDownloadAllChapters,
+			onSaveUnifiedOrder = onSaveUnifiedOrder,
 			onDeleteGroup = onDeleteGroup,
 		)
 	}
@@ -124,7 +186,9 @@ private fun LoadingGroupState() {
 @Composable
 private fun GroupErrorState(error: String?, onRetry: () -> Unit) {
 	Column(
-		modifier = Modifier.fillMaxSize().padding(24.dp),
+		modifier = Modifier
+			.fillMaxSize()
+			.padding(24.dp),
 		horizontalAlignment = Alignment.CenterHorizontally,
 		verticalArrangement = Arrangement.Center,
 	) {
@@ -138,144 +202,722 @@ private fun GroupErrorState(error: String?, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun GroupContent(
+private fun GroupExpressiveContent(
 	state: LibraryGroupDetailsState,
+	imageLoader: ImageLoader,
+	onBack: () -> Unit,
 	onToggleMember: (Long) -> Unit,
 	onRefreshMember: (Long) -> Unit,
 	onOpenMember: (LibraryGroupDetailsMemberUi) -> Unit,
 	onChapterClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
+	onChapterDownloadClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
+	onChapterPersonalClick: (LibraryGroupDetailsMemberUi, MangaChapter, ChapterListItem) -> Unit,
+	onCoverClick: () -> Unit,
 	onEditGroup: () -> Unit,
-	onManageMembers: () -> Unit,
+	onEditNote: () -> Unit,
+	onOpenMembersDialog: () -> Unit,
 	onAddMembers: () -> Unit,
 	onContinueChapter: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
-	onManageTimeline: () -> Unit,
 	onManagePlacement: () -> Unit,
 	onManageTracking: () -> Unit,
 	onSyncTracking: () -> Unit,
+	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
+	onDownloadAllChapters: (List<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>) -> Unit,
+	onSaveUnifiedOrder: (List<Pair<Long, Long>>) -> Unit,
 	onDeleteGroup: () -> Unit,
 ) {
 	val group = requireNotNull(state.group)
-	var showSources by remember { mutableStateOf(false) }
-	var showTimeline by rememberSaveable(group.id) { mutableStateOf(false) }
-	val membersById = state.members.associateBy { it.member.mangaId }
-	val availableChapterIds = state.members.flatMapTo(HashSet()) { member ->
-		member.chapters.map { member.member.mangaId to it.id }
+	val context = LocalContext.current
+	val scheme = MaterialTheme.colorScheme
+	val palette = LocalMiyorareVisualPalette.current
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val lightMode = scheme.background.luminance() >= 0.5f
+	val accentColor = if (palette.isModern && palette.adaptiveCustomBackground) {
+		if (lightMode) {
+			when (palette.effectLevel) {
+				VisualEffectLevel.LIGHT -> palette.primary
+				VisualEffectLevel.BALANCED -> lerp(palette.primary, palette.accent, 0.24f)
+				VisualEffectLevel.FULL -> lerp(palette.primary, palette.accent, 0.40f)
+			}
+		} else {
+			when (palette.effectLevel) {
+				VisualEffectLevel.LIGHT -> palette.primary
+				VisualEffectLevel.BALANCED -> lerp(palette.primary, palette.secondary, 0.34f)
+				VisualEffectLevel.FULL -> lerp(palette.secondary, palette.accent, 0.24f)
+			}
+		}
+	} else if (palette.isModern) {
+		when (palette.effectLevel) {
+			VisualEffectLevel.LIGHT -> scheme.primary
+			VisualEffectLevel.BALANCED -> lerp(scheme.primary, palette.secondary, 0.28f)
+			VisualEffectLevel.FULL -> palette.secondary
+		}
+	} else {
+		scheme.primary
 	}
-	val missingTimelineCount = unresolvedGroupTimelineCount(state.timeline, availableChapterIds)
-	val continueEntry = selectGroupContinueEntry(state.timeline, state.continuePosition, availableChapterIds)
-	val continueMember = continueEntry?.let { membersById[it.mangaId] }
-	val continueChapter = continueEntry?.let { target ->
-		continueMember?.chapters?.firstOrNull { it.id == target.chapterId }
-	}
-	val timelineRows = state.timeline.mapNotNull { item ->
-		val member = membersById[item.mangaId] ?: return@mapNotNull null
-		val chapter = member.chapters.firstOrNull { it.id == item.chapterId } ?: return@mapNotNull null
-		ReadingTimelineRowUi(item.position, member, chapter)
-	}
+	val screenSurface = if (palette.isModern) scheme.background else scheme.surface
+	val hazeState = remember { HazeState() }
+	val listState = rememberLazyListState()
 
-	LazyColumn(
-		modifier = Modifier.fillMaxSize(),
-		contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
-		verticalArrangement = Arrangement.spacedBy(10.dp),
+	var chaptersExpanded by rememberSaveable(group.id) { mutableStateOf(true) }
+	var isReorderMode by remember(group.id) { mutableStateOf(false) }
+	var sortDescending by rememberSaveable(group.id) { mutableStateOf(false) }
+	var filterUnreadOnly by rememberSaveable(group.id) { mutableStateOf(false) }
+	var filterBookmarkedOnly by rememberSaveable(group.id) { mutableStateOf(false) }
+	var filterDownloadedOnly by rememberSaveable(group.id) { mutableStateOf(false) }
+	var activeDialogMode by remember { mutableStateOf<GroupFilterDialogMode?>(null) }
+	var showSources by remember { mutableStateOf(false) }
+	var topMenuExpanded by remember { mutableStateOf(false) }
+	var noteChapter by remember(group.id) { mutableStateOf<ChapterListItem?>(null) }
+	var draggingKey by remember { mutableStateOf<String?>(null) }
+	var draggingOffsetY by remember { mutableFloatStateOf(0f) }
+
+	val membersById = remember(state.members) { state.members.associateBy { it.member.mangaId } }
+
+	// Build unified timeline strictly in the UI layer; source manga/chapter DB records are never modified.
+	val baseUnifiedRows = remember(
+		state.members,
+		state.timeline,
+		state.personalMetadataByMember,
+		state.readOverridesByMember,
+		state.historyByMember,
+		state.bookmarkedKeys,
+		state.continuePosition,
 	) {
-		item(key = "group_header") {
-			GroupHeader(
-				group = group,
-				members = state.members,
-				onEditGroup = onEditGroup,
-				onManageMembers = onManageMembers,
-			onAddMembers = onAddMembers,
-			onContinueChapter = onContinueChapter,
-				onManageTimeline = onManageTimeline,
-				onManagePlacement = onManagePlacement,
-				onManageTracking = onManageTracking,
-				onManageSources = { showSources = true },
-				onContinueReading = continueMember?.let { member ->
-					continueChapter?.let { chapter -> { onContinueChapter(member, chapter) } }
-				},
-				onDeleteGroup = onDeleteGroup,
+		val orderedPairs = ArrayList<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>()
+		val seen = HashSet<Pair<Long, Long>>()
+		state.timeline.forEach { item ->
+			val member = membersById[item.mangaId] ?: return@forEach
+			val chapter = member.chapters.firstOrNull { it.id == item.chapterId } ?: return@forEach
+			if (seen.add(item.mangaId to item.chapterId)) {
+				orderedPairs += member to chapter
+			}
+		}
+		state.members.forEach { member ->
+			member.chapters.distinctBy { it.id }.forEach { chapter ->
+				if (seen.add(member.member.mangaId to chapter.id)) {
+					orderedPairs += member to chapter
+				}
+			}
+		}
+
+		val availableChapterIds = orderedPairs.mapTo(HashSet()) { (m, c) -> m.member.mangaId to c.id }
+		val continueEntry = selectGroupContinueEntry(state.timeline, state.continuePosition, availableChapterIds)
+		val continuePair = continueEntry?.let { it.mangaId to it.chapterId }
+
+		orderedPairs.mapIndexed { index, (member, chapter) ->
+			val mangaId = member.member.mangaId
+			val personalKey = resolveChapterPersonalKey(chapter, member.chapters)
+			val personal = state.personalMetadataByMember[mangaId]?.get(personalKey) ?: ChapterPersonalMetadata()
+			val override = state.readOverridesByMember[mangaId]?.get(chapter.id)
+			val history = state.historyByMember[mangaId]
+			val isCurrent = continuePair == (mangaId to chapter.id) || (continuePair == null && index == 0)
+			val isReadByHistory = if (history != null) {
+				val memberIndex = member.chapters.indexOfFirst { it.id == chapter.id }
+				val histIndex = member.chapters.indexOfFirst { it.id == history.chapterId }
+				if (histIndex >= 0 && memberIndex >= 0) memberIndex <= histIndex else false
+			} else {
+				false
+			}
+			val isRead = override ?: isReadByHistory
+			val isBookmarked = (mangaId to chapter.id) in state.bookmarkedKeys
+			var flags: Byte = 0
+			if (!isRead) flags = (flags.toInt() or ChapterListItem.FLAG_UNREAD.toInt()).toByte()
+			if (isCurrent) flags = (flags.toInt() or ChapterListItem.FLAG_CURRENT.toInt()).toByte()
+			if (isBookmarked) flags = (flags.toInt() or ChapterListItem.FLAG_BOOKMARKED.toInt()).toByte()
+			val item = ChapterListItem(
+				chapter = chapter,
+				flags = flags,
+				personalKey = personalKey,
+				personalMetadata = personal,
+			)
+			UnifiedGroupChapterRow(
+				key = "group_ch_${mangaId}_${chapter.id}",
+				member = member,
+				chapter = chapter,
+				item = item,
+				sequentialNumber = index + 1,
 			)
 		}
-		item(key = "members_heading") {
-			Row(verticalAlignment = Alignment.CenterVertically) {
-				Text(
-					text = stringResource(R.string.library_group_members_section),
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.SemiBold,
-					color = MaterialTheme.colorScheme.onSurface,
-					modifier = Modifier.weight(1f),
+	}
+
+	// Mutable reorder draft active while Reorder Mode is toggled on.
+	val reorderDraft = remember(baseUnifiedRows, isReorderMode) {
+		mutableStateListOf<UnifiedGroupChapterRow>().apply { addAll(baseUnifiedRows) }
+	}
+
+	val workingRows = if (isReorderMode) reorderDraft.toList() else baseUnifiedRows
+
+	// Smart cover: custom cover if set; otherwise automatically use the cover of the manga currently at Chapter 1.
+	val firstChapterMember = workingRows.firstOrNull()?.member ?: state.members.firstOrNull()
+	val customCover = group.coverUrl?.takeIf { it.isNotBlank() }
+	val smartCoverUrl = customCover
+		?: firstChapterMember?.manga?.coverUrl?.takeIf { it.isNotBlank() }
+		?: firstChapterMember?.member?.displayCoverUrl
+	val heroManga = remember(group, firstChapterMember, smartCoverUrl) {
+		val template = firstChapterMember?.manga ?: return@remember null
+		template.copy(
+			title = group.title,
+			altTitles = group.alternativeTitle?.takeIf { it.isNotBlank() }?.let { setOf(it) } ?: emptySet(),
+			authors = group.author?.takeIf { it.isNotBlank() }?.let { setOf(it) } ?: emptySet(),
+			description = group.description,
+			coverUrl = smartCoverUrl,
+			largeCoverUrl = smartCoverUrl,
+		)
+	}
+	val heroDetails = remember(heroManga, group) {
+		heroManga?.let {
+			MangaDetails(
+				manga = it,
+				localManga = null,
+				description = group.description,
+				isLoaded = true,
+			)
+		}
+	}
+
+	// Filter & sort applied strictly over the unified sequential list (disabled during drag-reorder mode).
+	val isFilterActive = filterUnreadOnly || filterBookmarkedOnly || filterDownloadedOnly
+	val visibleRows = remember(
+		workingRows,
+		isReorderMode,
+		sortDescending,
+		filterUnreadOnly,
+		filterBookmarkedOnly,
+		filterDownloadedOnly,
+	) {
+		val seqList = workingRows.mapIndexed { idx, row -> row.copy(sequentialNumber = idx + 1) }
+		if (isReorderMode) {
+			seqList
+		} else {
+			val filtered = seqList.filter { row ->
+				(!filterUnreadOnly || row.item.isUnread) &&
+					(!filterBookmarkedOnly || row.item.isBookmarked) &&
+					(!filterDownloadedOnly || row.item.isDownloaded)
+			}
+			if (sortDescending) filtered.asReversed() else filtered
+		}
+	}
+
+	val chapterNotesSummary = remember(baseUnifiedRows) {
+		val entries = baseUnifiedRows.mapNotNull { row ->
+			val rating = row.item.personalMetadata.rating?.takeIf { it > 0 }
+			val note = row.item.personalMetadata.note?.trim()?.takeIf { it.isNotEmpty() }
+			if (rating != null || note != null) {
+				row.item.copy(
+					chapter = row.chapter.copy(
+						number = row.sequentialNumber.toFloat(),
+					),
 				)
-				TextButton(onClick = onAddMembers) { Text(stringResource(R.string.library_group_add_members)) }
-				TextButton(onClick = onManageMembers) { Text(stringResource(R.string.library_group_manage_order)) }
+			} else null
+		}
+		val ratings = entries.mapNotNull { it.personalMetadata.rating?.takeIf { r -> r > 0 } }
+		val avg = if (ratings.isNotEmpty()) ratings.average().toFloat() else null
+		ChapterNotesSummary(entries = entries, averageRating = avg)
+	}
+
+	val continueRow = remember(baseUnifiedRows, state.continuePosition) {
+		baseUnifiedRows.firstOrNull { it.item.isCurrent } ?: baseUnifiedRows.firstOrNull()
+	}
+	val hasStartedReading = state.historyByMember.isNotEmpty()
+	val historyInfo = remember(baseUnifiedRows, hasStartedReading, continueRow) {
+		HistoryInfo(
+			totalChapters = baseUnifiedRows.size,
+			currentChapter = if (hasStartedReading) (continueRow?.sequentialNumber ?: 1) - 1 else -1,
+			history = if (hasStartedReading) state.historyByMember.values.firstOrNull() else null,
+			isChapterMissing = false,
+			canContinue = hasStartedReading && continueRow != null,
+		)
+	}
+
+	val dummyActions = remember(onCoverClick) {
+		DetailsExpressiveActions(
+			onCoverClick = { onCoverClick() },
+			onTitleClick = {},
+			onSourceClick = {},
+			onLocalClick = {},
+			onFavoriteClick = {},
+			onFavoriteLongClick = {},
+			onAuthorClick = {},
+			onTagClick = { _: MangaTag -> },
+			onScrobblingMore = {},
+			onScrobblingCardClick = {},
+			onRelatedMore = {},
+			onRelatedClick = {},
+			onRelatedMangaClick = {},
+			onRelatedKeywordMore = { _, _ -> },
+			onRelatedDiscoveryRequested = {},
+			onGenreRecommendationsVisibilityChanged = {},
+			onReadClick = {},
+			onIncognitoClick = {},
+			onForgetHistoryClick = {},
+			onChaptersClick = {},
+			onChapterOptionsClick = {},
+			onChapterOptionsSetDefaultClick = {},
+			onChapterOptionsResetClick = {},
+			onChapterClick = {},
+			onChapterDownloadClick = {},
+			onTrackerPeopleRequested = {},
+			onTrackerPeopleRetry = {},
+			onTrackerPeopleRefresh = {},
+			onTrackerRecommendationsRequested = {},
+			onTrackerRecommendationsRetry = {},
+			onTrackerRecommendationsRefresh = {},
+			onTrackerRecommendationClick = {},
+			onTrackerRecommendationProvider = {},
+			onMangaUpdatesProgressRetry = {},
+			onChapterPersonalClick = {},
+		)
+	}
+
+	val statusBarBrush = remember(screenSurface, palette.isModern) {
+		if (palette.isModern) {
+			Brush.verticalGradient(
+				0f to screenSurface.copy(alpha = 0.68f),
+				0.72f to screenSurface.copy(alpha = 0.28f),
+				1f to Color.Transparent,
+			)
+		} else {
+			val stops = StatusBarScrim.alphas
+			Brush.verticalGradient(
+				*stops.mapIndexed { i, a ->
+					i / stops.lastIndex.toFloat() to screenSurface.copy(alpha = a / 255f)
+				}.toTypedArray(),
+			)
+		}
+	}
+
+	val density = LocalDensity.current
+	val estimatedRowHeightPx = remember(density) { with(density) { 64.dp.toPx() } }
+	val topMenuDark = scheme.background.luminanceIsLight().not()
+	val topMenuApplyStyle = surfaceConfig.isDetailsStyleActive()
+
+	CompositionLocalProvider(LocalContentColor provides scheme.onSurface) {
+		Box(
+			modifier = Modifier
+				.fillMaxSize()
+				.background(if (palette.isModern) Color.Transparent else screenSurface),
+		) {
+			if (smartCoverUrl != null) {
+				ExpressiveBackdrop(
+					url = smartCoverUrl,
+					manga = heroManga,
+					imageLoader = imageLoader,
+					surface = screenSurface,
+					blurAmount = 22,
+					material = null,
+					hazeState = hazeState,
+				)
 			}
-		}
-		items(state.members, key = { "member_${it.member.mangaId}" }) { member ->
-			GroupMemberRow(member = member, onOpen = { onOpenMember(member) })
-		}
-		item(key = "source_entries") {
-			TextButton(onClick = { showSources = true }) {
-				Text(stringResource(R.string.library_group_source_entries))
-			}
-		}
-		item(key = "reading_order") {
-			GroupGlassSurface(modifier = Modifier.fillMaxWidth(), radius = 24.dp) {
-				Column(Modifier.padding(16.dp)) {
-					Row(verticalAlignment = Alignment.CenterVertically) {
-						Text(
-							text = stringResource(R.string.library_group_reading_timeline),
-							style = MaterialTheme.typography.titleMedium,
-							fontWeight = FontWeight.SemiBold,
-							modifier = Modifier.weight(1f),
+
+			LazyColumn(
+				state = listState,
+				modifier = Modifier.fillMaxSize(),
+				horizontalAlignment = Alignment.CenterHorizontally,
+			) {
+				item(contentType = "top-spacer") {
+					Spacer(Modifier.height(if (palette.isModern) 88.dp else 96.dp))
+				}
+
+				if (heroManga != null) {
+					item(contentType = "hero") {
+						ModernDetailsHero(
+							centered = true,
+							manga = heroManga,
+							details = heroDetails,
+							displayTitle = group.title,
+							sourceTitle = context.resources.getQuantityString(
+								R.plurals.library_group_members,
+								state.members.size,
+								state.members.size,
+							),
+							accent = accentColor,
+							imageLoader = imageLoader,
+							coverUrl = smartCoverUrl,
+							actions = dummyActions,
 						)
-						TextButton(onClick = onManageTimeline) { Text(stringResource(R.string.library_group_timeline)) }
 					}
-					Text(
-						text = if (state.timeline.isEmpty()) stringResource(R.string.library_group_reading_unset)
-						else stringResource(R.string.library_group_reading_saved, state.timeline.size),
-						style = MaterialTheme.typography.bodyMedium,
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
-					)
-					if (state.timeline.isNotEmpty() && missingTimelineCount > 0) {
-						Text(
-							text = stringResource(R.string.library_group_timeline_unresolved, missingTimelineCount),
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+					item(contentType = "primary-actions") {
+						Spacer(Modifier.height(8.dp))
+						val categoryLabel = if (group.categoryIds.isNotEmpty()) {
+							stringResource(R.string.library_group_placement)
+						} else {
+							stringResource(R.string.add_to_favourites)
+						}
+						PrimaryDetailsActions(
+							favouriteLabel = categoryLabel,
+							isFavourite = group.categoryIds.isNotEmpty(),
+							historyInfo = historyInfo,
+							isLoading = state.members.any { it.isLoading } && baseUnifiedRows.isEmpty(),
+							accent = accentColor,
+							onFavouriteClick = onManagePlacement,
+							onFavouriteLongClick = onManagePlacement,
+							onReadClick = {
+								continueRow?.let { onContinueChapter(it.member, it.chapter) }
+							},
+							hazeState = hazeState,
 						)
-						TextButton(onClick = { showSources = true }) {
-							Text(stringResource(R.string.library_group_source_entries))
+					}
+
+					val trimmedNote = state.note?.trim()?.takeIf { it.isNotEmpty() }
+					item(key = "group-note:${group.id}", contentType = "note") {
+						if (trimmedNote != null || chapterNotesSummary.entries.isNotEmpty()) {
+							NoteCard(
+								note = trimmedNote,
+								chapterNotes = chapterNotesSummary,
+								accent = accentColor,
+								onEditClick = onEditNote,
+								onChapterClick = { item ->
+									val target = baseUnifiedRows.firstOrNull {
+										it.chapter.id == item.chapter.id && it.chapter.url == item.chapter.url
+									}
+									if (target != null) {
+										onChapterPersonalClick(target.member, target.chapter, target.item)
+									}
+								},
+								onChapterLongClick = { item ->
+									val target = baseUnifiedRows.firstOrNull {
+										it.chapter.id == item.chapter.id && it.chapter.url == item.chapter.url
+									}
+									if (target != null) {
+										onChapterPersonalClick(target.member, target.chapter, target.item)
+									}
+								},
+								hazeState = hazeState,
+							)
 						}
 					}
-					if (state.timeline.isNotEmpty() && (continueMember == null || continueChapter == null)) {
-						Text(
-							text = stringResource(R.string.library_group_reading_unavailable),
-							style = MaterialTheme.typography.bodySmall,
-							color = MaterialTheme.colorScheme.onSurfaceVariant,
+
+					item(contentType = "description") {
+						DescriptionCard(
+							description = group.description,
+							manga = heroManga,
+							details = heroDetails,
+							accent = accentColor,
+							hazeState = hazeState,
 						)
 					}
-					if (state.timeline.isNotEmpty()) {
-						TextButton(onClick = { showTimeline = !showTimeline }) {
-							Text(stringResource(if (showTimeline) R.string.library_group_hide_chapters else R.string.library_group_show_chapters))
+
+					item(contentType = "chapters-header") {
+						InlineChapterHeader(
+							visibleCount = visibleRows.size,
+							totalCount = baseUnifiedRows.size,
+							isFilterActive = isFilterActive,
+							accent = accentColor,
+							onFilter = { activeDialogMode = GroupFilterDialogMode.FILTER },
+							onSort = { activeDialogMode = GroupFilterDialogMode.SORT },
+							onDisplay = { activeDialogMode = GroupFilterDialogMode.SORT },
+							onManage = {
+								if (isReorderMode) {
+									onSaveUnifiedOrder(reorderDraft.map { it.member.member.mangaId to it.chapter.id })
+								}
+								isReorderMode = !isReorderMode
+							},
+							onSetDefault = {
+								sortDescending = false
+								filterUnreadOnly = false
+								filterBookmarkedOnly = false
+								filterDownloadedOnly = false
+							},
+							onReset = {
+								sortDescending = false
+								filterUnreadOnly = false
+								filterBookmarkedOnly = false
+								filterDownloadedOnly = false
+							},
+							expanded = chaptersExpanded,
+							onToggleExpanded = { chaptersExpanded = !chaptersExpanded },
+							isReorderMode = isReorderMode,
+							onToggleReorder = {
+								if (isReorderMode) {
+									onSaveUnifiedOrder(reorderDraft.map { it.member.member.mangaId to it.chapter.id })
+								}
+								isReorderMode = !isReorderMode
+							},
+						)
+					}
+
+					if (chaptersExpanded) {
+						itemsIndexed(
+							items = visibleRows,
+							key = { _, row -> row.key },
+							contentType = { _, _ -> "chapter" },
+						) { index, row ->
+							val isDraggingThis = draggingKey == row.key
+							Box(
+								modifier = Modifier
+									.fillMaxWidth()
+									.zIndex(if (isDraggingThis) 10f else 0f)
+									.graphicsLayer {
+										if (isDraggingThis) {
+											translationY = draggingOffsetY
+											scaleX = 1.02f
+											scaleY = 1.02f
+										}
+									},
+							) {
+								InlineChapterCard(
+									item = row.item,
+									visualEffectLevel = palette.effectLevel,
+									accent = accentColor,
+									onClick = {
+										if (!isReorderMode) onChapterClick(row.member, row.chapter)
+									},
+									onLongClick = {
+										if (!isReorderMode) onChapterPersonalClick(row.member, row.chapter, row.item)
+									},
+									onDownloadClick = { onChapterDownloadClick(row.member, row.chapter) },
+									onManageClick = { showSources = true },
+									onPersonalClick = { onChapterPersonalClick(row.member, row.chapter, row.item) },
+									onNoteClick = { noteChapter = row.item },
+									hazeState = hazeState,
+									titleOverride = stringResource(R.string.chapter_number, row.sequentialNumber.toString()),
+									subtitleOverride = row.member.member.displayTitle,
+									trailingDragHandle = if (isReorderMode) {
+										{
+											Box(
+												modifier = Modifier
+													.size(44.dp)
+													.pointerInput(row.key) {
+														detectDragGestures(
+															onDragStart = {
+																draggingKey = row.key
+																draggingOffsetY = 0f
+															},
+															onDragEnd = {
+																draggingKey = null
+																draggingOffsetY = 0f
+															},
+															onDragCancel = {
+																draggingKey = null
+																draggingOffsetY = 0f
+															},
+															onDrag = { change, dragAmount ->
+																change.consume()
+																draggingOffsetY += dragAmount.y
+																val currentIdx = reorderDraft.indexOfFirst { it.key == row.key }
+																if (currentIdx >= 0) {
+																	val deltaPositions = (draggingOffsetY / estimatedRowHeightPx).toInt()
+																	if (deltaPositions != 0) {
+																		val targetIdx = (currentIdx + deltaPositions).coerceIn(0, reorderDraft.lastIndex)
+																		if (targetIdx != currentIdx) {
+																			val item = reorderDraft.removeAt(currentIdx)
+																			reorderDraft.add(targetIdx, item)
+																			draggingOffsetY -= (targetIdx - currentIdx) * estimatedRowHeightPx
+																		}
+																	}
+																}
+															},
+														)
+													},
+												contentAlignment = Alignment.Center,
+											) {
+												Icon(
+													painter = painterResource(R.drawable.ic_reorder_handle),
+													contentDescription = stringResource(R.string.library_group_drag_hint),
+													tint = accentColor,
+													modifier = Modifier.size(22.dp),
+												)
+											}
+										}
+									} else null,
+								)
+							}
+						}
+
+						if (visibleRows.isEmpty()) {
+							item(contentType = "chapters-empty") {
+								Column(
+									modifier = Modifier
+										.fillMaxWidth()
+										.padding(horizontal = SCREEN_PADDING, vertical = 14.dp),
+									horizontalAlignment = Alignment.CenterHorizontally,
+								) {
+									if (state.members.any { it.isLoading }) {
+										CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+									} else {
+										Text(
+											text = stringResource(
+												if (isFilterActive) R.string.chapters_empty_filtered
+												else R.string.library_group_no_chapters,
+											),
+											style = MaterialTheme.typography.bodyMedium,
+											color = scheme.onSurfaceVariant,
+										)
+										if (isFilterActive) {
+											TextButton(onClick = {
+												filterUnreadOnly = false
+												filterBookmarkedOnly = false
+												filterDownloadedOnly = false
+											}) {
+												Text(stringResource(R.string.reset_filter))
+											}
+										}
+									}
+								}
+							}
+						}
+					}
+
+					// Tracking section below the chapters (matching DetailsExpressiveScreen.kt ScrobblingSection)
+					if (state.tracking.isNotEmpty()) {
+						item(key = "tracking", contentType = "scrobbling") {
+							GroupTrackingSection(
+								tracking = state.tracking,
+								groupProgress = state.trackingProgress,
+								accent = accentColor,
+								onManage = onManageTracking,
+								onSync = onSyncTracking,
+								hazeState = hazeState,
+							)
+						}
+					}
+				}
+
+				item(contentType = "bottom-spacer") {
+					Spacer(Modifier.height(48.dp))
+				}
+			}
+
+			// Floating transparent top bar matching DetailsExpressiveActivity
+			Box(
+				modifier = Modifier
+					.align(Alignment.TopCenter)
+					.fillMaxWidth()
+					.background(statusBarBrush)
+					.statusBarsPadding()
+					.padding(horizontal = 4.dp, vertical = 4.dp),
+			) {
+				Row(
+					modifier = Modifier.fillMaxWidth(),
+					verticalAlignment = Alignment.CenterVertically,
+				) {
+					IconButton(onClick = onBack) {
+						Icon(
+							painter = painterResource(R.drawable.ic_arrow_back),
+							contentDescription = stringResource(androidx.appcompat.R.string.abc_action_bar_up_description),
+							tint = scheme.onSurface,
+						)
+					}
+					Spacer(Modifier.weight(1f))
+					Box {
+						IconButton(onClick = { topMenuExpanded = true }) {
+							Icon(
+								painter = painterResource(R.drawable.ic_more_vert),
+								contentDescription = stringResource(R.string.library_group_more_actions),
+								tint = scheme.onSurface,
+							)
+						}
+						DropdownMenu(
+							expanded = topMenuExpanded,
+							onDismissRequest = { topMenuExpanded = false },
+							tonalElevation = if (topMenuApplyStyle) 0.dp else 3.dp,
+							shadowElevation = if (topMenuApplyStyle && surfaceConfig.entireUi.isGlass) 2.dp else 3.dp,
+							containerColor = if (topMenuApplyStyle) {
+								surfaceConfig.detailsOverlayContainerColor(
+									baseColor = scheme.surfaceContainer,
+									darkTheme = topMenuDark,
+									accent = accentColor,
+									hasScrim = false,
+								)
+							} else {
+								scheme.surfaceContainer
+							},
+							border = if (topMenuApplyStyle) {
+								surfaceConfig.detailsOverlayBorder(darkTheme = topMenuDark, accent = accentColor)
+							} else null,
+						) {
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.library_group_tracking)) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_sync), null, Modifier.size(20.dp)) },
+								onClick = { topMenuExpanded = false; onManageTracking() },
+							)
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.library_group_placement)) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_heart_outline), null, Modifier.size(20.dp)) },
+								onClick = { topMenuExpanded = false; onManagePlacement() },
+							)
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.mark_as_read)) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_eye_check), null, Modifier.size(20.dp)) },
+								onClick = {
+									topMenuExpanded = false
+									onMarkChaptersRead(
+										baseUnifiedRows.map { it.member.member.mangaId to it.chapter.id },
+										true,
+									)
+								},
+							)
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.mark_as_unread)) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_eye_off), null, Modifier.size(20.dp)) },
+								onClick = {
+									topMenuExpanded = false
+									onMarkChaptersRead(
+										baseUnifiedRows.map { it.member.member.mangaId to it.chapter.id },
+										false,
+									)
+								},
+							)
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.download)) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_download), null, Modifier.size(20.dp)) },
+								onClick = {
+									topMenuExpanded = false
+									onDownloadAllChapters(baseUnifiedRows.map { it.member to it.chapter })
+								},
+							)
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.library_group_edit)) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_edit), null, Modifier.size(20.dp)) },
+								onClick = { topMenuExpanded = false; onEditGroup() },
+							)
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.details_notes)) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_export_notes), null, Modifier.size(20.dp)) },
+								onClick = { topMenuExpanded = false; onEditNote() },
+							)
+							HorizontalDivider()
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.library_group_members_section)) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_list), null, Modifier.size(20.dp)) },
+								onClick = { topMenuExpanded = false; onOpenMembersDialog() },
+							)
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.library_group_add_members)) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_add), null, Modifier.size(20.dp)) },
+								onClick = { topMenuExpanded = false; onAddMembers() },
+							)
+							DropdownMenuItem(
+								text = { Text(stringResource(R.string.library_group_delete), color = scheme.error) },
+								leadingIcon = { Icon(painterResource(R.drawable.ic_delete), null, Modifier.size(20.dp), tint = scheme.error) },
+								onClick = { topMenuExpanded = false; onDeleteGroup() },
+							)
 						}
 					}
 				}
 			}
 		}
-		if (showTimeline) {
-			items(
-				items = timelineRows,
-				key = { row -> "timeline_${row.member.member.mangaId}_${row.chapter.id}" },
-			) { row -> ReadingTimelineRow(row) { onChapterClick(row.member, row.chapter) } }
-		}
-		if (state.tracking.isNotEmpty()) {
-			item(key = "tracking") {
-				TrackingSection(
-					tracking = state.tracking,
-					groupProgress = state.trackingProgress,
-					onManage = onManageTracking,
-					onSync = onSyncTracking,
-				)
-			}
-		}
+	}
+
+	noteChapter?.let { chapter ->
+		ChapterPersonalNoteViewer(item = chapter, onDismiss = { noteChapter = null })
+	}
+
+	activeDialogMode?.let { mode ->
+		FrostedGroupChapterOptionsDialog(
+			mode = mode,
+			sortDescending = sortDescending,
+			unreadOnly = filterUnreadOnly,
+			bookmarkedOnly = filterBookmarkedOnly,
+			downloadedOnly = filterDownloadedOnly,
+			onSortChange = { sortDescending = it },
+			onUnreadChange = { filterUnreadOnly = it },
+			onBookmarkedChange = { filterBookmarkedOnly = it },
+			onDownloadedChange = { filterDownloadedOnly = it },
+			onDismiss = { activeDialogMode = null },
+		)
 	}
 
 	if (showSources) {
@@ -291,284 +933,189 @@ private fun GroupContent(
 }
 
 @Composable
-private fun GroupHeader(
-	group: LibraryGroup,
-	members: List<LibraryGroupDetailsMemberUi>,
-	onEditGroup: () -> Unit,
-	onManageMembers: () -> Unit,
-	onAddMembers: () -> Unit,
-	onContinueChapter: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
-	onManageTimeline: () -> Unit,
-	onManagePlacement: () -> Unit,
-	onManageTracking: () -> Unit,
-	onManageSources: () -> Unit,
-	onContinueReading: (() -> Unit)?,
-	onDeleteGroup: () -> Unit,
-) {
-	val context = LocalContext.current
-	var menuExpanded by remember { mutableStateOf(false) }
-
-	GroupGlassSurface(modifier = Modifier.fillMaxWidth(), radius = 26.dp) {
-		Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
-			GroupCover(group = group, modifier = Modifier.size(width = 120.dp, height = 168.dp))
-			Spacer(Modifier.width(16.dp))
-			Column(Modifier.weight(1f)) {
-				Row(verticalAlignment = Alignment.Top) {
-					Text(
-						text = group.title,
-						style = MaterialTheme.typography.headlineSmall,
-						fontWeight = FontWeight.SemiBold,
-						modifier = Modifier.weight(1f),
-					)
-					Box {
-						IconButton(onClick = { menuExpanded = true }) {
-							Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.library_group_more_actions))
-						}
-						DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
-							DropdownMenuItem(text = { Text(stringResource(R.string.library_group_edit)) }, onClick = { menuExpanded = false; onEditGroup() })
-							DropdownMenuItem(text = { Text(stringResource(R.string.library_group_manage_order)) }, onClick = { menuExpanded = false; onManageMembers() })
-							DropdownMenuItem(text = { Text(stringResource(R.string.library_group_tracking)) }, onClick = { menuExpanded = false; onManageTracking() })
-							DropdownMenuItem(text = { Text(stringResource(R.string.library_group_timeline)) }, onClick = { menuExpanded = false; onManageTimeline() })
-							DropdownMenuItem(text = { Text(stringResource(R.string.library_group_placement)) }, onClick = { menuExpanded = false; onManagePlacement() })
-							DropdownMenuItem(text = { Text(stringResource(R.string.library_group_source_entries)) }, onClick = { menuExpanded = false; onManageSources() })
-							HorizontalDivider()
-							DropdownMenuItem(text = { Text(stringResource(R.string.library_group_delete)) }, onClick = { menuExpanded = false; onDeleteGroup() })
-						}
-					}
-				}
-				group.alternativeTitle?.let {
-					Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-				}
-				Spacer(Modifier.height(8.dp))
-				group.author?.let { MetadataLine(stringResource(R.string.library_group_author), it) }
-				group.artist?.let { MetadataLine(stringResource(R.string.library_group_artist), it) }
-				Text(
-					text = context.resources.getQuantityString(R.plurals.library_group_members, members.size, members.size),
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.primary,
-				)
-			}
-		}
-		if (onContinueReading != null) {
-			Button(
-				onClick = onContinueReading,
-				modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-			) { Text(stringResource(R.string.library_group_continue_reading)) }
-			Spacer(Modifier.height(12.dp))
-		}
-		group.description?.takeIf { it.isNotBlank() }?.let { description ->
-			HorizontalDivider()
-			Text(
-				text = description,
-				style = MaterialTheme.typography.bodyMedium,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-				modifier = Modifier.padding(16.dp),
-			)
-		}
-	}
-}
-
-/**
- * Use Compose's Coil image loader inside Compose rather than waiting for a hosted View to attach.
- * Preserve the grid's source-aware cover requests and shared four-slot ordering.
- */
-@Composable
-private fun GroupCover(group: LibraryGroup, modifier: Modifier = Modifier) {
-	val context = LocalContext.current
-	val customCover = group.coverUrl?.takeIf(String::isNotBlank)
-	val shape = RoundedCornerShape(14.dp)
-	if (customCover != null) {
-		AsyncImage(
-			model = ImageRequest.Builder(context).data(customCover).build(),
-			contentDescription = group.title,
-			modifier = modifier.clip(shape),
-			contentScale = ContentScale.Crop,
-		)
-		return
-	}
-	val slots = collageCoverSlots(group.members)
-	if (slots.isEmpty()) {
-		Box(modifier = modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceVariant))
-		return
-	}
-	Column(modifier = modifier.clip(shape)) {
-		repeat(2) { row ->
-			Row(modifier = Modifier.weight(1f).fillMaxWidth()) {
-				repeat(2) { col ->
-					val member = slots[row * 2 + col]
-					AsyncImage(
-						model = ImageRequest.Builder(context)
-							.data(member.displayCoverUrl)
-							.mangaSourceExtra(MangaSource(member.source))
-							.build(),
-						contentDescription = member.displayTitle,
-						contentScale = ContentScale.Crop,
-						modifier = Modifier.weight(1f).fillMaxHeight(),
-					)
-				}
-			}
-		}
-	}
-}
-
-@Composable
-private fun GroupMemberRow(
-	member: LibraryGroupDetailsMemberUi,
-	onOpen: () -> Unit,
-) {
-	val context = LocalContext.current
-	val cover = member.manga.coverUrl?.takeIf { it.isNotBlank() } ?: member.member.displayCoverUrl
-	GroupGlassSurface(modifier = Modifier.fillMaxWidth(), radius = 20.dp, onClick = onOpen) {
-		Row(
-			modifier = Modifier.padding(12.dp),
-			verticalAlignment = Alignment.CenterVertically,
-		) {
-			AsyncImage(
-				model = ImageRequest.Builder(context).data(cover).mangaExtra(member.manga).build(),
-				contentDescription = member.manga.title,
-				modifier = Modifier.size(width = 56.dp, height = 76.dp).clip(RoundedCornerShape(8.dp)),
-				contentScale = ContentScale.Crop,
-			)
-			Spacer(Modifier.width(12.dp))
-			Column(Modifier.weight(1f)) {
-				Text(
-					text = member.member.displayTitle,
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.SemiBold,
-					maxLines = 2,
-					overflow = TextOverflow.Ellipsis,
-				)
-				Text(
-					text = member.manga.source.getTitle(context),
-					style = MaterialTheme.typography.bodySmall,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-					maxLines = 1,
-					overflow = TextOverflow.Ellipsis,
-				)
-			}
-			Icon(
-				painter = painterResource(R.drawable.ic_arrow_forward),
-				contentDescription = null,
-				tint = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
-		}
-	}
-}
-
-@Composable
-private fun GroupGlassSurface(
-	modifier: Modifier = Modifier,
-	radius: androidx.compose.ui.unit.Dp,
-	onClick: (() -> Unit)? = null,
-	content: @Composable ColumnScope.() -> Unit,
-) {
-	val palette = LocalMiyorareVisualPalette.current
-	val shape = RoundedCornerShape(radius)
-	val decorated = if (palette.isModern) {
-		modifier.miyorareSurface(palette = palette, shape = shape)
-	} else {
-		modifier
-	}
-	Surface(
-		modifier = if (onClick != null) decorated.clickable(onClick = onClick) else decorated,
-		shape = shape,
-		color = if (palette.isModern) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
-		contentColor = MaterialTheme.colorScheme.onSurface,
-		tonalElevation = 0.dp,
-	) {
-		Column(content = content)
-	}
-}
-
-@Composable
-private fun MetadataLine(label: String, value: String) {
-	Text(
-		text = "$label: $value",
-		style = MaterialTheme.typography.bodySmall,
-		color = MaterialTheme.colorScheme.onSurfaceVariant,
-		maxLines = 2,
-		overflow = TextOverflow.Ellipsis,
-	)
-}
-
-@Composable
-private fun TrackingSection(
+private fun GroupTrackingSection(
 	tracking: List<LibraryGroupTracking>,
 	groupProgress: Int,
+	accent: Color,
 	onManage: () -> Unit,
 	onSync: () -> Unit,
+	hazeState: HazeState,
 ) {
-	GroupGlassSurface(modifier = Modifier.fillMaxWidth(), radius = 24.dp) {
-		Column(Modifier.padding(16.dp)) {
-			Row(verticalAlignment = Alignment.CenterVertically) {
-				Text(
-					text = stringResource(R.string.library_group_tracking),
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.SemiBold,
-					modifier = Modifier.weight(1f),
-				)
-				TextButton(onClick = onManage) { Text(stringResource(R.string.library_group_tracking_manage)) }
-			}
-			Text(
-				text = stringResource(R.string.library_group_tracking_progress, groupProgress),
-				style = MaterialTheme.typography.bodySmall,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
-			)
-			if (tracking.isEmpty()) {
-				Spacer(Modifier.height(8.dp))
-				Text(
-					text = stringResource(R.string.library_group_tracking_empty),
-					style = MaterialTheme.typography.bodyMedium,
-					color = MaterialTheme.colorScheme.onSurfaceVariant,
-				)
+	val scheme = MaterialTheme.colorScheme
+	val applyGlass = shouldApplyDetailsPilotGlass()
+	SectionHeader(
+		title = stringResource(R.string.tracking),
+		action = stringResource(R.string.manage),
+		accent = accent,
+		onAction = onManage,
+	)
+	Column(
+		modifier = Modifier
+			.fillMaxWidth()
+			.padding(horizontal = SCREEN_PADDING),
+		verticalArrangement = Arrangement.spacedBy(10.dp),
+	) {
+		val linkedLabel = stringResource(R.string.library_group_tracking_linked)
+		tracking.forEach { item ->
+			val statusLabel = item.status?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() }
+			val chapterLabel = stringResource(R.string.library_group_tracking_chapter, item.progress)
+			val ratingLabel = if (item.rating > 0f) {
+				"${((item.rating * 10f) * 10).toInt() / 10f}/10"
+			} else null
+			val detail = listOfNotNull(statusLabel ?: linkedLabel, chapterLabel, ratingLabel).joinToString(" • ")
+			val shape = RoundedCornerShape(20.dp)
+			val mod = if (applyGlass) {
+				Modifier
+					.fillMaxWidth()
+					.detailsPilotGlassSurface(shape = shape, accent = accent, hazeState = hazeState)
 			} else {
-				val linkedLabel = stringResource(R.string.library_group_tracking_linked)
-				tracking.forEach { item ->
-					val statusLabel = item.status?.replace('_', ' ')?.lowercase()?.replaceFirstChar { it.uppercase() }
-					val chapterLabel = stringResource(R.string.library_group_tracking_chapter, item.progress)
-					val ratingLabel = if (item.rating > 0f) {
-						"${((item.rating * 10f) * 10).toInt() / 10f}/10"
-					} else null
-					val detail = listOfNotNull(statusLabel ?: linkedLabel, chapterLabel, ratingLabel).joinToString(" • ")
-					Spacer(Modifier.height(10.dp))
-					Row(verticalAlignment = Alignment.CenterVertically) {
-						Icon(painter = painterResource(item.service.iconResId), contentDescription = null, modifier = Modifier.size(24.dp))
-						Spacer(Modifier.width(10.dp))
-						Column(Modifier.weight(1f)) {
-							Text(item.targetTitle, style = MaterialTheme.typography.labelLarge)
-							Text(text = detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-						}
+				Modifier.fillMaxWidth()
+			}
+			Surface(
+				shape = shape,
+				color = if (applyGlass) Color.Transparent else scheme.surfaceContainerHigh,
+				modifier = mod,
+				onClick = onManage,
+			) {
+				Row(
+					modifier = Modifier
+						.padding(16.dp)
+						.height(IntrinsicSize.Min),
+					verticalAlignment = Alignment.CenterVertically,
+				) {
+					Icon(
+						painter = painterResource(item.service.iconResId),
+						contentDescription = null,
+						tint = Color.Unspecified,
+						modifier = Modifier.size(28.dp),
+					)
+					Spacer(Modifier.width(14.dp))
+					Column(Modifier.weight(1f)) {
+						Text(
+							text = item.targetTitle,
+							style = MaterialTheme.typography.titleSmall,
+							fontWeight = FontWeight.SemiBold,
+							color = scheme.onSurface,
+							maxLines = 2,
+							overflow = TextOverflow.Ellipsis,
+						)
+						Spacer(Modifier.height(2.dp))
+						Text(
+							text = detail,
+							style = MaterialTheme.typography.bodySmall,
+							color = scheme.onSurfaceVariant,
+						)
+						Text(
+							text = stringResource(R.string.library_group_tracking_progress, groupProgress),
+							style = MaterialTheme.typography.labelSmall,
+							color = accent,
+						)
 					}
 				}
+			}
+		}
+		OutlinedButton(onClick = onSync, modifier = Modifier.fillMaxWidth()) {
+			Text(stringResource(R.string.library_group_tracking_sync))
+		}
+	}
+	Spacer(Modifier.height(8.dp))
+}
+
+@Composable
+private fun FrostedGroupChapterOptionsDialog(
+	mode: GroupFilterDialogMode,
+	sortDescending: Boolean,
+	unreadOnly: Boolean,
+	bookmarkedOnly: Boolean,
+	downloadedOnly: Boolean,
+	onSortChange: (Boolean) -> Unit,
+	onUnreadChange: (Boolean) -> Unit,
+	onBookmarkedChange: (Boolean) -> Unit,
+	onDownloadedChange: (Boolean) -> Unit,
+	onDismiss: () -> Unit,
+) {
+	val scheme = MaterialTheme.colorScheme
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val darkTheme = scheme.background.luminanceIsLight().not()
+	val applyStyle = surfaceConfig.isDetailsStyleActive()
+	val shape = RoundedCornerShape(24.dp)
+	val containerColor = if (applyStyle) {
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = scheme.surfaceContainerHigh,
+			darkTheme = darkTheme,
+			accent = scheme.primary,
+			minSolidAlpha = 0.92f,
+			hasScrim = true,
+		)
+	} else {
+		scheme.surfaceContainerHigh
+	}
+	val border = if (applyStyle) {
+		surfaceConfig.detailsOverlayBorder(darkTheme = darkTheme, accent = scheme.primary)
+	} else null
+
+	Dialog(onDismissRequest = onDismiss) {
+		Surface(
+			shape = shape,
+			color = containerColor,
+			border = border,
+			modifier = Modifier.fillMaxWidth(),
+		) {
+			Column(Modifier.padding(20.dp)) {
+				Text(
+					text = stringResource(
+						if (mode == GroupFilterDialogMode.FILTER) R.string.chapter_options_filter
+						else R.string.chapter_options_sort,
+					),
+					style = MaterialTheme.typography.titleLarge,
+					fontWeight = FontWeight.SemiBold,
+					color = scheme.onSurface,
+				)
 				Spacer(Modifier.height(12.dp))
-				OutlinedButton(onClick = onSync) { Text(stringResource(R.string.library_group_tracking_sync)) }
+				if (mode == GroupFilterDialogMode.FILTER) {
+					FilterCheckRow(stringResource(R.string.unread), unreadOnly, onUnreadChange)
+					FilterCheckRow(stringResource(R.string.bookmarks), bookmarkedOnly, onBookmarkedChange)
+					FilterCheckRow(stringResource(R.string.downloaded), downloadedOnly, onDownloadedChange)
+				} else {
+					SortRadioRow(stringResource(R.string.chapter_options_ascending), !sortDescending) { onSortChange(false) }
+					SortRadioRow(stringResource(R.string.chapter_options_descending), sortDescending) { onSortChange(true) }
+				}
+				Spacer(Modifier.height(12.dp))
+				Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+					TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) }
+				}
 			}
 		}
 	}
 }
 
 @Composable
-private fun SectionHeader(title: String, summary: String) {
-	Column(modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp)) {
-		Text(text = title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-		Spacer(Modifier.height(2.dp))
-		Text(text = summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun FilterCheckRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.clickable { onChange(!checked) }
+			.padding(vertical = 4.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Checkbox(checked = checked, onCheckedChange = onChange)
+		Spacer(Modifier.width(8.dp))
+		Text(label, style = MaterialTheme.typography.bodyLarge)
 	}
 }
 
 @Composable
-private fun ReadingTimelineRow(row: ReadingTimelineRowUi, onClick: () -> Unit) {
-	val resources = LocalContext.current.resources
-	val chapterTitle = row.chapter.title?.takeIf { it.isNotBlank() } ?: row.chapter.getLocalizedTitle(resources)
-	GroupGlassSurface(modifier = Modifier.fillMaxWidth(), radius = 20.dp, onClick = onClick) {
-		Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-			Text(text = (row.position + 1).toString(), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(30.dp))
-			Column(Modifier.weight(1f)) {
-				Text(text = row.member.manga.title, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-				Spacer(Modifier.height(2.dp))
-				Text(text = chapterTitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-			}
-		}
+private fun SortRadioRow(label: String, selected: Boolean, onClick: () -> Unit) {
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.clickable(onClick = onClick)
+			.padding(vertical = 6.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		RadioButton(selected = selected, onClick = onClick)
+		Spacer(Modifier.width(8.dp))
+		Text(label, style = MaterialTheme.typography.bodyLarge)
 	}
 }
 
@@ -582,105 +1129,83 @@ private fun SourceEntriesSheet(
 	onOpenMember: (LibraryGroupDetailsMemberUi) -> Unit,
 	onChapterClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 ) {
+	val context = LocalContext.current
 	ModalBottomSheet(onDismissRequest = onDismiss) {
-		Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-			Text(text = stringResource(R.string.library_group_source_entries), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+		Column(
+			Modifier
+				.fillMaxWidth()
+				.padding(horizontal = 16.dp),
+		) {
+			Text(
+				text = stringResource(R.string.library_group_source_entries),
+				style = MaterialTheme.typography.headlineSmall,
+				fontWeight = FontWeight.SemiBold,
+			)
 			Spacer(Modifier.height(4.dp))
-			Text(text = stringResource(R.string.library_group_source_entries_summary), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+			Text(
+				text = stringResource(R.string.library_group_source_entries_summary),
+				style = MaterialTheme.typography.bodyMedium,
+				color = MaterialTheme.colorScheme.onSurfaceVariant,
+			)
 			Spacer(Modifier.height(12.dp))
 			LazyColumn(
-				modifier = Modifier.fillMaxWidth().heightIn(max = 620.dp),
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(max = 560.dp),
 				verticalArrangement = Arrangement.spacedBy(8.dp),
 				contentPadding = PaddingValues(bottom = 24.dp),
 			) {
 				members.forEach { member ->
 					val mangaId = member.member.mangaId
 					item(key = "source_$mangaId") {
-						MemberHeader(member, { onToggleMember(mangaId) }, { onRefreshMember(mangaId) }, { onOpenMember(member) })
-					}
-					if (member.isExpanded) {
-						when {
-							member.chapters.isNotEmpty() -> items(
-								items = member.chapters,
-								key = { chapter -> "source_chapter_${mangaId}_${chapter.id}" },
-							) { chapter -> ChapterRow(chapter) { onChapterClick(member, chapter) } }
-							member.isLoading -> item(key = "source_loading_$mangaId") {
-								MemberMessage(stringResource(R.string.library_group_loading_chapters), loading = true)
-							}
-							else -> item(key = "source_empty_$mangaId") {
-								MemberMessage(member.error?.takeIf { it.isNotBlank() } ?: stringResource(R.string.library_group_no_chapters), loading = false)
+						val cover = member.manga.coverUrl?.takeIf { it.isNotBlank() } ?: member.member.displayCoverUrl
+						Surface(
+							shape = RoundedCornerShape(18.dp),
+							color = MaterialTheme.colorScheme.surfaceContainer,
+							modifier = Modifier
+								.fillMaxWidth()
+								.clickable { onToggleMember(mangaId) },
+						) {
+							Row(
+								modifier = Modifier.padding(12.dp),
+								verticalAlignment = Alignment.CenterVertically,
+							) {
+								AsyncImage(
+									model = ImageRequest.Builder(context).data(cover).mangaExtra(member.manga).build(),
+									contentDescription = member.manga.title,
+									modifier = Modifier
+										.size(width = 52.dp, height = 72.dp)
+										.clip(RoundedCornerShape(8.dp)),
+									contentScale = ContentScale.Crop,
+								)
+								Spacer(Modifier.width(12.dp))
+								Column(Modifier.weight(1f)) {
+									Text(
+										member.manga.title,
+										style = MaterialTheme.typography.titleMedium,
+										fontWeight = FontWeight.SemiBold,
+										maxLines = 2,
+										overflow = TextOverflow.Ellipsis,
+									)
+									Text(
+										member.manga.source.getTitle(context),
+										style = MaterialTheme.typography.bodySmall,
+										color = MaterialTheme.colorScheme.onSurfaceVariant,
+										maxLines = 1,
+									)
+								}
+								IconButton(onClick = { onOpenMember(member) }) {
+									Icon(painterResource(R.drawable.ic_arrow_forward), stringResource(R.string.library_group_open_details))
+								}
+								IconButton(onClick = { onRefreshMember(mangaId) }, enabled = !member.isLoading) {
+									if (member.isLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+									else Icon(painterResource(R.drawable.ic_refresh), stringResource(R.string.library_group_refresh_chapters))
+								}
 							}
 						}
 					}
 				}
 			}
 		}
-	}
-}
-
-@Composable
-private fun MemberHeader(
-	member: LibraryGroupDetailsMemberUi,
-	onToggle: () -> Unit,
-	onRefresh: () -> Unit,
-	onOpen: () -> Unit,
-) {
-	val context = LocalContext.current
-	val chapterCount = member.chapters.size
-	val cover = member.manga.coverUrl?.takeIf { it.isNotBlank() } ?: member.member.displayCoverUrl
-	GroupGlassSurface(modifier = Modifier.fillMaxWidth(), radius = 22.dp, onClick = onToggle) {
-		Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-			AsyncImage(
-				model = ImageRequest.Builder(context).data(cover).mangaExtra(member.manga).build(),
-				contentDescription = member.manga.title,
-				modifier = Modifier.size(width = 58.dp, height = 80.dp),
-				contentScale = ContentScale.Crop,
-			)
-			Spacer(Modifier.width(12.dp))
-			Column(Modifier.weight(1f)) {
-				Text(member.manga.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-				Spacer(Modifier.height(4.dp))
-				Text(member.manga.source.getTitle(context), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-				if (chapterCount > 0) {
-					Text(context.resources.getQuantityString(R.plurals.library_group_chapters, chapterCount, chapterCount), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
-				}
-			}
-			IconButton(onClick = onOpen) { Icon(painterResource(R.drawable.ic_arrow_forward), contentDescription = stringResource(R.string.library_group_open_details)) }
-			IconButton(onClick = onRefresh, enabled = !member.isLoading) {
-				if (member.isLoading) CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-				else Icon(painterResource(R.drawable.ic_refresh), contentDescription = stringResource(R.string.library_group_refresh_chapters))
-			}
-			Icon(painter = painterResource(R.drawable.ic_expand_more), contentDescription = if (member.isExpanded) stringResource(R.string.collapse) else stringResource(R.string.expand), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-		}
-	}
-}
-
-@Composable
-private fun ChapterRow(chapter: MangaChapter, onClick: () -> Unit) {
-	val resources = LocalContext.current.resources
-	val title = chapter.title?.takeIf { it.isNotBlank() } ?: chapter.getLocalizedTitle(resources)
-	val meta = buildList {
-		chapter.branch?.takeIf { it.isNotBlank() }?.let(::add)
-		chapter.scanlator?.takeIf { it.isNotBlank() }?.let(::add)
-	}.joinToString(" • ")
-	Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 11.dp)) {
-		Text(text = title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-		if (meta.isNotEmpty()) {
-			Spacer(Modifier.height(3.dp))
-			Text(text = meta, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-		}
-		Spacer(Modifier.height(10.dp))
-		HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-	}
-}
-
-@Composable
-private fun MemberMessage(text: String, loading: Boolean) {
-	Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-		if (loading) {
-			CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-			Spacer(Modifier.width(10.dp))
-		}
-		Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 	}
 }

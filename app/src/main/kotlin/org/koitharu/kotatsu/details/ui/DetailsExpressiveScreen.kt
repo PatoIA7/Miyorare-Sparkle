@@ -1467,7 +1467,7 @@ private fun ChapterNoteCapsule(
 }
 
 @Composable
-private fun ExpressiveBackdrop(
+internal fun ExpressiveBackdrop(
 	url: String,
 	manga: Manga?,
 	imageLoader: ImageLoader,

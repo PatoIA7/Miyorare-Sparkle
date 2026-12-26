@@ -1020,6 +1020,8 @@ internal fun InlineChapterHeader(
 	estimatedTimeText: String? = null,
 	onPredictionClick: () -> Unit = {},
 	onSearchNotes: () -> Unit = {},
+	isReorderMode: Boolean = false,
+	onToggleReorder: (() -> Unit)? = null,
 ) {
 	val palette = LocalMiyorareVisualPalette.current
 	var moreExpanded by remember { mutableStateOf(false) }
@@ -1061,15 +1063,27 @@ internal fun InlineChapterHeader(
 				)
 			}
 			ChapterHeaderTitle(title, prediction, Modifier.weight(1f), estimatedTimeText, onPredictionClick)
-			Text(
-				text = stringResource(R.string.manage),
-				color = MaterialTheme.colorScheme.onSurface,
-				fontWeight = FontWeight.SemiBold,
-				maxLines = 1,
-				modifier = manageBackground
-					.clickable(onClick = onManage)
-					.padding(horizontal = 4.dp, vertical = 4.dp),
-			)
+			if (onToggleReorder != null) {
+				Text(
+					text = stringResource(if (isReorderMode) R.string.done else R.string.edit),
+					color = if (isReorderMode) accent else MaterialTheme.colorScheme.onSurface,
+					fontWeight = FontWeight.SemiBold,
+					maxLines = 1,
+					modifier = manageBackground
+						.clickable(onClick = onToggleReorder)
+						.padding(horizontal = 8.dp, vertical = 4.dp),
+				)
+			} else {
+				Text(
+					text = stringResource(R.string.manage),
+					color = MaterialTheme.colorScheme.onSurface,
+					fontWeight = FontWeight.SemiBold,
+					maxLines = 1,
+					modifier = manageBackground
+						.clickable(onClick = onManage)
+						.padding(horizontal = 4.dp, vertical = 4.dp),
+				)
+			}
 		}
 		if (!expanded) return@Column
 		if (palette.isModern) {
@@ -1317,6 +1331,9 @@ internal fun InlineChapterCard(
 	hasExhentaiPresence: Boolean = false,
 	isHighlighted: Boolean = false,
 	hazeState: HazeState? = null,
+	titleOverride: String? = null,
+	subtitleOverride: String? = null,
+	trailingDragHandle: (@Composable () -> Unit)? = null,
 ) {
 	val context = LocalContext.current
 	val palette = LocalMiyorareVisualPalette.current
@@ -1467,7 +1484,7 @@ internal fun InlineChapterCard(
 			Column(modifier = Modifier.weight(1f)) {
 				Row(verticalAlignment = Alignment.CenterVertically) {
 					PanningChapterTitle(
-						text = item.getTitle(context.resources),
+						text = titleOverride ?: item.getTitle(context.resources),
 						style = MaterialTheme.typography.bodyMedium,
 						fontWeight = when {
 							item.isCurrent -> FontWeight.Bold
@@ -1478,7 +1495,7 @@ internal fun InlineChapterCard(
 						canAnimate = canAnimateTitle,
 						modifier = Modifier.weight(1f, fill = false),
 					)
-					if (item.isNew && item.isUnread) {
+					if (item.isNew && item.isUnread && trailingDragHandle == null) {
 						Spacer(Modifier.width(6.dp))
 						Icon(
 							painter = painterResource(R.drawable.ic_new),
@@ -1488,7 +1505,8 @@ internal fun InlineChapterCard(
 						)
 					}
 				}
-				item.getDescription(context.resources).takeIf { it.isNotBlank() }?.let { description ->
+				val resolvedSubtitle = subtitleOverride ?: item.getDescription(context.resources)
+				resolvedSubtitle.takeIf { it.isNotBlank() }?.let { description ->
 					Spacer(Modifier.height(if (palette.isModern) 2.dp else 3.dp))
 					Text(
 						text = description,
@@ -1500,7 +1518,9 @@ internal fun InlineChapterCard(
 				}
 			}
 
-			if (isSelectionMode) {
+			if (trailingDragHandle != null) {
+				trailingDragHandle()
+			} else if (isSelectionMode) {
 				Icon(
 					painter = painterResource(if (isSelected) R.drawable.ic_check else R.drawable.ic_select_group),
 					contentDescription = null,

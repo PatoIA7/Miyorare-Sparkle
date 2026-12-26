@@ -50,6 +50,8 @@ import org.koitharu.kotatsu.settings.compose.MiyorareTheme
 @AndroidEntryPoint
 class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBinding>() {
 
+	@javax.inject.Inject lateinit var coil: coil3.ImageLoader
+
 	private val viewModel by viewModels<LibraryGroupDetailsViewModel>()
 	private var activeEditDraft: EditGroupDraft? = null
 	private var resumeTrackingSetupAfterSettings = false
@@ -87,19 +89,35 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 				Box(Modifier.fillMaxSize().navigationBarsPadding()) {
 					LibraryGroupDetailsScreen(
 						state = state,
+						imageLoader = coil,
+						onBack = { requireActivity().onBackPressedDispatcher.onBackPressed() },
 						onRetry = viewModel::reload,
 						onToggleMember = viewModel::toggleMember,
 						onRefreshMember = viewModel::refreshMember,
 						onOpenMember = { member -> router.openDetails(member.manga) },
 						onChapterClick = ::openChapter,
+						onChapterDownloadClick = { member, chapter -> downloadTargets(listOf(member to chapter)) },
+						onChapterPersonalClick = ::openChapterPersonalEditor,
+						onCoverClick = ::openCoverPickerDialog,
 						onEditGroup = ::openEditGroup,
-						onManageMembers = ::openMemberManager,
+						onEditNote = ::openGroupNoteEditor,
+						onOpenMembersDialog = ::openMembersDialog,
 						onAddMembers = ::openAddMembers,
 						onContinueChapter = ::openContinueChapter,
-						onManageTimeline = ::openTimelineEditor,
 						onManagePlacement = ::openCategoryPlacement,
 						onManageTracking = ::openTrackingManager,
 						onSyncTracking = ::syncTrackingProgress,
+						onMarkChaptersRead = { targets, isRead ->
+							viewModel.setChaptersReadState(targets, isRead)
+						},
+						onDownloadAllChapters = ::downloadTargets,
+						onSaveUnifiedOrder = { ordered ->
+							viewLifecycleOwner.lifecycleScope.launch {
+								runCatching { viewModel.saveUnifiedOrder(ordered) }
+									.onSuccess { showMessage(R.string.library_group_timeline_saved) }
+									.onFailure { showMessage(R.string.library_group_timeline_error) }
+							}
+						},
 						onDeleteGroup = ::confirmDeleteGroup,
 					)
 				}
@@ -650,6 +668,142 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 			}
 		}
 		dialog.show()
+	}
+
+	private fun openCoverPickerDialog() {
+		val group = viewModel.state.value.group ?: return
+		val hasCustom = !group.coverUrl.isNullOrBlank()
+		if (!hasCustom) {
+			openLocalCoverPicker()
+			return
+		}
+		val options = arrayOf(
+			getString(R.string.library_group_pick_cover),
+			getString(R.string.reset),
+		)
+		MaterialAlertDialogBuilder(requireContext())
+			.setTitle(R.string.library_group_pick_cover)
+			.setItems(options) { _, which ->
+				when (which) {
+					0 -> openLocalCoverPicker()
+					1 -> viewLifecycleOwner.lifecycleScope.launch {
+						runCatching { viewModel.clearCustomCover() }
+							.onSuccess { showMessage(R.string.library_group_cover_updated) }
+							.onFailure { showMessage(R.string.library_group_cover_error) }
+					}
+				}
+			}
+			.setNegativeButton(android.R.string.cancel, null)
+			.show()
+	}
+
+	private fun openGroupNoteEditor() {
+		val input = TextInputEditText(requireContext()).apply {
+			applyNormalInputColors()
+			setText(viewModel.state.value.note.orEmpty())
+			hint = getString(R.string.details_notes)
+			minLines = 3
+		}
+		val padding = (20 * resources.displayMetrics.density).toInt()
+		val container = android.widget.FrameLayout(requireContext()).apply {
+			setPadding(padding, padding / 2, padding, 0)
+			addView(input)
+		}
+		MaterialAlertDialogBuilder(requireContext())
+			.setTitle(R.string.details_notes)
+			.setView(container)
+			.setNegativeButton(android.R.string.cancel, null)
+			.setPositiveButton(android.R.string.ok) { _, _ ->
+				viewModel.saveGroupNote(input.text?.toString())
+			}
+			.show()
+	}
+
+	private fun openChapterPersonalEditor(
+		member: LibraryGroupDetailsMemberUi,
+		chapter: MangaChapter,
+		item: org.koitharu.kotatsu.details.ui.model.ChapterListItem,
+	) {
+		val context = requireContext()
+		val padding = (20 * resources.displayMetrics.density).toInt()
+		val ratings = arrayOf(getString(R.string.chapter_personal_unrated)) + (1..10).map { "$it ★" }
+		var selectedRating = item.personalMetadata.rating ?: 0
+		val ratingSpinner = android.widget.Spinner(context).apply {
+			adapter = android.widget.ArrayAdapter(context, android.R.layout.simple_spinner_dropdown_item, ratings)
+			setSelection(selectedRating.coerceIn(0, 10))
+			onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+				override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+					selectedRating = position
+				}
+				override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+			}
+		}
+		val noteInput = TextInputEditText(context).apply {
+			applyNormalInputColors()
+			setText(item.personalMetadata.note.orEmpty())
+			hint = getString(R.string.details_notes)
+			minLines = 2
+		}
+		val layout = android.widget.LinearLayout(context).apply {
+			orientation = android.widget.LinearLayout.VERTICAL
+			setPadding(padding, padding / 2, padding, 0)
+			addView(ratingSpinner)
+			addView(noteInput)
+		}
+		MaterialAlertDialogBuilder(context)
+			.setTitle(chapter.title?.takeIf { it.isNotBlank() } ?: member.member.displayTitle)
+			.setView(layout)
+			.setNegativeButton(android.R.string.cancel, null)
+			.setPositiveButton(android.R.string.ok) { _, _ ->
+				viewLifecycleOwner.lifecycleScope.launch {
+					runCatching {
+						viewModel.saveChapterPersonal(
+							member = member,
+							chapter = chapter,
+							rating = selectedRating.takeIf { it > 0 },
+							note = noteInput.text?.toString(),
+						)
+					}.onFailure { showMessage(R.string.library_group_error) }
+				}
+			}
+			.show()
+	}
+
+	private fun openMembersDialog() {
+		val group = viewModel.state.value.group ?: return
+		val members = viewModel.state.value.members
+		if (members.isEmpty()) return
+		val labels = members.map { it.member.displayTitle }.toTypedArray()
+		MaterialAlertDialogBuilder(requireContext())
+			.setTitle(R.string.library_group_members_section)
+			.setItems(labels) { _, which ->
+				val selected = members[which]
+				MaterialAlertDialogBuilder(requireContext())
+					.setTitle(selected.member.displayTitle)
+					.setItems(
+						arrayOf(
+							getString(R.string.library_group_open_member),
+							getString(R.string.library_group_remove_member),
+						),
+					) { _, action ->
+						when (action) {
+							0 -> router.openDetails(selected.manga)
+							1 -> confirmRemoveGroupMember(group, LibraryGroupManageItem(selected.member, selected.manga))
+						}
+					}
+					.show()
+			}
+			.setNegativeButton(android.R.string.cancel, null)
+			.show()
+	}
+
+	private fun downloadTargets(targets: List<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>) {
+		if (targets.isEmpty()) return
+		viewLifecycleOwner.lifecycleScope.launch {
+			runCatching { viewModel.downloadChapters(targets) }
+				.onSuccess { showMessage(R.string.download_started) }
+				.onFailure { showMessage(R.string.library_group_error) }
+		}
 	}
 
 	private fun showMessage(message: Int) {

@@ -159,26 +159,13 @@ class FavouritesActivity : FragmentContainerActivity(FavouritesListFragment::cla
 	}
 
 	private fun configureModernLibraryGroupChrome() {
+		appBar.visibility = View.GONE
 		val palette = miyorareViewPaletteFromPreferences(privateFavourites = isPrivateMode) ?: return
 		window.decorView.background = MiyorareHeaderShapeDrawable(
 			palette = palette,
 			variant = MiyorareHeaderShapeDrawable.Variant.APP_BACKGROUND,
 			density = resources.displayMetrics.density,
 		)
-		appBar.setBackgroundColor(Color.TRANSPARENT)
-		appBar.elevation = 0f
-		findViewById<CollapsingToolbarLayout>(R.id.collapsingToolbarLayout)?.apply {
-			setBackgroundColor(Color.TRANSPARENT)
-			setContentScrimColor(Color.TRANSPARENT)
-			setStatusBarScrimColor(Color.TRANSPARENT)
-			setCollapsedTitleTextColor(palette.onSurface)
-			setExpandedTitleColor(palette.onSurface)
-		}
-		findViewById<MaterialToolbar>(R.id.toolbar)?.apply {
-			setBackgroundColor(Color.TRANSPARENT)
-			setTitleTextColor(palette.onSurface)
-			navigationIcon?.setTint(palette.onSurface)
-		}
 	}
 
 	private fun installPrivateBackConfirmation() {

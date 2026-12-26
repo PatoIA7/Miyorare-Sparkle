@@ -18,18 +18,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.backup.local.domain.CustomCoverCodec
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.history.data.HistoryEntity
 import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.model.withOverride
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.MangaIntent
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
+import org.koitharu.kotatsu.details.data.ChapterPersonalKey
+import org.koitharu.kotatsu.details.data.ChapterPersonalMetadata
+import org.koitharu.kotatsu.details.data.ChapterPersonalRepository
+import org.koitharu.kotatsu.details.data.ChapterProgressRepository
+import org.koitharu.kotatsu.details.data.MangaNotesRepository
 import org.koitharu.kotatsu.details.domain.DetailsLoadUseCase
+import org.koitharu.kotatsu.details.ui.resolveChapterPersonalKey
+import org.koitharu.kotatsu.download.ui.worker.DownloadTask
+import org.koitharu.kotatsu.download.ui.worker.DownloadWorker
 import org.koitharu.kotatsu.favourites.data.EXTRA_FAVOURITE_SPACE
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
-import org.koitharu.kotatsu.details.ui.resolveChapterPersonalKey
-import org.koitharu.kotatsu.details.data.ChapterProgressRepository
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroupAddResult
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroup
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroupMember
@@ -64,6 +71,11 @@ data class LibraryGroupDetailsState(
 	val tracking: List<LibraryGroupTracking> = emptyList(),
 	val trackingProgress: Int = 0,
 	val continuePosition: Int = 0,
+	val note: String? = null,
+	val personalMetadataByMember: Map<Long, Map<ChapterPersonalKey, ChapterPersonalMetadata>> = emptyMap(),
+	val readOverridesByMember: Map<Long, Map<Long, Boolean>> = emptyMap(),
+	val historyByMember: Map<Long, HistoryEntity> = emptyMap(),
+	val bookmarkedKeys: Set<Pair<Long, Long>> = emptySet(),
 	val isLoading: Boolean = true,
 	val error: String? = null,
 )
@@ -75,6 +87,11 @@ private data class LibraryGroupReloadData(
 	val tracking: List<LibraryGroupTracking>,
 	val progress: Int,
 	val continuePosition: Int,
+	val note: String?,
+	val personalMetadataByMember: Map<Long, Map<ChapterPersonalKey, ChapterPersonalMetadata>>,
+	val readOverridesByMember: Map<Long, Map<Long, Boolean>>,
+	val historyByMember: Map<Long, HistoryEntity>,
+	val bookmarkedKeys: Set<Pair<Long, Long>>,
 )
 
 @HiltViewModel
@@ -88,6 +105,10 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 	private val database: MangaDatabase,
 	private val trackingRepository: LibraryGroupTrackingRepository,
 	private val chapterProgressRepository: ChapterProgressRepository,
+	private val mangaNotesRepository: MangaNotesRepository,
+	private val chapterPersonalRepository: ChapterPersonalRepository,
+	private val settings: AppSettings,
+	private val downloadScheduler: DownloadWorker.Scheduler,
 ) : ViewModel() {
 
 	val groupId: Long = savedStateHandle[FavouritesActivity.EXTRA_LIBRARY_GROUP_ID] ?: 0L
@@ -113,9 +134,22 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 			try {
 				val tracking = calculateTrackingProgress(snapshot.timeline)
 				val reading = calculateContinuePosition(snapshot.timeline)
+				val historyByMember = loadHistories(snapshot.members.map { it.member.mangaId })
+				val readOverridesByMember = snapshot.members.associate { member ->
+					member.member.mangaId to settings.getChapterReadOverrides(member.member.mangaId)
+				}
+				val personalByMember = loadPersonalMetadata(snapshot.members.map { it.member.mangaId })
+				val bookmarkedKeys = loadBookmarkedKeys(snapshot.members.map { it.member.mangaId })
 				_state.update { current ->
 					if (current.group?.id != snapshot.group.id || current.timeline != snapshot.timeline) current
-					else current.copy(trackingProgress = tracking, continuePosition = reading)
+					else current.copy(
+						trackingProgress = tracking,
+						continuePosition = reading,
+						historyByMember = historyByMember,
+						readOverridesByMember = readOverridesByMember,
+						personalMetadataByMember = personalByMember,
+						bookmarkedKeys = bookmarkedKeys,
+					)
 				}
 			} catch (cancelled: CancellationException) {
 				throw cancelled
@@ -146,6 +180,7 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 				}
 				require(members.size >= 2) { "Library group no longer has enough members" }
 				val timeline = groupsRepository.getTimeline(groupId, favouriteSpace)
+				val memberIds = members.map { it.member.mangaId }
 				LibraryGroupReloadData(
 					group = group,
 					members = members,
@@ -153,6 +188,11 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 					tracking = trackingRepository.get(groupId),
 					progress = calculateTrackingProgress(timeline),
 					continuePosition = calculateContinuePosition(timeline),
+					note = mangaNotesRepository.get(groupCoverStorageId(groupId)),
+					personalMetadataByMember = loadPersonalMetadata(memberIds),
+					readOverridesByMember = memberIds.associateWith { settings.getChapterReadOverrides(it) },
+					historyByMember = loadHistories(memberIds),
+					bookmarkedKeys = loadBookmarkedKeys(memberIds),
 				)
 			}.onSuccess { data ->
 				val firstId = data.members.first().member.mangaId
@@ -163,9 +203,17 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 					tracking = data.tracking,
 					trackingProgress = data.progress,
 					continuePosition = data.continuePosition,
+					note = data.note,
+					personalMetadataByMember = data.personalMetadataByMember,
+					readOverridesByMember = data.readOverridesByMember,
+					historyByMember = data.historyByMember,
+					bookmarkedKeys = data.bookmarkedKeys,
 					isLoading = false,
 				)
-				if (data.members.first().chapters.isEmpty()) loadMember(firstId, force = false)
+				// Automatically fetch chapters for any members that have none cached yet so the unified timeline is populated.
+				data.members.filter { it.chapters.isEmpty() }.forEach { member ->
+					loadMember(member.member.mangaId, force = false)
+				}
 			}.onFailure { error ->
 				_state.value = LibraryGroupDetailsState(
 					isLoading = false,
@@ -487,6 +535,120 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 				},
 			)
 		}
+	}
+
+	fun saveGroupNote(note: String?) {
+		val normalized = note?.trim()?.takeIf { it.isNotEmpty() }
+		mangaNotesRepository.set(groupCoverStorageId(groupId), normalized)
+		_state.update { it.copy(note = normalized) }
+	}
+
+	suspend fun saveChapterPersonal(
+		member: LibraryGroupDetailsMemberUi,
+		chapter: MangaChapter,
+		rating: Int?,
+		note: String?,
+	) = withContext(Dispatchers.Default) {
+		val key = resolveChapterPersonalKey(chapter, member.chapters)
+		chapterPersonalRepository.set(member.manga, key, rating, note)
+		val updatedMemberMap = chapterPersonalRepository.observe(member.member.mangaId).first()
+		_state.update { current ->
+			current.copy(
+				personalMetadataByMember = current.personalMetadataByMember + (member.member.mangaId to updatedMemberMap),
+			)
+		}
+	}
+
+	fun setChaptersReadState(targets: Collection<Pair<Long, Long>>, isRead: Boolean) {
+		if (targets.isEmpty()) return
+		val byManga = targets.groupBy({ it.first }, { it.second })
+		val updatedOverrides = _state.value.readOverridesByMember.toMutableMap()
+		byManga.forEach { (mangaId, chapterIds) ->
+			val existing = settings.getChapterReadOverrides(mangaId)
+			val next = existing + chapterIds.associateWith { isRead }
+			settings.setChapterReadOverrides(mangaId, next)
+			updatedOverrides[mangaId] = next
+		}
+		_state.update { it.copy(readOverridesByMember = updatedOverrides) }
+	}
+
+	suspend fun downloadChapters(targets: Collection<Pair<LibraryGroupDetailsMemberUi, MangaChapter>>) =
+		withContext(Dispatchers.Default) {
+			val grouped = targets
+				.filter { (_, chapter) -> chapter.source != org.koitharu.kotatsu.core.model.LocalMangaSource }
+				.groupBy({ it.first }, { it.second.id })
+			if (grouped.isEmpty()) return@withContext
+			val tasks = grouped.map { (member, chapterIds) ->
+				member.manga to DownloadTask(
+					mangaId = member.manga.id,
+					isPaused = false,
+					isSilent = false,
+					chaptersIds = chapterIds.distinct().toLongArray(),
+					destination = null,
+					format = null,
+					allowMeteredNetwork = settings.allowDownloadOnMeteredNetwork != org.koitharu.kotatsu.core.prefs.TriStateOption.DISABLED,
+					favouriteSpace = favouriteSpace,
+				)
+			}
+			downloadScheduler.schedule(tasks)
+		}
+
+	suspend fun saveUnifiedOrder(orderedEntries: List<Pair<Long, Long>>) = withContext(Dispatchers.Default) {
+		val orderedItems = orderedEntries.distinct().mapIndexed { index, (mangaId, chapterId) ->
+			LibraryGroupTimelineItem(
+				mangaId = mangaId,
+				chapterId = chapterId,
+				position = index,
+			)
+		}
+		groupsRepository.replaceTimeline(
+			groupId = groupId,
+			orderedItems = orderedItems,
+			space = favouriteSpace,
+		)
+		val progress = calculateTrackingProgress(orderedItems)
+		val reading = calculateContinuePosition(orderedItems)
+		_state.update { it.copy(timeline = orderedItems, trackingProgress = progress, continuePosition = reading) }
+	}
+
+	suspend fun clearCustomCover() = withContext(Dispatchers.Default) {
+		val group = requireNotNull(_state.value.group) { "Library group is no longer available" }
+		groupsRepository.updateGroup(group.id, group.title, null, favouriteSpace)
+		_state.update { current ->
+			current.copy(group = current.group?.copy(coverUrl = null))
+		}
+	}
+
+	private suspend fun loadPersonalMetadata(
+		memberIds: List<Long>,
+	): Map<Long, Map<ChapterPersonalKey, ChapterPersonalMetadata>> {
+		val result = HashMap<Long, Map<ChapterPersonalKey, ChapterPersonalMetadata>>(memberIds.size)
+		for (mangaId in memberIds) {
+			result[mangaId] = chapterPersonalRepository.observe(mangaId).first()
+		}
+		return result
+	}
+
+	private suspend fun loadHistories(memberIds: List<Long>): Map<Long, HistoryEntity> {
+		val result = HashMap<Long, HistoryEntity>(memberIds.size)
+		val dao = database.getHistoryDao()
+		for (mangaId in memberIds) {
+			dao.find(mangaId)?.takeIf { isGroupHistoryEligible(it, favouriteSpace) }?.let {
+				result[mangaId] = it
+			}
+		}
+		return result
+	}
+
+	private suspend fun loadBookmarkedKeys(memberIds: List<Long>): Set<Pair<Long, Long>> {
+		val result = HashSet<Pair<Long, Long>>()
+		val dao = database.getBookmarksDao()
+		for (mangaId in memberIds) {
+			dao.findAll(mangaId).forEach { entity ->
+				result += mangaId to entity.chapterId
+			}
+		}
+		return result
 	}
 
 	private fun groupCoverStorageId(id: Long): Long = Long.MIN_VALUE + id
