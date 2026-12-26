@@ -104,6 +104,14 @@ abstract class LibraryGroupsDao {
 	@Query("SELECT * FROM library_group_timeline WHERE group_id = :groupId ORDER BY position ASC, manga_id ASC, chapter_id ASC")
 	abstract suspend fun findTimeline(groupId: Long): List<LibraryGroupTimelineItemEntity>
 
+	@Query(
+		"SELECT t.* FROM library_group_timeline t " +
+			"INNER JOIN library_groups g ON g.group_id = t.group_id " +
+			"WHERE g.space = :space " +
+			"ORDER BY t.group_id ASC, t.position ASC, t.manga_id ASC, t.chapter_id ASC",
+	)
+	abstract fun observeTimelines(space: Int): Flow<List<LibraryGroupTimelineItemEntity>>
+
 	@Insert(onConflict = OnConflictStrategy.ABORT)
 	abstract suspend fun insertGroup(entity: LibraryGroupEntity): Long
 

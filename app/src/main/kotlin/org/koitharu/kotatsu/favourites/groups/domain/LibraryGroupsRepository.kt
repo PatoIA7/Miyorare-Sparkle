@@ -50,6 +50,8 @@ data class LibraryGroup(
 	val description: String? = null,
 	val metadataSource: Int? = null,
 	val metadataTargetId: Long? = null,
+	val autoCoverUrl: String? = null,
+	val autoCoverSource: String? = null,
 ) {
 	val memberIds: List<Long>
 		get() = members.map { it.mangaId }
@@ -77,15 +79,31 @@ class LibraryGroupsRepository @Inject constructor(
 		dao.observeGroups(space.dbValue),
 		dao.observeMemberDisplays(space.dbValue),
 		dao.observeCategories(space.dbValue),
-	) { groups, members, categories ->
+		dao.observeTimelines(space.dbValue),
+		chapterOverridesStore.overridesVersion,
+	) { groups, members, categories, timelines, _ ->
 		val membersByGroup = members.groupBy { it.groupId }
 		val categoriesByGroup = categories.groupBy { it.groupId }
+		val timelinesByGroup = timelines.groupBy { it.groupId }
 		groups.mapNotNull { group ->
 			val groupMembers = membersByGroup[group.groupId].orEmpty()
 			val categoryIds = categoriesByGroup[group.groupId]
 				.orEmpty()
 				.mapTo(LinkedHashSet()) { it.categoryId }
-			group.toDomain(groupMembers, categoryIds).takeIf { it.members.size >= 2 }
+			val memberById = groupMembers.associateBy { it.mangaId }
+			val excluded = chapterOverridesStore.getExcludedChapters(group.groupId, space.dbValue)
+			val firstVisibleMember = timelinesByGroup[group.groupId]
+				.orEmpty()
+				.firstOrNull { item ->
+					(item.mangaId to item.chapterId) !in excluded && item.mangaId in memberById
+				}
+				?.let { memberById[it.mangaId] }
+			group.toDomain(
+				members = groupMembers,
+				categoryIds = categoryIds,
+				autoCoverUrl = firstVisibleMember?.displayCoverUrl,
+				autoCoverSource = firstVisibleMember?.source,
+			).takeIf { it.members.size >= 2 }
 		}
 	}.distinctUntilChanged()
 
@@ -119,7 +137,20 @@ class LibraryGroupsRepository @Inject constructor(
 	): LibraryGroup? = db.withTransaction {
 		val group = dao.findGroup(groupId)?.takeIf { it.space == space.dbValue } ?: return@withTransaction null
 		val categoryIds = dao.findCategories(groupId).mapTo(LinkedHashSet()) { it.categoryId }
-		group.toDomain(dao.findMemberDisplays(groupId, space.dbValue), categoryIds).takeIf { it.members.size >= 2 }
+		val members = dao.findMemberDisplays(groupId, space.dbValue)
+		val memberById = members.associateBy { it.mangaId }
+		val excluded = chapterOverridesStore.getExcludedChapters(groupId, space.dbValue)
+		val firstVisibleMember = dao.findTimeline(groupId)
+			.firstOrNull { item ->
+				(item.mangaId to item.chapterId) !in excluded && item.mangaId in memberById
+			}
+			?.let { memberById[it.mangaId] }
+		group.toDomain(
+			members = members,
+			categoryIds = categoryIds,
+			autoCoverUrl = firstVisibleMember?.displayCoverUrl,
+			autoCoverSource = firstVisibleMember?.source,
+		).takeIf { it.members.size >= 2 }
 	}
 
 	suspend fun getTimeline(
@@ -454,6 +485,8 @@ class LibraryGroupsRepository @Inject constructor(
 	private fun LibraryGroupEntity.toDomain(
 		members: List<LibraryGroupMemberDisplay>,
 		categoryIds: Set<Long>,
+		autoCoverUrl: String? = null,
+		autoCoverSource: String? = null,
 	) = LibraryGroup(
 		id = groupId,
 		title = title,
@@ -478,6 +511,8 @@ class LibraryGroupsRepository @Inject constructor(
 		description = description,
 		metadataSource = metadataSource,
 		metadataTargetId = metadataTargetId,
+		autoCoverUrl = autoCoverUrl,
+		autoCoverSource = autoCoverSource,
 	)
 
 	private fun LibraryGroupTimelineItemEntity.toDomain() = LibraryGroupTimelineItem(

@@ -2,6 +2,7 @@ package org.koitharu.kotatsu.favourites.groups.ui
 
 import android.content.Intent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -20,10 +21,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
@@ -71,6 +75,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.zIndex
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -146,7 +151,9 @@ fun LibraryGroupDetailsScreen(
 	onChapterClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 	onChapterDownloadClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 	onChapterPersonalClick: (LibraryGroupDetailsMemberUi, MangaChapter, ChapterListItem) -> Unit,
-	onCoverClick: () -> Unit,
+	onSelectMemberCover: (String) -> Unit,
+	onPickCustomCover: () -> Unit,
+	onResetCover: () -> Unit,
 	onEditGroup: () -> Unit,
 	onEditNote: () -> Unit,
 	onOpenMembersDialog: () -> Unit,
@@ -178,7 +185,9 @@ fun LibraryGroupDetailsScreen(
 			onChapterClick = onChapterClick,
 			onChapterDownloadClick = onChapterDownloadClick,
 			onChapterPersonalClick = onChapterPersonalClick,
-			onCoverClick = onCoverClick,
+			onSelectMemberCover = onSelectMemberCover,
+			onPickCustomCover = onPickCustomCover,
+			onResetCover = onResetCover,
 			onEditGroup = onEditGroup,
 			onEditNote = onEditNote,
 			onOpenMembersDialog = onOpenMembersDialog,
@@ -236,7 +245,9 @@ private fun GroupExpressiveContent(
 	onChapterClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 	onChapterDownloadClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 	onChapterPersonalClick: (LibraryGroupDetailsMemberUi, MangaChapter, ChapterListItem) -> Unit,
-	onCoverClick: () -> Unit,
+	onSelectMemberCover: (String) -> Unit,
+	onPickCustomCover: () -> Unit,
+	onResetCover: () -> Unit,
 	onEditGroup: () -> Unit,
 	onEditNote: () -> Unit,
 	onOpenMembersDialog: () -> Unit,
@@ -302,6 +313,7 @@ private fun GroupExpressiveContent(
 	var filterDownloadedOnly by rememberSaveable(group.id) { mutableStateOf(false) }
 	var activeDialogMode by remember { mutableStateOf<GroupFilterDialogMode?>(null) }
 	var showSources by remember { mutableStateOf(false) }
+	var showCoverPickerDialog by remember(group.id) { mutableStateOf(false) }
 	var topMenuExpanded by remember { mutableStateOf(false) }
 	var noteChapter by remember(group.id) { mutableStateOf<ChapterListItem?>(null) }
 	var editingSubtitleRow by remember(group.id) { mutableStateOf<UnifiedGroupChapterRow?>(null) }
@@ -513,9 +525,9 @@ private fun GroupExpressiveContent(
 		)
 	}
 
-	val dummyActions = remember(onCoverClick) {
+	val dummyActions = remember(group.id) {
 		DetailsExpressiveActions(
-			onCoverClick = { onCoverClick() },
+			onCoverClick = { showCoverPickerDialog = true },
 			onTitleClick = {},
 			onSourceClick = {},
 			onLocalClick = {},
@@ -1153,6 +1165,29 @@ private fun GroupExpressiveContent(
 		)
 	}
 
+	if (showCoverPickerDialog) {
+		FrostedGroupCoverPickerDialog(
+			members = state.members,
+			activeCoverUrl = smartCoverUrl,
+			hasManualOverride = customCover != null,
+			accent = accentColor,
+			imageLoader = imageLoader,
+			onSelectMemberCover = { selectedUrl ->
+				showCoverPickerDialog = false
+				onSelectMemberCover(selectedUrl)
+			},
+			onPickCustomImage = {
+				showCoverPickerDialog = false
+				onPickCustomCover()
+			},
+			onResetAutomatic = {
+				showCoverPickerDialog = false
+				onResetCover()
+			},
+			onDismiss = { showCoverPickerDialog = false },
+		)
+	}
+
 	if (showSources) {
 		SourceEntriesSheet(
 			members = state.members,
@@ -1162,6 +1197,257 @@ private fun GroupExpressiveContent(
 			onOpenMember = onOpenMember,
 			onChapterClick = onChapterClick,
 		)
+	}
+}
+
+@Composable
+private fun FrostedGroupCoverPickerDialog(
+	members: List<LibraryGroupDetailsMemberUi>,
+	activeCoverUrl: String?,
+	hasManualOverride: Boolean,
+	accent: Color,
+	imageLoader: ImageLoader,
+	onSelectMemberCover: (String) -> Unit,
+	onPickCustomImage: () -> Unit,
+	onResetAutomatic: () -> Unit,
+	onDismiss: () -> Unit,
+) {
+	val context = LocalContext.current
+	val scheme = MaterialTheme.colorScheme
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val darkTheme = scheme.background.luminanceIsLight().not()
+	val applyStyle = surfaceConfig.isDetailsStyleActive()
+	val shape = RoundedCornerShape(24.dp)
+	val containerColor = if (applyStyle) {
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = scheme.surfaceContainerHigh,
+			darkTheme = darkTheme,
+			accent = accent,
+			minSolidAlpha = 0.92f,
+			hasScrim = true,
+		)
+	} else {
+		scheme.surfaceContainerHigh
+	}
+	val border = if (applyStyle) {
+		surfaceConfig.detailsOverlayBorder(darkTheme = darkTheme, accent = accent)
+	} else null
+
+	val memberCoverOptions = remember(members) {
+		members.mapNotNull { member ->
+			val url = member.manga.coverUrl?.takeIf { it.isNotBlank() }
+				?: member.member.displayCoverUrl?.takeIf { it.isNotBlank() }
+				?: return@mapNotNull null
+			member to url
+		}
+	}
+	var showMemberCovers by remember { mutableStateOf(false) }
+
+	Dialog(
+		onDismissRequest = onDismiss,
+		properties = DialogProperties(usePlatformDefaultWidth = false),
+	) {
+		Surface(
+			shape = shape,
+			color = containerColor,
+			border = border,
+			modifier = Modifier
+				.padding(horizontal = 24.dp)
+				.widthIn(min = 280.dp, max = 330.dp)
+				.fillMaxWidth(),
+		) {
+			Column(Modifier.padding(20.dp)) {
+				if (!showMemberCovers) {
+					Text(
+						text = stringResource(R.string.library_group_pick_cover),
+						style = MaterialTheme.typography.titleLarge,
+						fontWeight = FontWeight.SemiBold,
+						color = scheme.onSurface,
+					)
+					Spacer(Modifier.height(14.dp))
+					Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+						if (memberCoverOptions.isNotEmpty()) {
+							CoverPickerOptionRow(
+								iconRes = R.drawable.ic_book_page,
+								label = stringResource(R.string.library_group_cover_option_group_covers),
+								accent = accent,
+								trailingArrow = true,
+								onClick = { showMemberCovers = true },
+							)
+						}
+						CoverPickerOptionRow(
+							iconRes = R.drawable.ic_images,
+							label = stringResource(R.string.library_group_cover_option_custom_image),
+							accent = accent,
+							trailingArrow = false,
+							onClick = onPickCustomImage,
+						)
+						if (hasManualOverride) {
+							CoverPickerOptionRow(
+								iconRes = R.drawable.ic_refresh,
+								label = stringResource(R.string.library_group_cover_option_reset_auto),
+								accent = accent,
+								trailingArrow = false,
+								onClick = onResetAutomatic,
+							)
+						}
+					}
+					Spacer(Modifier.height(8.dp))
+					Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+						TextButton(onClick = onDismiss) {
+							Text(stringResource(android.R.string.cancel))
+						}
+					}
+				} else {
+					Row(
+						verticalAlignment = Alignment.CenterVertically,
+						modifier = Modifier.fillMaxWidth(),
+					) {
+						IconButton(
+							onClick = { showMemberCovers = false },
+							modifier = Modifier.size(32.dp),
+						) {
+							Icon(
+								painter = painterResource(R.drawable.ic_arrow_back),
+								contentDescription = stringResource(androidx.appcompat.R.string.abc_action_bar_up_description),
+								tint = scheme.onSurface,
+								modifier = Modifier.size(20.dp),
+							)
+						}
+						Spacer(Modifier.width(8.dp))
+						Text(
+							text = stringResource(R.string.library_group_cover_option_group_covers),
+							style = MaterialTheme.typography.titleMedium,
+							fontWeight = FontWeight.SemiBold,
+							color = scheme.onSurface,
+							maxLines = 1,
+							overflow = TextOverflow.Ellipsis,
+						)
+					}
+					Spacer(Modifier.height(14.dp))
+					LazyRow(
+						modifier = Modifier.fillMaxWidth(),
+						horizontalArrangement = Arrangement.spacedBy(10.dp),
+					) {
+						items(
+							items = memberCoverOptions,
+							key = { (member, _) -> member.member.mangaId },
+						) { (member, url) ->
+							val isActive = !activeCoverUrl.isNullOrBlank() && activeCoverUrl == url
+							val thumbShape = RoundedCornerShape(12.dp)
+							Column(
+								modifier = Modifier
+									.width(72.dp)
+									.clip(thumbShape)
+									.clickable { onSelectMemberCover(url) },
+								horizontalAlignment = Alignment.CenterHorizontally,
+							) {
+								Box(
+									modifier = Modifier
+										.size(width = 72.dp, height = 102.dp)
+										.clip(thumbShape)
+										.then(
+											if (isActive) {
+												Modifier.border(2.dp, accent, thumbShape)
+											} else {
+												Modifier
+											},
+										),
+								) {
+									AsyncImage(
+										model = ImageRequest.Builder(context)
+											.data(url)
+											.mangaExtra(member.manga)
+											.build(),
+										contentDescription = member.manga.title,
+										imageLoader = imageLoader,
+										contentScale = ContentScale.Crop,
+										modifier = Modifier.fillMaxSize(),
+									)
+									if (isActive) {
+										Box(
+											modifier = Modifier
+												.align(Alignment.TopEnd)
+												.padding(5.dp)
+												.size(20.dp)
+												.clip(CircleShape)
+												.background(accent),
+											contentAlignment = Alignment.Center,
+										) {
+											Icon(
+												painter = painterResource(R.drawable.ic_check),
+												contentDescription = null,
+												tint = if (accent.luminance() > 0.5f) Color.Black else Color.White,
+												modifier = Modifier.size(13.dp),
+											)
+										}
+									}
+								}
+								Spacer(Modifier.height(6.dp))
+								Text(
+									text = member.manga.title,
+									style = MaterialTheme.typography.labelSmall,
+									color = if (isActive) accent else scheme.onSurfaceVariant,
+									fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Normal,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+									modifier = Modifier.fillMaxWidth(),
+								)
+							}
+						}
+					}
+					Spacer(Modifier.height(10.dp))
+					Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+						TextButton(onClick = onDismiss) {
+							Text(stringResource(android.R.string.cancel))
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+@Composable
+private fun CoverPickerOptionRow(
+	iconRes: Int,
+	label: String,
+	accent: Color,
+	trailingArrow: Boolean,
+	onClick: () -> Unit,
+) {
+	val scheme = MaterialTheme.colorScheme
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.clip(RoundedCornerShape(14.dp))
+			.clickable(onClick = onClick)
+			.padding(horizontal = 12.dp, vertical = 12.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		Icon(
+			painter = painterResource(iconRes),
+			contentDescription = null,
+			tint = accent,
+			modifier = Modifier.size(20.dp),
+		)
+		Spacer(Modifier.width(12.dp))
+		Text(
+			text = label,
+			style = MaterialTheme.typography.bodyLarge,
+			color = scheme.onSurface,
+			maxLines = 1,
+			overflow = TextOverflow.Ellipsis,
+			modifier = Modifier.weight(1f),
+		)
+		if (trailingArrow) {
+			Icon(
+				painter = painterResource(R.drawable.ic_arrow_forward),
+				contentDescription = null,
+				tint = scheme.onSurfaceVariant,
+				modifier = Modifier.size(18.dp),
+			)
+		}
 	}
 }
 

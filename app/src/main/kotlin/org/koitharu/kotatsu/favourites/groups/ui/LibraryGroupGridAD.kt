@@ -47,10 +47,11 @@ internal fun libraryGroupGridAD(
 		val coverUrl = item.coverUrl
 		binding.imageViewCustom.isVisible = coverUrl != null
 		if (coverUrl != null) {
-			if (item.group.coverUrl != null || item.group.members.isEmpty()) {
+			val coverSource = item.coverSource
+			if (coverSource == null) {
 				binding.imageViewCustom.setImageAsync(coverUrl, manga = null)
 			} else {
-				binding.imageViewCustom.setImageAsync(coverUrl, item.fallbackCoverSource)
+				binding.imageViewCustom.setImageAsync(coverUrl, coverSource)
 			}
 		} else {
 			binding.imageViewCustom.disposeImage()

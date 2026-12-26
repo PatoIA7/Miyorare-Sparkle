@@ -1726,4 +1726,7 @@
     <string name="library_group_subtitle_hint">Subtitle</string>
     <string name="library_group_subtitle_scope_chapter">This chapter only</string>
     <string name="library_group_subtitle_scope_manga">All chapters from this manga</string>
+    <string name="library_group_cover_option_group_covers">Group covers</string>
+    <string name="library_group_cover_option_custom_image">Custom image</string>
+    <string name="library_group_cover_option_reset_auto">Reset to automatic</string>
 </resources>

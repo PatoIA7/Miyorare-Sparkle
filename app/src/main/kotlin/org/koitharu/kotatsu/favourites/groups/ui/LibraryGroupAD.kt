@@ -34,10 +34,11 @@ internal fun libraryGroupAD(
 			item.memberCount,
 		)
 		binding.imageViewCover.isVisible = true
-		if (item.group.coverUrl != null || item.group.members.isEmpty()) {
+		val coverSource = item.coverSource
+		if (coverSource == null) {
 			binding.imageViewCover.setImageAsync(item.coverUrl, manga = null)
 		} else {
-			binding.imageViewCover.setImageAsync(item.coverUrl, item.fallbackCoverSource)
+			binding.imageViewCover.setImageAsync(item.coverUrl, coverSource)
 		}
 		binding.imageViewPin.isVisible = item.isPinned
 		binding.badge.isVisible = false

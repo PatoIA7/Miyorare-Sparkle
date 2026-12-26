@@ -679,6 +679,16 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 		}
 	}
 
+	suspend fun setCoverUrl(coverUrl: String) = withContext(Dispatchers.Default) {
+		val group = requireNotNull(_state.value.group) { "Library group is no longer available" }
+		val normalized = coverUrl.trim().takeIf { it.isNotEmpty() }
+			?: error("Cover URL cannot be empty")
+		groupsRepository.updateGroup(group.id, group.title, normalized, favouriteSpace)
+		_state.update { current ->
+			current.copy(group = current.group?.copy(coverUrl = normalized))
+		}
+	}
+
 	suspend fun clearCustomCover() = withContext(Dispatchers.Default) {
 		val group = requireNotNull(_state.value.group) { "Library group is no longer available" }
 		groupsRepository.updateGroup(group.id, group.title, null, favouriteSpace)

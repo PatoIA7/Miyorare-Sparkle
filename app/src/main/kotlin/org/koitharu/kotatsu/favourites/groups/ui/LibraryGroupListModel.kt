@@ -19,10 +19,26 @@ interface LibraryGroupUiModel : ListModel {
 		get() = group.members.size
 
 	val coverUrl: String?
-		get() = group.coverUrl ?: group.members.firstOrNull()?.displayCoverUrl
+		get() = group.coverUrl?.takeIf { it.isNotBlank() }
+			?: group.autoCoverUrl?.takeIf { it.isNotBlank() }
+			?: group.members.firstOrNull()?.displayCoverUrl
+
+	val coverSource: MangaSource?
+		get() {
+			if (coverUrl == null) return null
+			val manual = group.coverUrl?.takeIf { it.isNotBlank() }
+			if (manual != null) {
+				return group.members.firstOrNull {
+					!it.displayCoverUrl.isNullOrBlank() && it.displayCoverUrl == manual
+				}?.let { resolveMangaSource(it.source) }
+			}
+			val autoSource = group.autoCoverSource
+			if (autoSource != null) return resolveMangaSource(autoSource)
+			return group.members.firstOrNull()?.let { resolveMangaSource(it.source) }
+		}
 
 	val fallbackCoverSource: MangaSource
-		get() = resolveMangaSource(group.members.first().source)
+		get() = resolveMangaSource(group.autoCoverSource ?: group.members.first().source)
 }
 
 data class LibraryGroupListModel(

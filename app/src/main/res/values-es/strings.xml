@@ -1783,4 +1783,7 @@
     <string name="library_group_subtitle_hint">Subtítulo</string>
     <string name="library_group_subtitle_scope_chapter">Solo este capítulo</string>
     <string name="library_group_subtitle_scope_manga">Todos los capítulos de este manga</string>
+    <string name="library_group_cover_option_group_covers">Portadas del grupo</string>
+    <string name="library_group_cover_option_custom_image">Imagen personalizada</string>
+    <string name="library_group_cover_option_reset_auto">Restablecer automática</string>
 </resources>

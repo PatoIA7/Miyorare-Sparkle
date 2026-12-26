@@ -110,7 +110,21 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 						onChapterPersonalClick = { member, chapter, item ->
 							editingPersonalTarget = Triple(member, chapter, item)
 						},
-						onCoverClick = ::openCoverPickerDialog,
+						onSelectMemberCover = { coverUrl ->
+							viewLifecycleOwner.lifecycleScope.launch {
+								runCatching { viewModel.setCoverUrl(coverUrl) }
+									.onSuccess { showMessage(R.string.library_group_cover_updated) }
+									.onFailure { showMessage(R.string.library_group_cover_error) }
+							}
+						},
+						onPickCustomCover = ::openLocalCoverPicker,
+						onResetCover = {
+							viewLifecycleOwner.lifecycleScope.launch {
+								runCatching { viewModel.clearCustomCover() }
+									.onSuccess { showMessage(R.string.library_group_cover_updated) }
+									.onFailure { showMessage(R.string.library_group_cover_error) }
+							}
+						},
 						onEditGroup = ::openEditGroup,
 						onEditNote = ::openGroupNoteEditor,
 						onOpenMembersDialog = ::openMembersDialog,
@@ -718,33 +732,6 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 			}
 		}
 		dialog.show()
-	}
-
-	private fun openCoverPickerDialog() {
-		val group = viewModel.state.value.group ?: return
-		val hasCustom = !group.coverUrl.isNullOrBlank()
-		if (!hasCustom) {
-			openLocalCoverPicker()
-			return
-		}
-		val options = arrayOf(
-			getString(R.string.library_group_pick_cover),
-			getString(R.string.reset),
-		)
-		MaterialAlertDialogBuilder(requireContext())
-			.setTitle(R.string.library_group_pick_cover)
-			.setItems(options) { _, which ->
-				when (which) {
-					0 -> openLocalCoverPicker()
-					1 -> viewLifecycleOwner.lifecycleScope.launch {
-						runCatching { viewModel.clearCustomCover() }
-							.onSuccess { showMessage(R.string.library_group_cover_updated) }
-							.onFailure { showMessage(R.string.library_group_cover_error) }
-					}
-				}
-			}
-			.setNegativeButton(android.R.string.cancel, null)
-			.show()
 	}
 
 	private fun openGroupNoteEditor() {
