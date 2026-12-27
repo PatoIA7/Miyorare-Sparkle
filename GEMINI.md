@@ -14,3 +14,4 @@
 ## Surface Style & AMOLED Baseline
 - **Mandatory Visual Foundation:** Every new screen, dialog, bottom sheet, floating window, overlay, menu, card, or custom button **must** inherit the user's active **Surface Style** (`Solid`, `Liquid Glass`, or `Luminous Glass`) from `AppSettings` using the app's existing glass/surface helpers—never plain opaque Material 3 defaults.
 - **AMOLED Contrast:** Ensure high contrast for all secondary text, links, arrows (`->`), and icons on `#000000` backgrounds without bright outlines.
+- **AMOLED Text Contrast Rule:** On AMOLED dark backgrounds (`#000000` / `#121212`), always specify explicit high-contrast text colors (`MaterialTheme.colorScheme.onSurface` or `onSurface.copy(alpha = 0.78f)`) for `Text`, `TextButton`, and selected `FilterChip` labels. Never rely on default unstyled `TextButton` or dark `primary` colors that blend into dark surfaces.

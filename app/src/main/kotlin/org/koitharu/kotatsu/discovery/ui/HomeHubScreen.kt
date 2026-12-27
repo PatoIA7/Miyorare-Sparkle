@@ -641,7 +641,7 @@ private fun ProfileHubHeader(
 					text = titleText,
 					style = MaterialTheme.typography.labelMedium,
 					fontWeight = FontWeight.SemiBold,
-					color = cs.primary,
+					color = cs.onSurface,
 					modifier = Modifier
 						.hubSurface(
 							shape = RoundedCornerShape(50),
@@ -654,7 +654,9 @@ private fun ProfileHubHeader(
 			// Level + XP progress bar
 			Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
 				Row(
-					modifier = Modifier.fillMaxWidth(),
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(horizontal = 2.dp),
 					horizontalArrangement = Arrangement.SpaceBetween,
 					verticalAlignment = Alignment.CenterVertically,
 				) {
@@ -663,6 +665,7 @@ private fun ProfileHubHeader(
 						style = MaterialTheme.typography.labelMedium,
 						fontWeight = FontWeight.Bold,
 						color = cs.onSurface,
+						maxLines = 1,
 					)
 					val xpLabel = progress.xpForNextLevel?.let { next ->
 						"${progress.xpIntoLevel} / $next XP"
@@ -670,7 +673,8 @@ private fun ProfileHubHeader(
 					Text(
 						text = xpLabel,
 						style = MaterialTheme.typography.labelSmall,
-						color = cs.onSurfaceVariant,
+						color = cs.onSurface.copy(alpha = 0.78f),
+						maxLines = 1,
 					)
 				}
 				LinearProgressIndicator(
@@ -751,8 +755,8 @@ private fun HomeSummarySubTabs(
 						if (isSelected) {
 							Modifier
 								.clip(shape)
-								.background(cs.primary.copy(alpha = 0.22f), shape)
-								.border(1.dp, cs.primary.copy(alpha = 0.55f), shape)
+								.background(cs.primary.copy(alpha = 0.24f), shape)
+								.border(1.dp, cs.primary.copy(alpha = 0.6f), shape)
 						} else {
 							Modifier.hubSurface(shape = shape)
 						},
@@ -765,7 +769,7 @@ private fun HomeSummarySubTabs(
 					text = tab.label,
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-					color = if (isSelected) cs.primary else cs.onSurfaceVariant,
+					color = if (isSelected) cs.onSurface else cs.onSurface.copy(alpha = 0.78f),
 					maxLines = 1,
 				)
 			}
@@ -795,9 +799,9 @@ private fun ShowcasePlaceholder(
 			verticalArrangement = Arrangement.spacedBy(10.dp),
 		) {
 			Icon(
-				painter = painterResource(R.drawable.ic_favourites_selector),
+				painter = painterResource(R.drawable.ic_trophy),
 				contentDescription = null,
-				tint = cs.primary,
+				tint = cs.onSurface,
 				modifier = Modifier.size(36.dp),
 			)
 			Text(
@@ -938,7 +942,7 @@ private fun EditLocalProfileSheet(
 				}
 				if (!profile.bannerUri.isNullOrBlank()) {
 					TextButton(onClick = { onPickBanner(null) }) {
-						Text("Remove banner")
+						Text("Remove banner", color = cs.onSurface)
 					}
 				}
 			}
@@ -989,11 +993,11 @@ private fun EditLocalProfileSheet(
 							)
 						},
 					) {
-						Text("Change avatar")
+						Text("Change avatar", color = cs.onSurface)
 					}
 					if (!profile.avatarUri.isNullOrBlank()) {
 						TextButton(onClick = { onPickAvatar(null) }) {
-							Text("Remove avatar")
+							Text("Remove avatar", color = cs.onSurface)
 						}
 					}
 				}
@@ -1019,7 +1023,7 @@ private fun EditLocalProfileSheet(
 					onClick = onDismiss,
 					modifier = Modifier.heightIn(min = 48.dp),
 				) {
-					Text("Cancel")
+					Text("Cancel", color = cs.onSurface.copy(alpha = 0.78f))
 				}
 				Spacer(modifier = Modifier.width(8.dp))
 				Button(
