@@ -43,6 +43,7 @@ data class ShowcaseWorkItem(
 	val authors: List<String>,
 	val isPinned: Boolean,
 	val autoTag: String,
+	val readingTimeMs: Long = 0L,
 ) {
 	val chapterLabel: String?
 		get() = when {
@@ -50,6 +51,9 @@ data class ShowcaseWorkItem(
 			format == ShowcaseFormat.NOVEL -> "Ch. $chapterCount"
 			else -> "Ch. $chapterCount"
 		}
+
+	val readingTimeLabel: String?
+		get() = formatShowcaseReadingTime(readingTimeMs)
 }
 
 data class ShowcaseAuthorItem(
@@ -58,9 +62,26 @@ data class ShowcaseAuthorItem(
 	val workCount: Int,
 	val averageRatingOutOf10: Float?,
 	val isPinned: Boolean,
+	val totalReadingTimeMs: Long = 0L,
 ) {
 	val initial: String
 		get() = name.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
+
+	val readingTimeLabel: String?
+		get() = formatShowcaseReadingTime(totalReadingTimeMs)
+}
+
+fun formatShowcaseReadingTime(durationMs: Long): String? {
+	if (durationMs <= 0L) return null
+	val totalMinutes = durationMs / 60_000L
+	if (totalMinutes < 1L) return "< 1m"
+	val hours = totalMinutes / 60L
+	val minutes = totalMinutes % 60L
+	return when {
+		hours <= 0L -> "${minutes}m"
+		minutes == 0L -> "${hours}h"
+		else -> "${hours}h ${minutes}m"
+	}
 }
 
 data class PodiumSlotOverride(
@@ -87,6 +108,9 @@ data class ShowcaseOverrides(
 		ShowcaseFormat.NOVEL -> mangaId in pinnedNovelIds
 		ShowcaseFormat.DOUJIN_ONESHOT -> mangaId in pinnedDoujinIds
 	}
+
+	fun isPinnedAny(mangaId: Long): Boolean =
+		mangaId in pinnedMangaIds || mangaId in pinnedNovelIds || mangaId in pinnedDoujinIds
 
 	fun isAuthorPinned(name: String): Boolean = name in pinnedAuthors
 }

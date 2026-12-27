@@ -3,7 +3,9 @@ package org.koitharu.kotatsu.discovery.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.entity.MangaWithTags
 import org.koitharu.kotatsu.core.db.entity.TagEntity
+import org.koitharu.kotatsu.core.db.entity.toManga
 import org.koitharu.kotatsu.core.model.isNovelContent
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.discovery.domain.HomeShowcaseState
@@ -14,8 +16,6 @@ import org.koitharu.kotatsu.discovery.domain.ShowcaseOverrides
 import org.koitharu.kotatsu.discovery.domain.ShowcaseRatingSource
 import org.koitharu.kotatsu.discovery.domain.ShowcaseResolvedRating
 import org.koitharu.kotatsu.discovery.domain.ShowcaseWorkItem
-import org.koitharu.kotatsu.favourites.data.FavouriteManga
-import org.koitharu.kotatsu.favourites.data.toManga
 import org.koitharu.kotatsu.stats.data.StatsTagClassifier
 import org.koitharu.kotatsu.stats.domain.StatsMatureMode
 import java.util.Locale
@@ -30,33 +30,55 @@ class HomeShowcaseRepository @Inject constructor(
 
 	suspend fun loadShowcase(overrides: ShowcaseOverrides): HomeShowcaseState = withContext(Dispatchers.IO) {
 		val matureMode = StatsMatureMode.fromPreference(settings.statsMatureMode)
-		val rawFavourites = runCatching { db.getFavouritesDao().findAll() }.getOrDefault(emptyList())
-		val visibleFavourites = rawFavourites
-			.distinctBy { it.manga.id }
-			.filter { fav ->
-				if (matureMode == StatsMatureMode.INCLUDE) {
-					true
-				} else {
-					val isMature = fav.manga.isNsfw ||
-						fav.manga.contentRating.equals("ADULT", ignoreCase = true) ||
-						fav.tags.any(StatsTagClassifier::isMatureTag)
-					!isMature
-				}
-			}
 
-		if (visibleFavourites.isEmpty()) {
+		// Aggregate accumulated reading time per work from Reading Session logs (privacy-filtered).
+		val allSessions = runCatching { db.getStatsDao().getSessions(0L, emptySet()) }
+			.getOrDefault(emptyList())
+		val readingTimeByMangaId = HashMap<Long, Long>()
+		for (session in allSessions) {
+			if (session.duration > 0L) {
+				readingTimeByMangaId[session.mangaId] =
+					(readingTimeByMangaId[session.mangaId] ?: 0L) + session.duration
+			}
+		}
+
+		// Candidate works are strictly:
+		// 1) Works with actual accumulated reading time > 0
+		// 2) Works explicitly manually pinned via "Edit Showcase"
+		// 3) Works explicitly assigned to a Top 3 Podium slot override
+		val pinnedWorkIds = overrides.pinnedMangaIds + overrides.pinnedNovelIds + overrides.pinnedDoujinIds
+		val podiumOverrideIds = overrides.podiumOverrides.values.mapNotNull { it.mangaId }.toSet()
+		val candidateIds = LinkedHashSet<Long>(readingTimeByMangaId.size + pinnedWorkIds.size + podiumOverrideIds.size)
+		candidateIds.addAll(readingTimeByMangaId.keys)
+		candidateIds.addAll(pinnedWorkIds)
+		candidateIds.addAll(podiumOverrideIds)
+
+		if (candidateIds.isEmpty()) {
 			return@withContext HomeShowcaseState(
 				isLoading = false,
+				authors = buildAuthors(emptyList(), overrides),
+				allAuthors = buildAuthors(emptyList(), overrides),
 				overrides = overrides,
 			)
 		}
 
-		val mangaIds = visibleFavourites.map { it.manga.id }
-		val chapterCounts = HashMap<Long, Int>(mangaIds.size)
+		val loadedEntries = ArrayList<MangaWithTags>(candidateIds.size)
+		val prefsOverrides = HashMap<Long, String?>()
+		val chapterCounts = HashMap<Long, Int>(candidateIds.size)
 		val notecardRatings = HashMap<Long, Pair<Float, Int>>() // mangaId -> (avgOutOf10, count)
 		val trackerRatings = HashMap<Long, Float>() // mangaId -> bestScoreOutOf10
 
-		for (chunk in mangaIds.chunked(SQLITE_BIND_CHUNK)) {
+		for (chunk in candidateIds.chunked(SQLITE_BIND_CHUNK)) {
+			runCatching { db.getMangaDao().findByIds(chunk) }
+				.getOrDefault(emptyList())
+				.let { loadedEntries.addAll(it) }
+
+			runCatching { db.getPreferencesDao().findByIds(chunk) }
+				.getOrDefault(emptyList())
+				.forEach { prefs ->
+					prefsOverrides[prefs.mangaId] = prefs.contentRatingOverride
+				}
+
 			// Logical chapter counts (max branch count per manga)
 			runCatching { db.getChaptersDao().findLogicalCounts(chunk) }
 				.getOrDefault(emptyList())
@@ -90,15 +112,33 @@ class HomeShowcaseRepository @Inject constructor(
 				}
 		}
 
+		val visibleEntries = loadedEntries
+			.distinctBy { it.manga.id }
+			.filter { entry ->
+				if (matureMode == StatsMatureMode.INCLUDE) {
+					true
+				} else {
+					val detectedMature = entry.manga.isNsfw ||
+						entry.manga.contentRating.equals("ADULT", ignoreCase = true) ||
+						entry.tags.any(StatsTagClassifier::isMatureTag)
+					val isMature = when (prefsOverrides[entry.manga.id]?.uppercase(Locale.ROOT)) {
+						"ADULT" -> true
+						"SAFE" -> false
+						else -> detectedMature
+					}
+					!isMature
+				}
+			}
+
 		// Build classified work items
-		val allWorks = visibleFavourites.map { fav ->
-			val manga = fav.toManga()
+		val allCandidateItems = visibleEntries.map { entry ->
+			val manga = entry.toManga()
 			val chapterCount = chapterCounts[manga.id] ?: 0
 			val format = classifyFormat(
 				isNovel = manga.isNovelContent,
 				title = manga.title,
 				sourceName = manga.source.name,
-				tags = fav.tags,
+				tags = entry.tags,
 				chapterCount = chapterCount,
 			)
 			val resolvedRating = resolveRating(
@@ -106,38 +146,52 @@ class HomeShowcaseRepository @Inject constructor(
 				notecardRatings = notecardRatings,
 				trackerRatings = trackerRatings,
 			)
-			val authors = extractAuthors(fav.manga.authors)
-			val autoTag = deriveAutoTag(fav.tags, format)
+			val authors = extractAuthors(entry.manga.authors)
+			val autoTag = deriveAutoTag(entry.tags, format)
+			val readingTimeMs = readingTimeByMangaId[manga.id] ?: 0L
 			ShowcaseWorkItem(
 				manga = manga,
 				format = format,
 				chapterCount = chapterCount,
 				resolvedRating = resolvedRating,
 				authors = authors,
-				isPinned = overrides.isPinned(manga.id, format),
+				isPinned = overrides.isPinned(manga.id, format) || overrides.isPinnedAny(manga.id),
 				autoTag = autoTag,
+				readingTimeMs = readingTimeMs,
 			)
 		}
 
+		// Exclude unread items from carousels, Favorite Authors, and auto-ranked Podium unless manually pinned.
+		val showcaseWorks = allCandidateItems.filter { it.readingTimeMs > 0L || it.isPinned }
+		val podiumOverrideOnlyWorks = allCandidateItems.filter {
+			it.readingTimeMs <= 0L && !it.isPinned && it.manga.id in podiumOverrideIds
+		}
+
 		val itemComparator = compareByDescending<ShowcaseWorkItem> { it.isPinned }
+			.thenByDescending { it.readingTimeMs }
 			.thenByDescending { it.resolvedRating?.valueOutOf10 ?: -1f }
 			.thenByDescending { it.chapterCount }
 			.thenBy { it.manga.title.lowercase(Locale.ROOT) }
 
 		// Strict partitioning: Doujins & One-shots are excluded from Featured Manga (zero duplicates)
-		val mangaList = allWorks.filter { it.format == ShowcaseFormat.MANGA }.sortedWith(itemComparator)
-		val novelList = allWorks.filter { it.format == ShowcaseFormat.NOVEL }.sortedWith(itemComparator)
-		val doujinList = allWorks.filter { it.format == ShowcaseFormat.DOUJIN_ONESHOT }.sortedWith(itemComparator)
+		val mangaList = showcaseWorks.filter { it.format == ShowcaseFormat.MANGA }.sortedWith(itemComparator)
+		val novelList = showcaseWorks.filter { it.format == ShowcaseFormat.NOVEL }.sortedWith(itemComparator)
+		val doujinList = showcaseWorks.filter { it.format == ShowcaseFormat.DOUJIN_ONESHOT }.sortedWith(itemComparator)
 
-		// Authors aggregation
-		val authors = buildAuthors(allWorks, overrides)
+		// Authors aggregation (ranked by total accumulated reading time across read works)
+		val authors = buildAuthors(showcaseWorks, overrides)
 
-		// Top 3 Podium (auto-ranked by highest resolved rating unless manually overridden)
-		val podium = buildPodium(allWorks, overrides)
+		// Top 3 Podium (auto-ranked by accumulated reading time descending unless manually overridden)
+		val podium = buildPodium(
+			eligibleWorks = showcaseWorks,
+			explicitOverrideWorks = podiumOverrideOnlyWorks,
+			overrides = overrides,
+		)
 
-		val sortedAllWorks = allWorks.sortedWith(
-			compareByDescending<ShowcaseWorkItem> { it.resolvedRating?.valueOutOf10 ?: -1f }
+		val sortedAllWorks = showcaseWorks.sortedWith(
+			compareByDescending<ShowcaseWorkItem> { it.readingTimeMs }
 				.thenByDescending { it.isPinned }
+				.thenByDescending { it.resolvedRating?.valueOutOf10 ?: -1f }
 				.thenByDescending { it.chapterCount }
 				.thenBy { it.manga.title.lowercase(Locale.ROOT) },
 		)
@@ -279,13 +333,23 @@ class HomeShowcaseRepository @Inject constructor(
 			grouped.putIfAbsent(key, ArrayList())
 		}
 
-		return grouped.entries.map { (key, authorWorks) ->
+		return grouped.entries.mapNotNull { (key, authorWorks) ->
 			val name = canonicalNames[key] ?: key
+			val isPinned = overrides.pinnedAuthors.any { it.equals(name, ignoreCase = true) }
+			val readWorks = authorWorks.filter { it.readingTimeMs > 0L }
+			val totalReadingTimeMs = readWorks.sumOf { it.readingTimeMs }
+
+			// Exclude authors with 0 total accumulated reading time unless manually pinned via "Edit Showcase".
+			if (totalReadingTimeMs <= 0L && !isPinned) {
+				return@mapNotNull null
+			}
+
 			val ratings = authorWorks.mapNotNull { it.resolvedRating?.valueOutOf10 }
 			val avgRating = if (ratings.isNotEmpty()) ratings.average().toFloat() else null
 			val bestCover = authorWorks
 				.sortedWith(
-					compareByDescending<ShowcaseWorkItem> { it.resolvedRating?.valueOutOf10 ?: -1f }
+					compareByDescending<ShowcaseWorkItem> { it.readingTimeMs }
+						.thenByDescending { it.resolvedRating?.valueOutOf10 ?: -1f }
 						.thenByDescending { it.chapterCount },
 				)
 				.firstOrNull { it.manga.coverUrl?.isNotBlank() == true }
@@ -295,12 +359,14 @@ class HomeShowcaseRepository @Inject constructor(
 			ShowcaseAuthorItem(
 				name = name,
 				avatarCoverUrl = bestCover,
-				workCount = authorWorks.size,
+				workCount = if (readWorks.isNotEmpty()) readWorks.size else authorWorks.size,
 				averageRatingOutOf10 = avgRating,
-				isPinned = overrides.pinnedAuthors.any { it.equals(name, ignoreCase = true) },
+				isPinned = isPinned,
+				totalReadingTimeMs = totalReadingTimeMs,
 			)
 		}.sortedWith(
 			compareByDescending<ShowcaseAuthorItem> { it.isPinned }
+				.thenByDescending { it.totalReadingTimeMs }
 				.thenByDescending { it.averageRatingOutOf10 ?: -1f }
 				.thenByDescending { it.workCount }
 				.thenBy { it.name.lowercase(Locale.ROOT) },
@@ -308,13 +374,15 @@ class HomeShowcaseRepository @Inject constructor(
 	}
 
 	private fun buildPodium(
-		works: List<ShowcaseWorkItem>,
+		eligibleWorks: List<ShowcaseWorkItem>,
+		explicitOverrideWorks: List<ShowcaseWorkItem>,
 		overrides: ShowcaseOverrides,
 	): List<PodiumEntry> {
-		if (works.isEmpty()) return emptyList()
-		val byId = works.associateBy { it.manga.id }
-		val autoRanked = works.sortedWith(
-			compareByDescending<ShowcaseWorkItem> { it.resolvedRating?.valueOutOf10 ?: -1f }
+		if (eligibleWorks.isEmpty() && explicitOverrideWorks.isEmpty()) return emptyList()
+		val byId = (eligibleWorks + explicitOverrideWorks).associateBy { it.manga.id }
+		val autoRanked = eligibleWorks.sortedWith(
+			compareByDescending<ShowcaseWorkItem> { it.readingTimeMs }
+				.thenByDescending { it.resolvedRating?.valueOutOf10 ?: -1f }
 				.thenByDescending { it.isPinned }
 				.thenByDescending { it.chapterCount }
 				.thenBy { it.manga.title.lowercase(Locale.ROOT) },

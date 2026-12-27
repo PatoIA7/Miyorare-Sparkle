@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
@@ -86,6 +87,8 @@ import org.koitharu.kotatsu.discovery.domain.ShowcaseWorkItem
 import org.koitharu.kotatsu.parsers.model.Manga
 
 private val SHOWCASE_BOTTOM_CLEARANCE = 108.dp
+private const val SHOWCASE_PAGE_SIZE = 10
+private const val SHOWCASE_EMPTY_COPY = "No read titles yet · Start reading to populate your showcase"
 private val GOLD_ACCENT = Color(0xFFFFC845)
 private val SILVER_ACCENT = Color(0xFFC8D0DA)
 private val BRONZE_ACCENT = Color(0xFFDF9B68)
@@ -172,50 +175,42 @@ fun HomeShowcaseScreen(
 			)
 		} else {
 			// Featured Manga carousel
-			if (state.manga.isNotEmpty()) {
-				ShowcaseWorkCarousel(
-					title = "Featured Manga",
-					items = state.manga,
-					showChapterCount = true,
-					imageLoader = imageLoader,
-					onSeeAll = { seeAllType = ShowcaseSeeAllType.MANGA },
-					onMangaClick = onMangaClick,
-				)
-			}
+			ShowcaseWorkCarousel(
+				title = "Featured Manga",
+				items = state.manga,
+				showChapterCount = true,
+				imageLoader = imageLoader,
+				onSeeAll = { seeAllType = ShowcaseSeeAllType.MANGA },
+				onMangaClick = onMangaClick,
+			)
 
 			// Featured Novels carousel
-			if (state.novels.isNotEmpty()) {
-				ShowcaseWorkCarousel(
-					title = "Featured Novels",
-					items = state.novels,
-					showChapterCount = true,
-					imageLoader = imageLoader,
-					onSeeAll = { seeAllType = ShowcaseSeeAllType.NOVELS },
-					onMangaClick = onMangaClick,
-				)
-			}
+			ShowcaseWorkCarousel(
+				title = "Featured Novels",
+				items = state.novels,
+				showChapterCount = true,
+				imageLoader = imageLoader,
+				onSeeAll = { seeAllType = ShowcaseSeeAllType.NOVELS },
+				onMangaClick = onMangaClick,
+			)
 
 			// Featured Doujins & One-shots carousel
-			if (state.doujinsAndOneShots.isNotEmpty()) {
-				ShowcaseWorkCarousel(
-					title = "Featured Doujins & One-shots",
-					items = state.doujinsAndOneShots,
-					showChapterCount = false,
-					imageLoader = imageLoader,
-					onSeeAll = { seeAllType = ShowcaseSeeAllType.DOUJINS },
-					onMangaClick = onMangaClick,
-				)
-			}
+			ShowcaseWorkCarousel(
+				title = "Featured Doujins & One-shots",
+				items = state.doujinsAndOneShots,
+				showChapterCount = false,
+				imageLoader = imageLoader,
+				onSeeAll = { seeAllType = ShowcaseSeeAllType.DOUJINS },
+				onMangaClick = onMangaClick,
+			)
 
 			// Favorite Authors carousel
-			if (state.authors.isNotEmpty()) {
-				ShowcaseAuthorsCarousel(
-					authors = state.authors,
-					imageLoader = imageLoader,
-					onSeeAll = { seeAllType = ShowcaseSeeAllType.AUTHORS },
-					onAuthorClick = { showEditSheet = true },
-				)
-			}
+			ShowcaseAuthorsCarousel(
+				authors = state.authors,
+				imageLoader = imageLoader,
+				onSeeAll = { seeAllType = ShowcaseSeeAllType.AUTHORS },
+				onAuthorClick = { showEditSheet = true },
+			)
 
 			// Podium / All-Time Top 3 centerpiece
 			if (state.podium.isNotEmpty()) {
@@ -353,15 +348,35 @@ private fun ShowcaseEmptyCard(modifier: Modifier = Modifier) {
 			modifier = Modifier.size(38.dp),
 		)
 		Text(
-			text = "No Favorites Yet",
+			text = "No read titles yet",
 			style = MaterialTheme.typography.titleMedium,
 			fontWeight = FontWeight.Bold,
 			color = cs.onSurface,
 			textAlign = TextAlign.Center,
 		)
 		Text(
-			text = "Add manga, novels, or one-shots to your library to automatically populate your Showcase and Top 3 Podium.",
+			text = SHOWCASE_EMPTY_COPY,
 			style = MaterialTheme.typography.bodyMedium,
+			color = cs.onSurface.copy(alpha = 0.78f),
+			textAlign = TextAlign.Center,
+		)
+	}
+}
+
+@Composable
+private fun ShowcaseCategoryEmptyCard(modifier: Modifier = Modifier) {
+	val cs = MaterialTheme.colorScheme
+	Box(
+		modifier = modifier
+			.fillMaxWidth()
+			.padding(horizontal = 16.dp)
+			.showcaseSurface(shape = RoundedCornerShape(18.dp))
+			.padding(horizontal = 18.dp, vertical = 20.dp),
+		contentAlignment = Alignment.Center,
+	) {
+		Text(
+			text = SHOWCASE_EMPTY_COPY,
+			style = MaterialTheme.typography.bodySmall,
 			color = cs.onSurface.copy(alpha = 0.78f),
 			textAlign = TextAlign.Center,
 		)
@@ -392,27 +407,29 @@ private fun ShowcaseSectionHeader(
 			overflow = TextOverflow.Ellipsis,
 			modifier = Modifier.weight(1f),
 		)
-		Row(
-			modifier = Modifier
-				.clip(RoundedCornerShape(50))
-				.clickable(onClick = onSeeAll)
-				.padding(horizontal = 8.dp, vertical = 4.dp),
-			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(2.dp),
-		) {
-			Text(
-				text = "See all ($count)",
-				style = MaterialTheme.typography.labelMedium,
-				fontWeight = FontWeight.SemiBold,
-				color = cs.onSurface.copy(alpha = 0.78f),
-				maxLines = 1,
-			)
-			Icon(
-				painter = painterResource(R.drawable.ic_chevron_right),
-				contentDescription = null,
-				tint = cs.onSurface.copy(alpha = 0.78f),
-				modifier = Modifier.size(16.dp),
-			)
+		if (count > 0) {
+			Row(
+				modifier = Modifier
+					.clip(RoundedCornerShape(50))
+					.clickable(onClick = onSeeAll)
+					.padding(horizontal = 8.dp, vertical = 4.dp),
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(2.dp),
+			) {
+				Text(
+					text = "See all ($count)",
+					style = MaterialTheme.typography.labelMedium,
+					fontWeight = FontWeight.SemiBold,
+					color = cs.onSurface.copy(alpha = 0.78f),
+					maxLines = 1,
+				)
+				Icon(
+					painter = painterResource(R.drawable.ic_chevron_right),
+					contentDescription = null,
+					tint = cs.onSurface.copy(alpha = 0.78f),
+					modifier = Modifier.size(16.dp),
+				)
+			}
 		}
 	}
 }
@@ -432,18 +449,22 @@ private fun ShowcaseWorkCarousel(
 			count = items.size,
 			onSeeAll = onSeeAll,
 		)
-		LazyRow(
-			contentPadding = PaddingValues(horizontal = 16.dp),
-			horizontalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			items(items.take(15), key = { it.manga.id }) { item ->
-				ShowcaseWorkCard(
-					item = item,
-					showChapterCount = showChapterCount,
-					imageLoader = imageLoader,
-					onClick = { onMangaClick(item.manga) },
-					modifier = Modifier.width(122.dp),
-				)
+		if (items.isEmpty()) {
+			ShowcaseCategoryEmptyCard()
+		} else {
+			LazyRow(
+				contentPadding = PaddingValues(horizontal = 16.dp),
+				horizontalArrangement = Arrangement.spacedBy(12.dp),
+			) {
+				items(items.take(SHOWCASE_PAGE_SIZE), key = { it.manga.id }) { item ->
+					ShowcaseWorkCard(
+						item = item,
+						showChapterCount = showChapterCount,
+						imageLoader = imageLoader,
+						onClick = { onMangaClick(item.manga) },
+						modifier = Modifier.width(122.dp),
+					)
+				}
 			}
 		}
 	}
@@ -600,65 +621,69 @@ private fun ShowcaseAuthorsCarousel(
 			count = authors.size,
 			onSeeAll = onSeeAll,
 		)
-		LazyRow(
-			contentPadding = PaddingValues(horizontal = 16.dp),
-			horizontalArrangement = Arrangement.spacedBy(14.dp),
-		) {
-			items(authors.take(20), key = { it.name }) { author ->
-				Column(
-					modifier = Modifier
-						.width(78.dp)
-						.clip(RoundedCornerShape(14.dp))
-						.clickable { onAuthorClick(author) }
-						.padding(vertical = 2.dp),
-					horizontalAlignment = Alignment.CenterHorizontally,
-					verticalArrangement = Arrangement.spacedBy(6.dp),
-				) {
-					Box(
+		if (authors.isEmpty()) {
+			ShowcaseCategoryEmptyCard()
+		} else {
+			LazyRow(
+				contentPadding = PaddingValues(horizontal = 16.dp),
+				horizontalArrangement = Arrangement.spacedBy(14.dp),
+			) {
+				items(authors.take(SHOWCASE_PAGE_SIZE), key = { it.name }) { author ->
+					Column(
 						modifier = Modifier
-							.size(64.dp)
-							.showcaseSurface(shape = CircleShape)
-							.then(
-								if (author.isPinned) {
-									Modifier.border(1.5.dp, GOLD_ACCENT, CircleShape)
-								} else {
-									Modifier
-								},
-							),
-						contentAlignment = Alignment.Center,
+							.width(78.dp)
+							.clip(RoundedCornerShape(14.dp))
+							.clickable { onAuthorClick(author) }
+							.padding(vertical = 2.dp),
+						horizontalAlignment = Alignment.CenterHorizontally,
+						verticalArrangement = Arrangement.spacedBy(6.dp),
 					) {
-						if (!author.avatarCoverUrl.isNullOrBlank()) {
-							AsyncImage(
-								model = ImageRequest.Builder(context)
-									.data(author.avatarCoverUrl)
-									.crossfade(true)
-									.build(),
-								imageLoader = imageLoader,
-								contentDescription = author.name,
-								contentScale = ContentScale.Crop,
-								modifier = Modifier
-									.fillMaxSize()
-									.clip(CircleShape),
-							)
-						} else {
-							Text(
-								text = author.initial,
-								style = MaterialTheme.typography.titleMedium,
-								fontWeight = FontWeight.Bold,
-								color = cs.onSurface,
-							)
+						Box(
+							modifier = Modifier
+								.size(64.dp)
+								.showcaseSurface(shape = CircleShape)
+								.then(
+									if (author.isPinned) {
+										Modifier.border(1.5.dp, GOLD_ACCENT, CircleShape)
+									} else {
+										Modifier
+									},
+								),
+							contentAlignment = Alignment.Center,
+						) {
+							if (!author.avatarCoverUrl.isNullOrBlank()) {
+								AsyncImage(
+									model = ImageRequest.Builder(context)
+										.data(author.avatarCoverUrl)
+										.crossfade(true)
+										.build(),
+									imageLoader = imageLoader,
+									contentDescription = author.name,
+									contentScale = ContentScale.Crop,
+									modifier = Modifier
+										.fillMaxSize()
+										.clip(CircleShape),
+								)
+							} else {
+								Text(
+									text = author.initial,
+									style = MaterialTheme.typography.titleMedium,
+									fontWeight = FontWeight.Bold,
+									color = cs.onSurface,
+								)
+							}
 						}
+						Text(
+							text = author.name,
+							style = MaterialTheme.typography.labelSmall,
+							fontWeight = FontWeight.Medium,
+							color = cs.onSurface,
+							textAlign = TextAlign.Center,
+							maxLines = 2,
+							overflow = TextOverflow.Ellipsis,
+							lineHeight = 14.sp,
+						)
 					}
-					Text(
-						text = author.name,
-						style = MaterialTheme.typography.labelSmall,
-						fontWeight = FontWeight.Medium,
-						color = cs.onSurface,
-						textAlign = TextAlign.Center,
-						maxLines = 2,
-						overflow = TextOverflow.Ellipsis,
-						lineHeight = 14.sp,
-					)
 				}
 			}
 		}
@@ -1107,11 +1132,20 @@ private fun EditShowcaseSheet(
 									maxLines = 1,
 									overflow = TextOverflow.Ellipsis,
 								)
-								Text(
-									text = "${author.workCount} works",
-									style = MaterialTheme.typography.labelSmall,
-									color = cs.onSurface.copy(alpha = 0.72f),
-								)
+								val authorMeta = buildString {
+									author.readingTimeLabel?.let { append(it) }
+									if (author.workCount > 0) {
+										if (isNotEmpty()) append(" · ")
+										append(if (author.workCount == 1) "1 work" else "${author.workCount} works")
+									}
+								}
+								if (authorMeta.isNotEmpty()) {
+									Text(
+										text = authorMeta,
+										style = MaterialTheme.typography.labelSmall,
+										color = cs.onSurface.copy(alpha = 0.78f),
+									)
+								}
 							}
 							Icon(
 								painter = painterResource(if (author.isPinned) R.drawable.ic_pin else R.drawable.ic_unpin),
@@ -1163,7 +1197,11 @@ private fun EditShowcaseSheet(
 									overflow = TextOverflow.Ellipsis,
 								)
 								val meta = buildString {
-									item.resolvedRating?.let { append("★ ${it.compactText}") }
+									item.readingTimeLabel?.let { append(it) }
+									item.resolvedRating?.let {
+										if (isNotEmpty()) append(" · ")
+										append("★ ${it.compactText}")
+									}
 									item.chapterLabel?.let {
 										if (isNotEmpty()) append(" · ")
 										append(it)
@@ -1173,7 +1211,7 @@ private fun EditShowcaseSheet(
 									Text(
 										text = meta,
 										style = MaterialTheme.typography.labelSmall,
-										color = cs.onSurface.copy(alpha = 0.72f),
+										color = cs.onSurface.copy(alpha = 0.78f),
 									)
 								}
 							}
@@ -1360,11 +1398,18 @@ private fun ChangeTop3Sheet(
 								maxLines = 1,
 								overflow = TextOverflow.Ellipsis,
 							)
-							item.resolvedRating?.let { rating ->
+							val slotMeta = buildString {
+								item.readingTimeLabel?.let { append(it) }
+								item.resolvedRating?.let { rating ->
+									if (isNotEmpty()) append(" · ")
+									append("★ ${rating.podiumText} · ${rating.sourceLabel}")
+								}
+							}
+							if (slotMeta.isNotEmpty()) {
 								Text(
-									text = "★ ${rating.podiumText} · ${rating.sourceLabel}",
+									text = slotMeta,
 									style = MaterialTheme.typography.labelSmall,
-									color = cs.onSurface.copy(alpha = 0.72f),
+									color = cs.onSurface.copy(alpha = 0.78f),
 								)
 							}
 						}
@@ -1420,6 +1465,7 @@ private fun ShowcaseSeeAllSheet(
 	val cs = MaterialTheme.colorScheme
 	val context = LocalContext.current
 	val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+	var visibleLimit by rememberSaveable(type) { mutableIntStateOf(SHOWCASE_PAGE_SIZE) }
 
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
@@ -1458,46 +1504,59 @@ private fun ShowcaseSeeAllSheet(
 			}
 
 			if (type == ShowcaseSeeAllType.AUTHORS) {
-				LazyVerticalGrid(
-					columns = GridCells.Fixed(3),
-					verticalArrangement = Arrangement.spacedBy(14.dp),
-					horizontalArrangement = Arrangement.spacedBy(10.dp),
-					contentPadding = PaddingValues(bottom = 16.dp),
-				) {
-					items(state.allAuthors, key = { it.name }) { author ->
-						Column(
-							horizontalAlignment = Alignment.CenterHorizontally,
-							verticalArrangement = Arrangement.spacedBy(6.dp),
-						) {
-							Box(
-								modifier = Modifier
-									.size(64.dp)
-									.showcaseSurface(shape = CircleShape),
-								contentAlignment = Alignment.Center,
+				if (state.allAuthors.isEmpty()) {
+					ShowcaseCategoryEmptyCard(modifier = Modifier.padding(bottom = 16.dp))
+				} else {
+					val visibleAuthors = state.allAuthors.take(visibleLimit)
+					val hasMoreAuthors = state.allAuthors.size > visibleAuthors.size
+					LazyVerticalGrid(
+						columns = GridCells.Fixed(3),
+						verticalArrangement = Arrangement.spacedBy(14.dp),
+						horizontalArrangement = Arrangement.spacedBy(10.dp),
+						contentPadding = PaddingValues(bottom = 16.dp),
+					) {
+						items(visibleAuthors, key = { it.name }) { author ->
+							Column(
+								horizontalAlignment = Alignment.CenterHorizontally,
+								verticalArrangement = Arrangement.spacedBy(6.dp),
 							) {
-								if (!author.avatarCoverUrl.isNullOrBlank()) {
-									AsyncImage(
-										model = ImageRequest.Builder(context)
-											.data(author.avatarCoverUrl)
-											.crossfade(true)
-											.build(),
-										imageLoader = imageLoader,
-										contentDescription = author.name,
-										contentScale = ContentScale.Crop,
-										modifier = Modifier.fillMaxSize().clip(CircleShape),
-									)
-								} else {
-									Text(author.initial, color = cs.onSurface, fontWeight = FontWeight.Bold)
+								Box(
+									modifier = Modifier
+										.size(64.dp)
+										.showcaseSurface(shape = CircleShape),
+									contentAlignment = Alignment.Center,
+								) {
+									if (!author.avatarCoverUrl.isNullOrBlank()) {
+										AsyncImage(
+											model = ImageRequest.Builder(context)
+												.data(author.avatarCoverUrl)
+												.crossfade(true)
+												.build(),
+											imageLoader = imageLoader,
+											contentDescription = author.name,
+											contentScale = ContentScale.Crop,
+											modifier = Modifier.fillMaxSize().clip(CircleShape),
+										)
+									} else {
+										Text(author.initial, color = cs.onSurface, fontWeight = FontWeight.Bold)
+									}
 								}
+								Text(
+									text = author.name,
+									style = MaterialTheme.typography.labelSmall,
+									color = cs.onSurface,
+									textAlign = TextAlign.Center,
+									maxLines = 2,
+									overflow = TextOverflow.Ellipsis,
+								)
 							}
-							Text(
-								text = author.name,
-								style = MaterialTheme.typography.labelSmall,
-								color = cs.onSurface,
-								textAlign = TextAlign.Center,
-								maxLines = 2,
-								overflow = TextOverflow.Ellipsis,
-							)
+						}
+						if (hasMoreAuthors) {
+							item(span = { GridItemSpan(maxLineSpan) }, key = "load_more_authors") {
+								LoadMoreShowcaseButton(
+									onClick = { visibleLimit += SHOWCASE_PAGE_SIZE },
+								)
+							}
 						}
 					}
 				}
@@ -1508,22 +1567,67 @@ private fun ShowcaseSeeAllSheet(
 					ShowcaseSeeAllType.DOUJINS -> state.doujinsAndOneShots
 					ShowcaseSeeAllType.AUTHORS -> emptyList()
 				}
-				LazyVerticalGrid(
-					columns = GridCells.Fixed(3),
-					verticalArrangement = Arrangement.spacedBy(14.dp),
-					horizontalArrangement = Arrangement.spacedBy(10.dp),
-					contentPadding = PaddingValues(bottom = 16.dp),
-				) {
-					items(workItems, key = { it.manga.id }) { item ->
-						ShowcaseWorkCard(
-							item = item,
-							showChapterCount = type != ShowcaseSeeAllType.DOUJINS,
-							imageLoader = imageLoader,
-							onClick = { onMangaClick(item.manga) },
-						)
+				if (workItems.isEmpty()) {
+					ShowcaseCategoryEmptyCard(modifier = Modifier.padding(bottom = 16.dp))
+				} else {
+					val visibleWorks = workItems.take(visibleLimit)
+					val hasMoreWorks = workItems.size > visibleWorks.size
+					LazyVerticalGrid(
+						columns = GridCells.Fixed(3),
+						verticalArrangement = Arrangement.spacedBy(14.dp),
+						horizontalArrangement = Arrangement.spacedBy(10.dp),
+						contentPadding = PaddingValues(bottom = 16.dp),
+					) {
+						items(visibleWorks, key = { it.manga.id }) { item ->
+							ShowcaseWorkCard(
+								item = item,
+								showChapterCount = type != ShowcaseSeeAllType.DOUJINS,
+								imageLoader = imageLoader,
+								onClick = { onMangaClick(item.manga) },
+							)
+						}
+						if (hasMoreWorks) {
+							item(span = { GridItemSpan(maxLineSpan) }, key = "load_more_works") {
+								LoadMoreShowcaseButton(
+									onClick = { visibleLimit += SHOWCASE_PAGE_SIZE },
+								)
+							}
+						}
 					}
 				}
 			}
+		}
+	}
+}
+
+@Composable
+private fun LoadMoreShowcaseButton(
+	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val cs = MaterialTheme.colorScheme
+	val buttonShape = RoundedCornerShape(50)
+	Box(
+		modifier = modifier
+			.fillMaxWidth()
+			.padding(top = 6.dp),
+		contentAlignment = Alignment.Center,
+	) {
+		Box(
+			modifier = Modifier
+				.showcaseSurface(shape = buttonShape)
+				.border(1.dp, cs.onSurface.copy(alpha = 0.20f), buttonShape)
+				.clickable(onClick = onClick)
+				.padding(horizontal = 24.dp, vertical = 11.dp),
+			contentAlignment = Alignment.Center,
+		) {
+			Text(
+				text = "Load 10 more",
+				style = MaterialTheme.typography.labelLarge,
+				fontWeight = FontWeight.SemiBold,
+				color = cs.onSurface,
+				maxLines = 1,
+			)
 		}
 	}
 }
