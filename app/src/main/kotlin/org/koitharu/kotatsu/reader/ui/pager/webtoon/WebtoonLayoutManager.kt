@@ -36,7 +36,7 @@ class WebtoonLayoutManager : LinearLayoutManager {
 			return
 		}
 		val pageSize = height
-		extraLayoutSpace[0] = if (scrollDirection < 0) pageSize else 0
-		extraLayoutSpace[1] = if (scrollDirection < 0) 0 else pageSize
+		extraLayoutSpace[0] = pageSize
+		extraLayoutSpace[1] = pageSize
 	}
 }

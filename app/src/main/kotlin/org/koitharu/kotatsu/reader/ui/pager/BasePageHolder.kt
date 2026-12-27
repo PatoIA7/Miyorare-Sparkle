@@ -73,12 +73,12 @@ abstract class BasePageHolder<B : ViewBinding>(
 
 	// Track what is attached to SSIV, even when a newer load state is waiting for the UI thread.
 	protected var imagePage: ReaderPage? = null
-		private set
+		protected set
 
 	var boundData: ReaderPage? = null
 		private set
 
-	private var afterCrop: (() -> Unit)? = null
+	protected var afterCrop: (() -> Unit)? = null
 
 	protected open fun captureCropPosition(old: PageCrop, next: PageCrop): (() -> Unit)? {
 		val center = ssiv.getCenter() ?: return null
@@ -101,6 +101,19 @@ abstract class BasePageHolder<B : ViewBinding>(
 	protected abstract fun onPageReady()
 
 	protected open fun applyShownSettings() = onPageReady()
+
+	protected open fun displayStaticPage(state: PageState.Loaded) {
+		settings.applyBitmapConfig(ssiv)
+		afterCrop = state.previousCrop?.takeIf { ssiv.isReady }?.let { captureCropPosition(it, state.crop) }
+		imagePage = boundData
+		ssiv.setImage(state.source)
+	}
+
+	protected open fun onReloadStaticPage(state: PageState.Shown) {
+		settings.applyBitmapConfig(ssiv)
+		imagePage = boundData
+		ssiv.setImage(state.source)
+	}
 
 	private var isProgressPending = false
 	private val animation = PageAnimation()
@@ -153,19 +166,28 @@ abstract class BasePageHolder<B : ViewBinding>(
 		if (state.isAnimatedImage) {
 			return
 		}
-		settings.applyBitmapConfig(ssiv)
-		imagePage = boundData
-		ssiv.setImage(state.source)
+		onReloadStaticPage(state)
 	}
 
 	fun bind(data: ReaderPage) {
 		afterCrop = null
-		if (boundData?.id != data.id) {
+		val isSamePage = boundData?.id == data.id
+		val currentState = viewModel.state.value
+		if (!isSamePage) {
 			clearAnimation()
 			clearUpscale()
+		} else {
+			val isAnimated = (currentState as? PageState.Shown)?.isAnimatedImage == true ||
+				(currentState as? PageState.Loaded)?.isAnimatedImage == true
+			if (!isAnimated) {
+				ssiv.isVisible = true
+			}
 		}
 		boundData = data
-		viewModel.onBind(data.toMangaPage())
+		val alreadyLoaded = isSamePage && (currentState is PageState.Shown || currentState is PageState.Loaded)
+		if (!alreadyLoaded) {
+			viewModel.onBind(data.toMangaPage())
+		}
 		onBind(data)
 	}
 
@@ -301,10 +323,7 @@ abstract class BasePageHolder<B : ViewBinding>(
 					showAnimatedImage(state)
 				} else {
 					clearAnimation()
-					settings.applyBitmapConfig(ssiv)
-					afterCrop = state.previousCrop?.takeIf { ssiv.isReady }?.let { captureCropPosition(it, state.crop) }
-					imagePage = boundData
-					ssiv.setImage(state.source)
+					displayStaticPage(state)
 				}
 			}
 

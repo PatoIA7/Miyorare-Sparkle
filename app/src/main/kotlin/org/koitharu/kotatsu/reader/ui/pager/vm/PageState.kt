@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.reader.ui.pager.vm
 
+import android.graphics.Rect
 import com.davemorrissey.labs.subscaleview.ImageSource
 
 sealed class PageState {
@@ -17,6 +18,7 @@ sealed class PageState {
 		val isAnimatedImage: Boolean = false,
 		val crop: PageCrop = PageCrop(false),
 		val previousCrop: PageCrop? = null,
+		val cropRect: Rect? = null,
 	) : PageState()
 
 	class Converting() : PageState()
@@ -26,6 +28,7 @@ sealed class PageState {
 		val isConverted: Boolean,
 		val isAnimatedImage: Boolean = false,
 		val crop: PageCrop = PageCrop(false),
+		val cropRect: Rect? = null,
 	) : PageState()
 
 	data class Error(

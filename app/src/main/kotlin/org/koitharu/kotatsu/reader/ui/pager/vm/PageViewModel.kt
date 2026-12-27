@@ -94,7 +94,13 @@ class PageViewModel(
 		val diagnostic = diagnosticLoad
 		val before = state.getAndUpdate { currentState ->
 			if (currentState is PageState.Loaded) {
-				PageState.Shown(currentState.source, currentState.isConverted, currentState.isAnimatedImage, currentState.crop)
+				PageState.Shown(
+					currentState.source,
+					currentState.isConverted,
+					currentState.isAnimatedImage,
+					currentState.crop,
+					currentState.cropRect,
+				)
 			} else {
 				currentState
 			}
@@ -187,8 +193,11 @@ class PageViewModel(
 		val enabled = !animated && settingsProducer.value.isPagesCropEnabled(isWebtoon)
 		val bounds = if (enabled) loader.getTrimmedBounds(uri) else null
 		return PageState.Loaded(
-			uri.toImageSource(bounds), converted, animated,
-			PageCrop(enabled, bounds?.left ?: 0, bounds?.top ?: 0),
+			source = uri.toImageSource(bounds),
+			isConverted = converted,
+			isAnimatedImage = animated,
+			crop = PageCrop(enabled, bounds?.left ?: 0, bounds?.top ?: 0),
+			cropRect = bounds,
 		)
 	}
 
