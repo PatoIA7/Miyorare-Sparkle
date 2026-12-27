@@ -21,6 +21,7 @@ class ReaderProfileStore @Inject constructor(
 	@ApplicationContext context: Context,
 ) {
 
+	private val appContext = context.applicationContext
 	private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 	private val _profile = MutableStateFlow(load())
 	val profile: StateFlow<ReaderProfileSettings> = _profile.asStateFlow()
@@ -32,13 +33,13 @@ class ReaderProfileStore @Inject constructor(
 	) {
 		val safeName = displayName.trim().take(MAX_DISPLAY_NAME_LENGTH)
 		val safeShowcase = showcase.distinct().take(MAX_SHOWCASE)
-		val updated = ReaderProfileSettings(
+		val current = _profile.value
+		val updated = current.copy(
 			displayName = safeName,
 			selectedTitle = selectedTitle,
 			showcase = safeShowcase,
-			cosmetics = _profile.value.cosmetics,
 		)
-		if (_profile.value == updated) return
+		if (current == updated) return
 		prefs.edit {
 			putString(KEY_DISPLAY_NAME, updated.displayName)
 			if (updated.selectedTitle == null) {
@@ -50,6 +51,47 @@ class ReaderProfileStore @Inject constructor(
 		}
 		_profile.value = updated
 	}
+
+	fun updateDisplayName(displayName: String) {
+		val current = _profile.value
+		update(
+			displayName = displayName,
+			selectedTitle = current.selectedTitle,
+			showcase = current.showcase,
+		)
+	}
+
+	fun updateBannerUri(bannerUri: String?) {
+		val current = _profile.value
+		if (current.bannerUri == bannerUri) return
+		prefs.edit {
+			if (bannerUri.isNullOrBlank()) remove(KEY_BANNER_URI) else putString(KEY_BANNER_URI, bannerUri)
+		}
+		_profile.value = current.copy(bannerUri = bannerUri?.takeIf { it.isNotBlank() })
+	}
+
+	fun updateAvatarUri(avatarUri: String?) {
+		val current = _profile.value
+		if (current.avatarUri == avatarUri) return
+		prefs.edit {
+			if (avatarUri.isNullOrBlank()) remove(KEY_AVATAR_URI) else putString(KEY_AVATAR_URI, avatarUri)
+		}
+		_profile.value = current.copy(avatarUri = avatarUri?.takeIf { it.isNotBlank() })
+	}
+
+	/**
+	 * Copies a picked media URI into app-private storage so the image stays readable offline and
+	 * across reboots without relying on expiring SAF URI permissions.
+	 */
+	fun saveLocalImage(sourceUri: android.net.Uri, slot: String): String? = runCatching {
+		val dir = java.io.File(appContext.filesDir, PROFILE_MEDIA_DIR).apply { mkdirs() }
+		val file = java.io.File(dir, "${slot}_${System.currentTimeMillis()}.img")
+		dir.listFiles { existing -> existing.name.startsWith("${slot}_") }?.forEach { it.delete() }
+		appContext.contentResolver.openInputStream(sourceUri)?.use { input ->
+			file.outputStream().use { output -> input.copyTo(output) }
+		} ?: return null
+		android.net.Uri.fromFile(file).toString()
+	}.getOrNull()
 
 	fun updateCosmetics(loadout: ReaderJourneyCosmeticLoadout) {
 		val current = _profile.value
@@ -85,14 +127,19 @@ class ReaderProfileStore @Inject constructor(
 				background = loadRank(KEY_COSMETIC_BACKGROUND),
 				progressBar = loadRank(KEY_COSMETIC_PROGRESS),
 			),
+			bannerUri = prefs.getString(KEY_BANNER_URI, null)?.takeIf { it.isNotBlank() },
+			avatarUri = prefs.getString(KEY_AVATAR_URI, null)?.takeIf { it.isNotBlank() },
 		)
 	}
 
 	private companion object {
 		const val PREFS_NAME = "reader_journey_profile"
+		const val PROFILE_MEDIA_DIR = "reader_profile"
 		const val KEY_DISPLAY_NAME = "display_name"
 		const val KEY_SELECTED_TITLE = "selected_title"
 		const val KEY_SHOWCASE = "showcase"
+		const val KEY_BANNER_URI = "banner_uri"
+		const val KEY_AVATAR_URI = "avatar_uri"
 		const val KEY_COSMETIC_FRAME = "cosmetic_frame"
 		const val KEY_COSMETIC_GLOW = "cosmetic_glow"
 		const val KEY_COSMETIC_BACKGROUND = "cosmetic_background"

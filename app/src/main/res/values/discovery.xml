@@ -1,6 +1,7 @@
 <resources>
     <item name="nav_discovery_hub" type="id" />
     <item name="discovery_hub_compose" type="id" />
+    <item name="home_hub_history_container" type="id" />
     <item name="shared_search_owner" type="id" />
     <string name="discovery_hub">Home</string>
     <string name="main_utilities">Reader Journey and settings</string>

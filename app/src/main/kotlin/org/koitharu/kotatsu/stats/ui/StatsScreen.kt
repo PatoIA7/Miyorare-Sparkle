@@ -129,16 +129,19 @@ fun StatsScreen(
 	onShareYearInReview: (YearInReview) -> Unit,
 	onMangaClick: (Manga) -> Unit,
 	footerContent: (@Composable () -> Unit)? = null,
+	initialSection: ReaderJourneySection = ReaderJourneySection.OVERVIEW,
+	showSectionSelector: Boolean = true,
+	hideProfileCard: Boolean = false,
 ) {
 	val visibleRevisited = remember(stats.revisited, matureMode) {
 		stats.revisited.filter { record -> record.manga != null }
 	}
-	var journeySection by rememberSaveable { mutableStateOf(ReaderJourneySection.OVERVIEW) }
+	var journeySection by rememberSaveable(initialSection) { mutableStateOf(initialSection) }
 	var showProfileEditor by rememberSaveable { mutableStateOf(false) }
 	var showCosmeticsEditor by rememberSaveable { mutableStateOf(false) }
 
-	LaunchedEffect(stats.isJourneyEnabled) {
-		if (!stats.isJourneyEnabled && journeySection == ReaderJourneySection.ACHIEVEMENTS) {
+	LaunchedEffect(stats.isJourneyEnabled, showSectionSelector) {
+		if (showSectionSelector && !stats.isJourneyEnabled && journeySection == ReaderJourneySection.ACHIEVEMENTS) {
 			journeySection = ReaderJourneySection.OVERVIEW
 		}
 	}
@@ -166,21 +169,23 @@ fun StatsScreen(
 			contentPadding = PaddingValues(top = 10.dp, bottom = bottomInset + 36.dp),
 			verticalArrangement = Arrangement.spacedBy(16.dp),
 		) {
-			item("journey-section") {
-				ReaderJourneySectionSelector(
-					selected = journeySection,
-					showAchievements = stats.isJourneyEnabled,
-					onSelect = { next ->
-						journeySection = next
-						if (next != ReaderJourneySection.STATISTICS) {
-							onScopeChange(StatsContentScope.OVERVIEW)
-						}
-					},
-				)
+			if (showSectionSelector) {
+				item("journey-section") {
+					ReaderJourneySectionSelector(
+						selected = journeySection,
+						showAchievements = stats.isJourneyEnabled,
+						onSelect = { next ->
+							journeySection = next
+							if (next != ReaderJourneySection.STATISTICS) {
+								onScopeChange(StatsContentScope.OVERVIEW)
+							}
+						},
+					)
+				}
 			}
 			when (journeySection) {
 				ReaderJourneySection.OVERVIEW -> {
-					if (stats.isJourneyEnabled) {
+					if (stats.isJourneyEnabled && !hideProfileCard) {
 						item("profile") {
 							ReaderProfileCard(
 								stats = stats,
@@ -797,7 +802,7 @@ private val ReadingPersonality.titleRes: Int
 		ReadingPersonality.BALANCED -> R.string.reader_journey_personality_balanced
 	}
 
-private enum class ReaderJourneySection {
+enum class ReaderJourneySection {
 	OVERVIEW,
 	STATISTICS,
 	ACHIEVEMENTS,
@@ -1071,7 +1076,7 @@ private fun AchievementCard(progress: ReaderAchievementProgress) {
 	}
 }
 
-private val ReaderAchievementId.titleRes: Int
+internal val ReaderAchievementId.titleRes: Int
 	@StringRes get() = when (this) {
 		ReaderAchievementId.FIRST_CHAPTER -> R.string.reader_journey_achievement_first_chapter
 		ReaderAchievementId.CHAPTERS_100 -> R.string.reader_journey_achievement_chapters_100

@@ -5,6 +5,8 @@ data class ReaderProfileSettings(
 	val selectedTitle: ReaderAchievementId? = null,
 	val showcase: List<ReaderAchievementId> = emptyList(),
 	val cosmetics: ReaderJourneyCosmeticLoadout = ReaderJourneyCosmeticLoadout(),
+	val bannerUri: String? = null,
+	val avatarUri: String? = null,
 ) {
 	val initial: String
 		get() = displayName.trim().firstOrNull()?.uppercase() ?: "R"

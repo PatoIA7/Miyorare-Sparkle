@@ -40,7 +40,12 @@ class NavConfigViewModel @Inject constructor(
 	private var commitJob: Job? = null
 
 	val availableItems
-		get() = NavItem.entries.filter { it !in MainNavigationPreferences.fixed && it !in items.value && it.isAvailable(settings) }
+		get() = NavItem.entries.filter {
+			it !in MainNavigationPreferences.fixed &&
+				it !in MainNavigationPreferences.removed &&
+				it !in items.value &&
+				it.isAvailable(settings)
+		}
 
 	fun reorder(fromPos: Int, toPos: Int) {
 		if (fromPos !in items.value.indices || toPos !in items.value.indices) return

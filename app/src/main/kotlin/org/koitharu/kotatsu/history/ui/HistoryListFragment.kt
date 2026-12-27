@@ -145,13 +145,17 @@ class HistoryListFragment : MangaListFragment() {
 		super.onSaveInstanceState(outState)
 	}
 
+	private val isEmbedded: Boolean
+		get() = arguments?.getBoolean(ARG_EMBEDDED, false) == true
+
 	override fun onResume() {
 		super.onResume()
-		if (!isHidden) installHistorySearchHandler()
+		if (!isHidden && !isEmbedded) installHistorySearchHandler()
 	}
 
 	override fun onHiddenChanged(hidden: Boolean) {
 		super.onHiddenChanged(hidden)
+		if (isEmbedded) return
 		if (hidden) {
 			exitInlineSearch(clearQuery = false, endSession = false)
 			(activity as? MainActivity)?.releaseSharedSearchBarOwner(this)
@@ -162,8 +166,10 @@ class HistoryListFragment : MangaListFragment() {
 
 	override fun onDestroyView() {
 		(activity as? MainActivity)?.bottomNav?.removeOnLayoutChangeListener(bottomNavLayoutListener)
-		exitInlineSearch(clearQuery = false, endSession = false)
-		(activity as? MainActivity)?.releaseSharedSearchBarOwner(this)
+		if (!isEmbedded) {
+			exitInlineSearch(clearQuery = false, endSession = false)
+			(activity as? MainActivity)?.releaseSharedSearchBarOwner(this)
+		}
 		inlineSearchEdit?.let { (it.parent as? ViewGroup)?.removeView(it) }
 		inlineSearchEdit = null
 		searchBackCallback = null
@@ -176,18 +182,20 @@ class HistoryListFragment : MangaListFragment() {
 	)
 
 	private fun updateInlineSearchHint() {
+		if (isEmbedded) return
 		inlineSearchEdit?.hint = searchHint()
 		(activity as? MainActivity)?.updateSharedSearchBarHint(this, searchHint())
 	}
 
 	private fun installHistorySearchHandler() {
+		if (isEmbedded) return
 		val host = activity as? MainActivity ?: return
 		host.installSharedSearchBarOwner(this, searchHint(), ::openInlineSearch)
 		if (restoreInlineSearch) openInlineSearch()
 	}
 
 	fun openInlineSearch() {
-		if (inlineSearchActive || isHidden) return
+		if (isEmbedded || inlineSearchActive || isHidden) return
 		val host = activity as? MainActivity ?: return
 		val bar = host.findViewById<SearchBar>(R.id.search_bar) ?: return
 		val edit = inlineSearchEdit ?: createInlineSearchEdit(bar) ?: return
@@ -303,8 +311,15 @@ class HistoryListFragment : MangaListFragment() {
 		}
 	}
 
-	private companion object {
-		const val STATE_INLINE_SEARCH = "history_inline_search_active"
+	companion object {
+		private const val STATE_INLINE_SEARCH = "history_inline_search_active"
+		private const val ARG_EMBEDDED = "history_embedded"
+
+		fun newEmbeddedInstance(): HistoryListFragment = HistoryListFragment().apply {
+			arguments = (arguments ?: Bundle()).apply {
+				putBoolean(ARG_EMBEDDED, true)
+			}
+		}
 	}
 
 	override fun onCreateAdapter() = HistoryListAdapter(

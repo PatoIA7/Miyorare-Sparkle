@@ -19,10 +19,13 @@ import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.nav.router
+import org.koitharu.kotatsu.core.util.ShareHelper
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.main.ui.MainActivity
 import org.koitharu.kotatsu.main.ui.hasSharedSearchBar
@@ -32,6 +35,9 @@ import org.koitharu.kotatsu.main.ui.updateSharedSearchBarHint
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.ui.ScrobblerAuthHelper
 import org.koitharu.kotatsu.settings.compose.MiyorareTheme
+import org.koitharu.kotatsu.stats.domain.YearInReview
+import org.koitharu.kotatsu.stats.share.YearInReviewShareCard
+import org.koitharu.kotatsu.stats.ui.StatsViewModel
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -39,6 +45,7 @@ class DiscoveryHubFragment : Fragment() {
 	@Inject lateinit var imageLoader: ImageLoader
 	@Inject lateinit var scrobblerAuthHelper: ScrobblerAuthHelper
 	private val viewModel by viewModels<DiscoveryHubViewModel>()
+	private val statsViewModel by viewModels<StatsViewModel>()
 	private val scrollRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
 	fun scrollToTop() { scrollRequests.tryEmit(Unit) }
@@ -52,8 +59,17 @@ class DiscoveryHubFragment : Fragment() {
 				val account by viewModel.account.collectAsState()
 				val knownTracking by viewModel.knownTracking.collectAsState()
 				val mangaBakaPersonal by viewModel.mangaBakaPersonal.collectAsState()
-				DiscoveryHubScreen(
-					state = state,
+				val stats by statsViewModel.stats.collectAsState()
+				val statsLoading by statsViewModel.isLoading.collectAsState()
+				val period by statsViewModel.period.collectAsState()
+				val scope by statsViewModel.scope.collectAsState()
+				val matureMode by statsViewModel.matureMode.collectAsState()
+				val selectedCategories by statsViewModel.selectedCategories.collectAsState()
+				val categories by statsViewModel.favoriteCategories.collectAsState(emptyList())
+				val readerProfile by statsViewModel.readerProfile.collectAsState()
+				val yearInReview by statsViewModel.yearInReview.collectAsState()
+				HomeHubScreen(
+					discoveryState = state,
 					services = viewModel.services,
 					imageLoader = imageLoader,
 					onProvider = viewModel::selectProvider,
@@ -82,9 +98,41 @@ class DiscoveryHubFragment : Fragment() {
 					onMangaBakaExploreSeeAll = { type ->
 						startActivity(TrackerCatalogActivity.mangaBakaExploreIntent(requireContext(), type))
 					},
+					stats = stats,
+					statsLoading = statsLoading,
+					period = period,
+					scope = scope,
+					matureMode = matureMode,
+					categories = categories,
+					selectedCategories = selectedCategories,
+					readerProfile = readerProfile,
+					yearInReview = yearInReview,
+					onPeriodChange = { statsViewModel.period.value = it },
+					onScopeChange = { statsViewModel.scope.value = it },
+					onMatureModeChange = statsViewModel::setMatureMode,
+					onCategoryToggle = statsViewModel::toggleCategory,
+					onCategoriesClear = statsViewModel::clearCategories,
+					onProfileUpdate = statsViewModel::updateReaderProfile,
+					onDisplayNameUpdate = statsViewModel::updateReaderDisplayName,
+					onBannerUpdate = statsViewModel::updateReaderBanner,
+					onAvatarUpdate = statsViewModel::updateReaderAvatar,
+					onCosmeticsUpdate = statsViewModel::updateReaderCosmetics,
+					onShareYearInReview = ::shareYearInReview,
+					onMangaClick = { router.openDetails(it) },
+					childFragmentManager = childFragmentManager,
 				)
 			}
 		} }
+	}
+
+	private fun shareYearInReview(review: YearInReview) {
+		viewLifecycleOwner.lifecycleScope.launch {
+			val context = requireContext()
+			val uri = withContext(Dispatchers.Default) {
+				YearInReviewShareCard.renderToShareUri(context, review)
+			}
+			ShareHelper(context).shareImage(uri)
+		}
 	}
 
 	override fun onViewCreated(view: View, savedInstanceState: Bundle?) {

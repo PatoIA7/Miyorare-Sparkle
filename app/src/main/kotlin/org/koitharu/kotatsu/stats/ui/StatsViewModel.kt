@@ -146,6 +146,36 @@ class StatsViewModel @Inject constructor(
 		)
 	}
 
+	fun updateReaderDisplayName(displayName: String) {
+		profileStore.updateDisplayName(displayName)
+	}
+
+	fun updateReaderBanner(sourceUri: android.net.Uri?) {
+		if (sourceUri == null) {
+			profileStore.updateBannerUri(null)
+			return
+		}
+		launchJob(Dispatchers.Default) {
+			val localUri = profileStore.saveLocalImage(sourceUri, "banner")
+			if (localUri != null) {
+				profileStore.updateBannerUri(localUri)
+			}
+		}
+	}
+
+	fun updateReaderAvatar(sourceUri: android.net.Uri?) {
+		if (sourceUri == null) {
+			profileStore.updateAvatarUri(null)
+			return
+		}
+		launchJob(Dispatchers.Default) {
+			val localUri = profileStore.saveLocalImage(sourceUri, "avatar")
+			if (localUri != null) {
+				profileStore.updateAvatarUri(localUri)
+			}
+		}
+	}
+
 	fun updateReaderCosmetics(loadout: ReaderJourneyCosmeticLoadout) {
 		val currentRank = ReaderJourneyRules.progress(stats.value.lifetimeXp).rank
 		val sanitized = ReaderJourneyCosmeticLoadout(
