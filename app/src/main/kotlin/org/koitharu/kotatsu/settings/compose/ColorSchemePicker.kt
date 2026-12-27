@@ -38,6 +38,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.ColorScheme
+import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.miyorareSurface
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.rememberHapticEffect
 import com.google.android.material.R as materialR
@@ -72,11 +74,14 @@ fun ColorSchemePickerRow(
 		schemes.map { it to resolveSchemeColors(context, it.styleResId) }
 	}
 	val listState = rememberLazyListState()
+	val palette = LocalMiyorareVisualPalette.current
 
 	Surface(
-		modifier = Modifier.fillMaxWidth(),
+		modifier = Modifier
+			.fillMaxWidth()
+			.miyorareSurface(palette, shape),
 		shape = shape,
-		color = MaterialTheme.colorScheme.surfaceContainer,
+		color = if (palette.isModern) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
 	) {
 		Column(
 			modifier = Modifier.padding(vertical = 12.dp),

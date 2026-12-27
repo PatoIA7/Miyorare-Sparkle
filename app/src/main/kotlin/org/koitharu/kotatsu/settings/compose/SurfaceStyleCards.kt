@@ -711,9 +711,19 @@ private fun SurfaceStyleLivePreviewCard(
     val hazeState = remember { HazeState() }
 
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .surfaceStyleFinish(
+                config = config,
+                baseColor = cardColor,
+                shape = shape,
+                darkTheme = darkTheme,
+                accent = accent,
+                isFloatingNavBar = false,
+            ),
         shape = shape,
-        color = cardColor,
+        color = Color.Transparent,
     ) {
         Column(
             modifier = Modifier

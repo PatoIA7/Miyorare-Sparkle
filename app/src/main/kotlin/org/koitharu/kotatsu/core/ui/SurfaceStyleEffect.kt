@@ -78,9 +78,16 @@ data class SurfaceStyleConfig(
 	fun effectiveEntireUiProfile(): SurfaceProfile =
 		if (isEntireUiActive) entireUi else SurfaceProfile(style = SurfaceStyle.SOLID)
 
-	/** True when View-based chrome, dialogs, sheets, or popups should replace their default background with this surface style. */
+	/** True when View-based non-floating chrome should replace its default background with this surface style. */
 	fun shouldOverrideViewSurface(): Boolean =
 		isEntireUiActive && (entireUi.isGlass || entireUi.solidTransparency > 0)
+
+	/**
+	 * True when floating overlays (dialogs, bottom/side sheets, popup menus) should replace their
+	 * default background with this surface style. Not blocked by [SurfaceApplyScope.FLOATING_ONLY].
+	 */
+	fun shouldOverrideFloatingOverlaySurface(): Boolean =
+		entireUi.isGlass || entireUi.solidTransparency > 0
 
 	/**
 	 * Both profiles are now independent and always active for their respective target surfaces.
@@ -900,8 +907,9 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 	darkTheme: Boolean,
 	strokeWidthPx: Int = 1,
 	accentColor: Int = AndroidColor.TRANSPARENT,
+	ignoreApplyScope: Boolean = false,
 ): Drawable {
-	val profile = effectiveEntireUiProfile()
+	val profile = if (ignoreApplyScope) entireUi else effectiveEntireUiProfile()
 	val resolvedBase = resolveGlassBaseColor(baseColor, darkTheme, profile.isGlass)
 	return when (profile.style) {
 		SurfaceStyle.LUMINOUS_GLASS -> {
@@ -949,6 +957,7 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 	darkTheme: Boolean,
 	strokeWidthPx: Int = 1,
 	accentColor: Int = AndroidColor.TRANSPARENT,
+	ignoreApplyScope: Boolean = false,
 ): Drawable {
 	val drawable = createSurfaceDrawable(
 		baseColor = baseColor,
@@ -956,6 +965,7 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 		darkTheme = darkTheme,
 		strokeWidthPx = strokeWidthPx,
 		accentColor = accentColor,
+		ignoreApplyScope = ignoreApplyScope,
 	)
 	if (drawable is GradientDrawable && topCornerRadiusPx != bottomCornerRadiusPx) {
 		drawable.cornerRadii = floatArrayOf(
@@ -1055,15 +1065,40 @@ fun View.applyEntireUiSurfaceStyle(
 }
 
 /**
- * Applies the global **Entire UI** surface finish to an Android [Dialog] window (used by
- * [AlertDialogFragment] and [buildAlertDialog]). No-ops when scoped to [SurfaceApplyScope.FLOATING_ONLY]
- * or when using opaque [SurfaceStyle.SOLID].
+ * Clears opaque inner backgrounds inside an AppCompat/Material [Dialog] so the glass/translucent
+ * window drawable applied by [applyToDialogWindow] is not covered up by `parentPanel`, inner panels,
+ * or a custom ViewBinding root.
+ */
+fun clearOpaqueDialogBackgrounds(dialog: Dialog, contentRoot: View? = null) {
+	val window = dialog.window ?: return
+	val panelIds = intArrayOf(
+		appcompatR.id.parentPanel,
+		appcompatR.id.topPanel,
+		appcompatR.id.contentPanel,
+		appcompatR.id.buttonPanel,
+		appcompatR.id.customPanel,
+		appcompatR.id.custom,
+		android.R.id.content,
+	)
+	for (id in panelIds) {
+		window.findViewById<View>(id)?.background = null
+	}
+	if (contentRoot != null) {
+		contentRoot.background = null
+	}
+}
+
+/**
+ * Applies the active surface finish to a floating Android [Dialog] window (used by
+ * [AlertDialogFragment] and [buildAlertDialog]). Dialogs are floating overlays so this is not
+ * blocked by [SurfaceApplyScope.FLOATING_ONLY]; only no-ops when using fully opaque [SurfaceStyle.SOLID].
  */
 fun SurfaceStyleConfig.applyToDialogWindow(
 	dialog: Dialog,
 	cornerRadiusDp: Float = 28f,
+	contentRoot: View? = null,
 ) {
-	if (!shouldOverrideViewSurface()) return
+	if (!shouldOverrideFloatingOverlaySurface()) return
 	val window = dialog.window ?: return
 	val context = dialog.context
 	val density = context.resources.displayMetrics.density
@@ -1080,8 +1115,13 @@ fun SurfaceStyleConfig.applyToDialogWindow(
 			darkTheme = darkTheme,
 			strokeWidthPx = density.toInt().coerceAtLeast(1),
 			accentColor = accent,
+			ignoreApplyScope = true,
 		),
 	)
+	clearOpaqueDialogBackgrounds(dialog, contentRoot)
+	window.decorView.post {
+		clearOpaqueDialogBackgrounds(dialog, contentRoot)
+	}
 	if (entireUi.isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 		runCatching {
 			window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
@@ -1093,9 +1133,10 @@ fun SurfaceStyleConfig.applyToDialogWindow(
 }
 
 /**
- * Applies the global **Entire UI** surface finish to a bottom/side sheet container view (used by
- * [BaseAdaptiveSheet]). Lifts strict `#000000` AMOLED backgrounds when glass is active so tints,
- * highlights, and borders remain visible while preserving readable text and icons.
+ * Applies the active surface finish to a floating bottom/side sheet container view (used by
+ * [BaseAdaptiveSheet]). Sheets are floating overlays so this is not blocked by
+ * [SurfaceApplyScope.FLOATING_ONLY]. Lifts strict `#000000` AMOLED backgrounds when glass is active
+ * so tints, highlights, and borders remain visible while preserving readable text and icons.
  */
 fun SurfaceStyleConfig.applyToSheetView(
 	sheetView: View,
@@ -1103,7 +1144,7 @@ fun SurfaceStyleConfig.applyToSheetView(
 	cornerRadiusDp: Float = 28f,
 	roundBottomCorners: Boolean = false,
 ) {
-	if (!shouldOverrideViewSurface()) return
+	if (!shouldOverrideFloatingOverlaySurface()) return
 	val context = sheetView.context
 	val density = context.resources.displayMetrics.density
 	val darkTheme = context.isNightModeActive()
@@ -1121,6 +1162,7 @@ fun SurfaceStyleConfig.applyToSheetView(
 		darkTheme = darkTheme,
 		strokeWidthPx = density.toInt().coerceAtLeast(1),
 		accentColor = accent,
+		ignoreApplyScope = true,
 	)
 	sheetView.clipToOutline = true
 	if (window != null && entireUi.isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -1170,16 +1212,16 @@ fun SurfaceStyleConfig.applyToActivityWindow(
 }
 
 /**
- * Applies the global **Entire UI** surface finish to an AndroidX [androidx.appcompat.widget.PopupMenu]
- * after `show()` has created its internal popup window. No-ops cleanly in `FLOATING_ONLY` mode or
- * if the platform/library internals differ.
+ * Applies the active surface finish to an AndroidX [androidx.appcompat.widget.PopupMenu].
+ * Safe to call both **before** and **after** `show()`. Popup menus are floating overlays so this
+ * is not blocked by [SurfaceApplyScope.FLOATING_ONLY].
  */
 fun SurfaceStyleConfig.applyToPopupMenu(
 	popup: androidx.appcompat.widget.PopupMenu,
 	context: Context,
 	cornerRadiusDp: Float = 18f,
 ) {
-	if (!shouldOverrideViewSurface()) return
+	if (!shouldOverrideFloatingOverlaySurface()) return
 	runCatching {
 		val helperField = androidx.appcompat.widget.PopupMenu::class.java.getDeclaredField("mPopup")
 			.apply { isAccessible = true }
@@ -1196,14 +1238,21 @@ fun SurfaceStyleConfig.applyToPopupMenu(
 			fallback = context.getThemeColor(materialR.attr.colorSurface, if (darkTheme) 0xFF1A1A1E.toInt() else 0xFFF5F5F7.toInt()),
 		)
 		val accent = context.getThemeColor(appcompatR.attr.colorPrimary, AndroidColor.TRANSPARENT)
-		listPopup.setBackgroundDrawable(
-			createSurfaceDrawable(
-				baseColor = rawBase,
-				cornerRadiusPx = cornerRadiusDp * density,
-				darkTheme = darkTheme,
-				strokeWidthPx = density.toInt().coerceAtLeast(1),
-				accentColor = accent,
-			),
+		val drawable = createSurfaceDrawable(
+			baseColor = rawBase,
+			cornerRadiusPx = cornerRadiusDp * density,
+			darkTheme = darkTheme,
+			strokeWidthPx = density.toInt().coerceAtLeast(1),
+			accentColor = accent,
+			ignoreApplyScope = true,
 		)
+		listPopup.setBackgroundDrawable(drawable)
+		// Also update the underlying PopupWindow directly if it has already been created.
+		runCatching {
+			val popupWindowField = androidx.appcompat.widget.ListPopupWindow::class.java.getDeclaredField("mPopup")
+				.apply { isAccessible = true }
+			val popupWindow = popupWindowField.get(listPopup) as? android.widget.PopupWindow
+			popupWindow?.setBackgroundDrawable(drawable)
+		}
 	}
 }

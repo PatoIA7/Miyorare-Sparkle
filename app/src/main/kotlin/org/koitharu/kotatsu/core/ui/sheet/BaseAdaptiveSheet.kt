@@ -106,11 +106,20 @@ abstract class BaseAdaptiveSheet<B : ViewBinding> : AppCompatDialogFragment(),
 		val sheetView = sideSheet ?: bottomSheet
 		if (sheetView != null) {
 			sheetView.clipToOutline = true
-			SurfaceStyleConfig.fromPreferences(requireContext()).applyToSheetView(
+			val surfaceConfig = SurfaceStyleConfig.fromPreferences(requireContext())
+			surfaceConfig.applyToSheetView(
 				sheetView = sheetView,
 				window = dialog?.window,
 				roundBottomCorners = sideSheet != null,
 			)
+			if (surfaceConfig.shouldOverrideFloatingOverlaySurface()) {
+				view?.background = null
+				(sheetView as? ViewGroup)?.getChildAt(0)?.let { inner ->
+					if (inner != view && (inner.background is ColorDrawable || inner.background is MaterialShapeDrawable)) {
+						inner.background = null
+					}
+				}
+			}
 		}
 	}
 

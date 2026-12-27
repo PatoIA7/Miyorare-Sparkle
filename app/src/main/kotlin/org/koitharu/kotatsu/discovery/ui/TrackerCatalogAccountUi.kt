@@ -38,6 +38,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -49,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.miyorareSurface
 import org.koitharu.kotatsu.discovery.domain.CatalogAccountState
 import org.koitharu.kotatsu.discovery.domain.CatalogTrackingDraft
 import org.koitharu.kotatsu.discovery.domain.CatalogTrackingEditorState
@@ -75,10 +78,12 @@ internal fun CatalogAccountBar(
 	modifier: Modifier = Modifier,
 ) {
 	var expanded by remember(account.service, account.authorized) { mutableStateOf(false) }
+	val palette = LocalMiyorareVisualPalette.current
+	val shape = RoundedCornerShape(18.dp)
 	Surface(
-		modifier = modifier.fillMaxWidth().testTag("catalog_account"),
-		shape = RoundedCornerShape(18.dp),
-		color = MaterialTheme.colorScheme.surfaceContainer,
+		modifier = modifier.fillMaxWidth().miyorareSurface(palette, shape).testTag("catalog_account"),
+		shape = shape,
+		color = if (palette.isModern) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
 	) {
 		Row(
 			Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
@@ -214,10 +219,12 @@ internal fun CatalogTrackingCard(
 	onManage: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
+	val palette = LocalMiyorareVisualPalette.current
+	val shape = RoundedCornerShape(18.dp)
 	Surface(
-		modifier = modifier.fillMaxWidth().testTag("catalog_tracking_card"),
-		shape = RoundedCornerShape(18.dp),
-		color = MaterialTheme.colorScheme.surfaceContainer,
+		modifier = modifier.fillMaxWidth().miyorareSurface(palette, shape).testTag("catalog_tracking_card"),
+		shape = shape,
+		color = if (palette.isModern) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
 	) {
 		Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 			Text(

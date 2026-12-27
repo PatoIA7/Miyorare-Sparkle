@@ -31,9 +31,10 @@ class PopupMenuMediator(
 		menu.setForceShowIcon(true)
 		menu.setOnMenuItemClickListener(this)
 		menu.setOnDismissListener(this)
+		val surfaceConfig = SurfaceStyleConfig.fromPreferences(v.context)
+		surfaceConfig.applyToPopupMenu(menu, v.context)
 		menu.show()
-		SurfaceStyleConfig.fromPreferences(v.context)
-			.applyToPopupMenu(menu, v.context)
+		surfaceConfig.applyToPopupMenu(menu, v.context)
 		return true
 	}
 

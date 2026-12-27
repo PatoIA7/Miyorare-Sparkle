@@ -44,6 +44,8 @@ import org.koitharu.kotatsu.core.prefs.MiyorareAdaptivePalette
 import org.koitharu.kotatsu.core.prefs.MiyorareModernPaletteSource
 import org.koitharu.kotatsu.core.prefs.MiyorareThemePreset
 import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
+import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.miyorareSurface
 import org.koitharu.kotatsu.core.ui.resolveMiyorareClassicDerivedColorScheme
 import org.koitharu.kotatsu.core.ui.resolveMiyorareThemeColors
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
@@ -178,10 +180,13 @@ private fun MiyorarePreviewPickerRow(
     shape: Shape,
 ) {
     val haptic = rememberHapticEffect()
+    val palette = LocalMiyorareVisualPalette.current
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .miyorareSurface(palette, shape),
         shape = shape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        color = if (palette.isModern) Color.Transparent else MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier.padding(vertical = 12.dp),

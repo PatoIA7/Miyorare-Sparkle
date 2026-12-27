@@ -50,6 +50,8 @@ import coil3.request.ImageRequest
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.parser.favicon.faviconUri
+import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.miyorareSurface
 import org.koitharu.kotatsu.core.util.ext.adjustPopupMenuIcons
 import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.core.util.ext.setOptionalIconsVisibleCompat
@@ -248,12 +250,14 @@ private fun DuplicateCard(
 	onPreview: (DuplicateCardModel) -> Unit,
 	onReplace: (DuplicateCardModel) -> Unit,
 ) {
+	val palette = LocalMiyorareVisualPalette.current
+	val shape = RoundedCornerShape(26.dp)
 	Surface(
 		onClick = { onPreview(card) },
 		enabled = !card.isBlocked,
-		shape = RoundedCornerShape(26.dp),
-		color = MaterialTheme.colorScheme.surfaceContainerHigh,
-		modifier = Modifier.fillMaxWidth(),
+		shape = shape,
+		color = if (palette.isModern) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerHigh,
+		modifier = Modifier.fillMaxWidth().miyorareSurface(palette, shape),
 	) {
 		Box {
 			Row(modifier = Modifier.padding(14.dp)) {
