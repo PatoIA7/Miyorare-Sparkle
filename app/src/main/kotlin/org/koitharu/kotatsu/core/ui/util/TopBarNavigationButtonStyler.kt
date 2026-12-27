@@ -120,10 +120,11 @@ private fun ActionMenuView.applyTonalPillStyle() {
 	// One-time container setup: the rounded-rectangle pill fill, no internal padding, and clip its
 	// children to the pill outline. Vertical-center gravity keeps the cells centered no matter how
 	// tall the container is ultimately measured.
-	if (getTag(R.id.tag_tonal_action_pill) == null) {
-		setTag(R.id.tag_tonal_action_pill, true)
+	val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
+	if (getTag(R.id.tag_tonal_action_pill) != surfaceConfig) {
+		setTag(R.id.tag_tonal_action_pill, surfaceConfig)
 		setPadding(0, 0, 0, 0)
-		background = context.createPillBackground(metrics.cellSize)
+		background = context.createPillBackground(metrics.cellSize, surfaceConfig)
 		clipToOutline = true
 		gravity = Gravity.CENTER_VERTICAL
 	}
