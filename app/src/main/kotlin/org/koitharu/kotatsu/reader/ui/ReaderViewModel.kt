@@ -118,6 +118,8 @@ import org.koitharu.kotatsu.reader.domain.ReaderDiagnostics
 
 private const val BOUNDS_PAGE_OFFSET = 2
 private const val PREFETCH_LIMIT = 10
+private const val PREFETCH_BACKWARD_LIMIT = 3
+private const val PREFETCH_FORWARD_PRIORITY = 3
 private const val EPUB_SLIDER_MAX = 1000
 
 @HiltViewModel
@@ -850,7 +852,14 @@ class ReaderViewModel @Inject constructor(
                 }
             }
             if (pageLoader.isPrefetchApplicable()) {
-                pageLoader.prefetch(pages.trySublist(upperPos + 1, upperPos + PREFETCH_LIMIT))
+                val forward = pages.trySublist(upperPos + 1, upperPos + PREFETCH_LIMIT)
+                val backward = pages.trySublist(lowerPos - PREFETCH_BACKWARD_LIMIT, lowerPos).asReversed()
+                val combined = if (backward.isEmpty()) {
+                    forward
+                } else {
+                    forward.take(PREFETCH_FORWARD_PRIORITY) + backward + forward.drop(PREFETCH_FORWARD_PRIORITY)
+                }
+                pageLoader.prefetch(combined)
             }
         }
     }
