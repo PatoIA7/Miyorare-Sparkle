@@ -11,7 +11,6 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.doOnPreDraw
 import androidx.core.view.updateLayoutParams
 import androidx.recyclerview.widget.RecyclerView
-import androidx.recyclerview.widget.SimpleItemAnimator
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.coroutineScope
@@ -86,8 +85,6 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 		super.onViewBindingCreated(binding, savedInstanceState)
 		with(binding.recyclerView) {
 			setHasFixedSize(true)
-			setItemViewCacheSize(8)
-			(itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
 			adapter = readerAdapter
 			addOnPageScrollListener(pageScrollListener)
 			recyclerLifecycleDispatcher = RecyclerViewLifecycleDispatcher().also {

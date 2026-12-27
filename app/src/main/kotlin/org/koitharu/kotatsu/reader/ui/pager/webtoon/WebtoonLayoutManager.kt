@@ -35,9 +35,8 @@ class WebtoonLayoutManager : LinearLayoutManager {
 			super.calculateExtraLayoutSpace(state, extraLayoutSpace)
 			return
 		}
-		val baseExtra = height
-		val leadExtra = (height * 1.5f).toInt()
-		extraLayoutSpace[0] = if (scrollDirection < 0) leadExtra else baseExtra
-		extraLayoutSpace[1] = if (scrollDirection > 0) leadExtra else baseExtra
+		val pageSize = height
+		extraLayoutSpace[0] = if (scrollDirection < 0) pageSize else 0
+		extraLayoutSpace[1] = if (scrollDirection < 0) 0 else pageSize
 	}
 }

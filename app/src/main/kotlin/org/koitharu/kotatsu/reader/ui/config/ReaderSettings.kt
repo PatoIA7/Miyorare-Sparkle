@@ -79,10 +79,6 @@ data class ReaderSettings(
 
 	@CheckResult
 	fun applyBitmapConfig(ssiv: SubsamplingScaleImageView): Boolean {
-		val eagerLoading = !ssiv.context.isLowRamDevice()
-		if (ssiv.isEagerLoadingEnabled != eagerLoading) {
-			ssiv.isEagerLoadingEnabled = eagerLoading
-		}
 		val config = bitmapConfig
 		return if (ssiv.regionDecoderFactory.bitmapConfig != config) {
 			// AVIF-capable factories: sources like Mangago serve AVIF mislabelled as image/jpeg,

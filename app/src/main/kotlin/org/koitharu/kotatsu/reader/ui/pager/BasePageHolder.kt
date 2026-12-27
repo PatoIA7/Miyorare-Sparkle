@@ -74,8 +74,6 @@ abstract class BasePageHolder<B : ViewBinding>(
 	// Track what is attached to SSIV, even when a newer load state is waiting for the UI thread.
 	protected var imagePage: ReaderPage? = null
 		private set
-	private var imageSourceUri: Uri? = null
-	private var imageCrop: PageCrop? = null
 
 	var boundData: ReaderPage? = null
 		private set
@@ -157,26 +155,17 @@ abstract class BasePageHolder<B : ViewBinding>(
 		}
 		settings.applyBitmapConfig(ssiv)
 		imagePage = boundData
-		imageSourceUri = (state.source as? ImageSource.Uri)?.uri
-		imageCrop = state.crop
 		ssiv.setImage(state.source)
 	}
 
 	fun bind(data: ReaderPage) {
 		afterCrop = null
-		val isSamePage = boundData?.let {
-			it.id == data.id && it.chapterId == data.chapterId && it.url == data.url
-		} == true
-		if (!isSamePage) {
+		if (boundData?.id != data.id) {
 			clearAnimation()
 			clearUpscale()
-			imageSourceUri = null
-			imageCrop = null
 		}
 		boundData = data
-		if (!isSamePage || viewModel.state.value !is PageState.Shown) {
-			viewModel.onBind(data.toMangaPage())
-		}
+		viewModel.onBind(data.toMangaPage())
 		onBind(data)
 	}
 
@@ -224,8 +213,6 @@ abstract class BasePageHolder<B : ViewBinding>(
 		viewModel.onRecycle()
 		clearAnimation()
 		imagePage = null
-		imageSourceUri = null
-		imageCrop = null
 		ssiv.recycle()
 	}
 
@@ -308,32 +295,16 @@ abstract class BasePageHolder<B : ViewBinding>(
 			}
 
 			is PageState.Loaded -> {
+				bindingInfo.textViewStatus.setText(R.string.preparing_)
+				bindingInfo.textViewStatus.isVisible = true
 				if (state.isAnimatedImage) {
-					bindingInfo.textViewStatus.setText(R.string.preparing_)
-					bindingInfo.textViewStatus.isVisible = true
 					showAnimatedImage(state)
 				} else {
 					clearAnimation()
-					val configChanged = settings.applyBitmapConfig(ssiv)
-					val newUri = (state.source as? ImageSource.Uri)?.uri
-					val isSameInstalledSource = !configChanged &&
-						newUri != null &&
-						newUri == imageSourceUri &&
-						state.crop == imageCrop &&
-						imagePage?.id == boundData?.id &&
-						ssiv.isReady
-					if (isSameInstalledSource) {
-						bindingInfo.textViewStatus.isVisible = false
-						viewModel.onImageLoaded()
-					} else {
-						bindingInfo.textViewStatus.setText(R.string.preparing_)
-						bindingInfo.textViewStatus.isVisible = true
-						afterCrop = state.previousCrop?.takeIf { ssiv.isReady }?.let { captureCropPosition(it, state.crop) }
-						imagePage = boundData
-						imageSourceUri = newUri
-						imageCrop = state.crop
-						ssiv.setImage(state.source)
-					}
+					settings.applyBitmapConfig(ssiv)
+					afterCrop = state.previousCrop?.takeIf { ssiv.isReady }?.let { captureCropPosition(it, state.crop) }
+					imagePage = boundData
+					ssiv.setImage(state.source)
 				}
 			}
 
@@ -343,8 +314,6 @@ abstract class BasePageHolder<B : ViewBinding>(
 				if (state.preview != null && ssiv.getState() == null) {
 					settings.applyBitmapConfig(ssiv)
 					imagePage = null
-					imageSourceUri = null
-					imageCrop = null
 					ssiv.setImage(state.preview)
 				}
 			}
@@ -369,8 +338,6 @@ abstract class BasePageHolder<B : ViewBinding>(
 		val uri = (state.source as? ImageSource.Uri)?.uri ?: return
 		clearAnimation()
 		imagePage = null
-		imageSourceUri = null
-		imageCrop = null
 		ssiv.recycle()
 		ssiv.isGone = true
 		animatedImageView.isVisible = true
