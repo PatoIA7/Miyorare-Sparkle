@@ -200,16 +200,19 @@ class HomeSummaryRepository @Inject constructor(
 		)
 	}
 
-	private fun classifyFormat(isNovel: Boolean, tags: Collection<TagEntity>): HomeReadingFormat {
+	private fun classifyFormat(
+		isNovel: Boolean,
+		source: org.koitharu.kotatsu.parsers.model.MangaSource,
+		title: String,
+		tags: Collection<TagEntity>,
+		chapterCount: Int,
+	): HomeReadingFormat {
 		if (isNovel) return HomeReadingFormat.NOVELS
-		val isDoujin = tags.any { tag ->
-			val t = tag.title.trim().lowercase(Locale.ROOT)
-			val k = tag.key.trim().lowercase(Locale.ROOT)
-			t == "doujinshi" || t == "doujin" || t == "dōjinshi" || t == "fanzine" ||
-				k == "doujinshi" || k == "doujin" || k == "dōjinshi" || k == "fanzine" ||
-				t.endsWith(":doujinshi") || k.endsWith(":doujinshi")
+		return if (DoujinClassifier.isDoujinOrOneShot(source, title, tags, chapterCount)) {
+			HomeReadingFormat.DOUJINS
+		} else {
+			HomeReadingFormat.MANGA
 		}
-		return if (isDoujin) HomeReadingFormat.DOUJINS else HomeReadingFormat.MANGA
 	}
 
 	private fun timeframeBounds(
@@ -399,6 +402,16 @@ class HomeSummaryRepository @Inject constructor(
 			}
 		}.distinctBy { it.manga.id }
 
+		val visibleIds = visible.map { it.manga.id }
+		val chapterCountsById: Map<Long, Int> = if (visibleIds.isEmpty()) {
+			emptyMap()
+		} else {
+			visibleIds.chunked(500).flatMap { chunk ->
+				runCatching { db.getChaptersDao().findLogicalCounts(chunk) }
+					.getOrDefault(emptyList())
+			}.associate { it.mangaId to it.chapterCount }
+		}
+
 		val mangaList = ArrayList<String>()
 		val novelList = ArrayList<String>()
 		val doujinList = ArrayList<String>()
@@ -406,7 +419,13 @@ class HomeSummaryRepository @Inject constructor(
 
 		for (fav in visible) {
 			val manga = fav.toManga()
-			val format = classifyFormat(manga.isNovelContent, fav.tags)
+			val format = classifyFormat(
+				isNovel = manga.isNovelContent,
+				source = manga.source,
+				title = manga.title,
+				tags = fav.tags,
+				chapterCount = chapterCountsById[fav.manga.id] ?: 0,
+			)
 			val cover = fav.manga.coverUrl
 			when (format) {
 				HomeReadingFormat.MANGA -> mangaList += cover

@@ -255,52 +255,16 @@ class HomeShowcaseRepository @Inject constructor(
 	private fun classifyFormat(
 		isNovel: Boolean,
 		title: String,
-		sourceName: String,
+		source: org.koitharu.kotatsu.parsers.model.MangaSource,
 		tags: Collection<TagEntity>,
 		chapterCount: Int,
 	): ShowcaseFormat {
 		if (isNovel) return ShowcaseFormat.NOVEL
-
-		val isDedicatedDoujinSource = isDoujinSource(sourceName)
-		val hasDoujinOrOneShotTag = tags.any { tag ->
-			matchesDoujinOrOneShot(tag.title) || matchesDoujinOrOneShot(tag.key)
-		}
-		val hasTitleMarker = title.lowercase(Locale.ROOT).let { lower ->
-			lower.contains("[doujin") ||
-				lower.contains("(doujin") ||
-				lower.contains("[one-shot") ||
-				lower.contains("(one-shot") ||
-				lower.contains("[oneshot") ||
-				lower.contains("(oneshot")
-		}
-		val isSingleChapter = chapterCount == 1
-
-		return if (isDedicatedDoujinSource || hasDoujinOrOneShotTag || hasTitleMarker || isSingleChapter) {
+		return if (DoujinClassifier.isDoujinOrOneShot(source, title, tags, chapterCount)) {
 			ShowcaseFormat.DOUJIN_ONESHOT
 		} else {
 			ShowcaseFormat.MANGA
 		}
-	}
-
-	private fun isDoujinSource(sourceName: String): Boolean {
-		val normalized = sourceName.lowercase(Locale.ROOT)
-		return DOUJIN_SOURCE_KEYWORDS.any { normalized.contains(it) }
-	}
-
-	private fun matchesDoujinOrOneShot(raw: String): Boolean {
-		val lower = raw.trim().lowercase(Locale.ROOT)
-		val value = lower.substringAfter(':', lower).trim()
-		return value == "doujin" ||
-			value == "doujinshi" ||
-			value == "dōjinshi" ||
-			value == "fanzine" ||
-			value == "one-shot" ||
-			value == "oneshot" ||
-			value == "one shot" ||
-			lower.contains("doujinshi") ||
-			lower.contains("doujin") ||
-			lower.contains("one-shot") ||
-			lower.contains("oneshot")
 	}
 
 	private fun extractAuthors(raw: String?): List<String> {
