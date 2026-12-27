@@ -79,6 +79,16 @@ class ReaderProfileStore @Inject constructor(
 		_profile.value = current.copy(avatarUri = avatarUri?.takeIf { it.isNotBlank() })
 	}
 
+	fun updateAnnualGoal(goal: Int) {
+		val safeGoal = goal.coerceIn(MIN_ANNUAL_GOAL, MAX_ANNUAL_GOAL)
+		val current = _profile.value
+		if (current.annualGoal == safeGoal) return
+		prefs.edit {
+			putInt(KEY_ANNUAL_GOAL, safeGoal)
+		}
+		_profile.value = current.copy(annualGoal = safeGoal)
+	}
+
 	/**
 	 * Copies a picked media URI into app-private storage so the image stays readable offline and
 	 * across reboots without relying on expiring SAF URI permissions.
@@ -129,6 +139,8 @@ class ReaderProfileStore @Inject constructor(
 			),
 			bannerUri = prefs.getString(KEY_BANNER_URI, null)?.takeIf { it.isNotBlank() },
 			avatarUri = prefs.getString(KEY_AVATAR_URI, null)?.takeIf { it.isNotBlank() },
+			annualGoal = prefs.getInt(KEY_ANNUAL_GOAL, ReaderProfileSettings.DEFAULT_ANNUAL_GOAL)
+				.coerceIn(MIN_ANNUAL_GOAL, MAX_ANNUAL_GOAL),
 		)
 	}
 
@@ -140,11 +152,14 @@ class ReaderProfileStore @Inject constructor(
 		const val KEY_SHOWCASE = "showcase"
 		const val KEY_BANNER_URI = "banner_uri"
 		const val KEY_AVATAR_URI = "avatar_uri"
+		const val KEY_ANNUAL_GOAL = "annual_goal"
 		const val KEY_COSMETIC_FRAME = "cosmetic_frame"
 		const val KEY_COSMETIC_GLOW = "cosmetic_glow"
 		const val KEY_COSMETIC_BACKGROUND = "cosmetic_background"
 		const val KEY_COSMETIC_PROGRESS = "cosmetic_progress"
 		const val MAX_DISPLAY_NAME_LENGTH = 40
 		const val MAX_SHOWCASE = 3
+		const val MIN_ANNUAL_GOAL = 1
+		const val MAX_ANNUAL_GOAL = 999
 	}
 }

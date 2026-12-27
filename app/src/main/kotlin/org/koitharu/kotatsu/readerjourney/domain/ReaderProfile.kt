@@ -7,9 +7,14 @@ data class ReaderProfileSettings(
 	val cosmetics: ReaderJourneyCosmeticLoadout = ReaderJourneyCosmeticLoadout(),
 	val bannerUri: String? = null,
 	val avatarUri: String? = null,
+	val annualGoal: Int = DEFAULT_ANNUAL_GOAL,
 ) {
 	val initial: String
 		get() = displayName.trim().firstOrNull()?.uppercase() ?: "R"
+
+	companion object {
+		const val DEFAULT_ANNUAL_GOAL = 24
+	}
 }
 
 enum class ReadingPersonality {

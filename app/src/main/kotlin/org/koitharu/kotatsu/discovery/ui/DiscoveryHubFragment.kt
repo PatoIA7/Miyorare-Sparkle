@@ -46,6 +46,7 @@ class DiscoveryHubFragment : Fragment() {
 	@Inject lateinit var scrobblerAuthHelper: ScrobblerAuthHelper
 	private val viewModel by viewModels<DiscoveryHubViewModel>()
 	private val statsViewModel by viewModels<StatsViewModel>()
+	private val homeSummaryViewModel by viewModels<HomeSummaryViewModel>()
 	private val scrollRequests = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
 	fun scrollToTop() { scrollRequests.tryEmit(Unit) }
@@ -68,6 +69,8 @@ class DiscoveryHubFragment : Fragment() {
 				val categories by statsViewModel.favoriteCategories.collectAsState(emptyList())
 				val readerProfile by statsViewModel.readerProfile.collectAsState()
 				val yearInReview by statsViewModel.yearInReview.collectAsState()
+				val summarySnapshot by homeSummaryViewModel.snapshot.collectAsState()
+				val summaryTimeframe by homeSummaryViewModel.timeframe.collectAsState()
 				HomeHubScreen(
 					discoveryState = state,
 					services = viewModel.services,
@@ -119,6 +122,11 @@ class DiscoveryHubFragment : Fragment() {
 					onCosmeticsUpdate = statsViewModel::updateReaderCosmetics,
 					onShareYearInReview = ::shareYearInReview,
 					onMangaClick = { router.openDetails(it) },
+					summarySnapshot = summarySnapshot,
+					summaryTimeframe = summaryTimeframe,
+					onSummaryTimeframeChange = homeSummaryViewModel::setTimeframe,
+					onUpdateAnnualGoal = homeSummaryViewModel::setAnnualGoal,
+					predictionsUseCase = homeSummaryViewModel.predictionsUseCase,
 					childFragmentManager = childFragmentManager,
 				)
 			}

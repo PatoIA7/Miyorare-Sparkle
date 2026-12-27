@@ -88,6 +88,8 @@ import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
+import org.koitharu.kotatsu.details.domain.FavouriteReleasePredictionsUseCase
+import org.koitharu.kotatsu.details.ui.prediction.ChapterReleasePredictionRoute
 import org.koitharu.kotatsu.discovery.domain.CatalogAccountState
 import org.koitharu.kotatsu.discovery.domain.CatalogFilter
 import org.koitharu.kotatsu.discovery.domain.CatalogSectionKey
@@ -96,6 +98,7 @@ import org.koitharu.kotatsu.discovery.domain.DiscoveryHubState
 import org.koitharu.kotatsu.discovery.domain.MangaBakaExploreType
 import org.koitharu.kotatsu.discovery.domain.MangaBakaPersonalHomeState
 import org.koitharu.kotatsu.discovery.domain.TrackerCatalogKey
+import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.history.ui.HistoryListFragment
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.readerjourney.domain.ReaderAchievementId
@@ -109,8 +112,6 @@ import org.koitharu.kotatsu.stats.domain.StatsContentScope
 import org.koitharu.kotatsu.stats.domain.StatsMatureMode
 import org.koitharu.kotatsu.stats.domain.StatsPeriod
 import org.koitharu.kotatsu.stats.domain.YearInReview
-import org.koitharu.kotatsu.stats.ui.ReaderJourneySection
-import org.koitharu.kotatsu.stats.ui.StatsScreen
 import org.koitharu.kotatsu.stats.ui.titleRes as achievementTitleRes
 
 private enum class HomeHubMode(val label: String) {
@@ -178,12 +179,19 @@ fun HomeHubScreen(
 	onCosmeticsUpdate: (ReaderJourneyCosmeticLoadout) -> Unit,
 	onShareYearInReview: (YearInReview) -> Unit,
 	onMangaClick: (Manga) -> Unit,
+	// Upgraded Home Summary analytics
+	summarySnapshot: HomeSummarySnapshot,
+	summaryTimeframe: HomeSummaryTimeframe,
+	onSummaryTimeframeChange: (HomeSummaryTimeframe) -> Unit,
+	onUpdateAnnualGoal: (Int) -> Unit,
+	predictionsUseCase: FavouriteReleasePredictionsUseCase,
 	// Embedded History fragment host
 	childFragmentManager: FragmentManager,
 ) {
 	var mode by rememberSaveable { mutableStateOf(HomeHubMode.SUMMARY) }
 	var summaryTab by rememberSaveable { mutableStateOf(HomeSummaryTab.GENERAL) }
 	var showEditDialog by rememberSaveable { mutableStateOf(false) }
+	var showCalendarSheet by rememberSaveable { mutableStateOf(false) }
 
 	val density = LocalDensity.current
 	var headerHeightPx by remember { mutableFloatStateOf(with(density) { 260.dp.toPx() }) }
@@ -279,30 +287,18 @@ fun HomeHubScreen(
 					Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
 						when (summaryTab) {
 							HomeSummaryTab.GENERAL -> {
-								StatsScreen(
+								HomeGeneralTab(
+									snapshot = summarySnapshot,
 									stats = stats,
-									isLoading = statsLoading,
-									period = period,
-									scope = StatsContentScope.OVERVIEW,
-									matureMode = matureMode,
-									categories = categories,
-									selectedCategories = selectedCategories,
-									imageLoader = imageLoader,
 									profile = readerProfile,
-									yearInReview = yearInReview,
+									imageLoader = imageLoader,
 									bottomInset = bottomInset,
-									onPeriodChange = onPeriodChange,
-									onScopeChange = onScopeChange,
-									onMatureModeChange = onMatureModeChange,
-									onCategoryToggle = onCategoryToggle,
-									onCategoriesClear = onCategoriesClear,
-									onProfileUpdate = onProfileUpdate,
-									onCosmeticsUpdate = onCosmeticsUpdate,
-									onShareYearInReview = onShareYearInReview,
+									onOpenShowcase = { summaryTab = HomeSummaryTab.SHOWCASE },
+									onOpenAchievements = { summaryTab = HomeSummaryTab.ACHIEVEMENTS },
+									onOpenStatistics = { summaryTab = HomeSummaryTab.STATISTICS },
+									onOpenCalendar = { showCalendarSheet = true },
 									onMangaClick = onMangaClick,
-									initialSection = ReaderJourneySection.OVERVIEW,
-									showSectionSelector = false,
-									hideProfileCard = true,
+									onUpdateAnnualGoal = onUpdateAnnualGoal,
 								)
 							}
 
@@ -337,29 +333,11 @@ fun HomeHubScreen(
 							}
 
 							HomeSummaryTab.STATISTICS -> {
-								StatsScreen(
-									stats = stats,
-									isLoading = statsLoading,
-									period = period,
-									scope = scope,
-									matureMode = matureMode,
-									categories = categories,
-									selectedCategories = selectedCategories,
-									imageLoader = imageLoader,
-									profile = readerProfile,
-									yearInReview = yearInReview,
+								HomeStatisticsTab(
+									snapshot = summarySnapshot,
+									selectedTimeframe = summaryTimeframe,
+									onTimeframeSelect = onSummaryTimeframeChange,
 									bottomInset = bottomInset,
-									onPeriodChange = onPeriodChange,
-									onScopeChange = onScopeChange,
-									onMatureModeChange = onMatureModeChange,
-									onCategoryToggle = onCategoryToggle,
-									onCategoriesClear = onCategoriesClear,
-									onProfileUpdate = onProfileUpdate,
-									onCosmeticsUpdate = onCosmeticsUpdate,
-									onShareYearInReview = onShareYearInReview,
-									onMangaClick = onMangaClick,
-									initialSection = ReaderJourneySection.STATISTICS,
-									showSectionSelector = false,
 								)
 							}
 
@@ -371,29 +349,9 @@ fun HomeHubScreen(
 							}
 
 							HomeSummaryTab.ACHIEVEMENTS -> {
-								StatsScreen(
+								HomeAchievementsTab(
 									stats = stats,
-									isLoading = statsLoading,
-									period = period,
-									scope = StatsContentScope.OVERVIEW,
-									matureMode = matureMode,
-									categories = categories,
-									selectedCategories = selectedCategories,
-									imageLoader = imageLoader,
-									profile = readerProfile,
-									yearInReview = yearInReview,
 									bottomInset = bottomInset,
-									onPeriodChange = onPeriodChange,
-									onScopeChange = onScopeChange,
-									onMatureModeChange = onMatureModeChange,
-									onCategoryToggle = onCategoryToggle,
-									onCategoriesClear = onCategoriesClear,
-									onProfileUpdate = onProfileUpdate,
-									onCosmeticsUpdate = onCosmeticsUpdate,
-									onShareYearInReview = onShareYearInReview,
-									onMangaClick = onMangaClick,
-									initialSection = ReaderJourneySection.ACHIEVEMENTS,
-									showSectionSelector = false,
 								)
 							}
 						}
@@ -423,6 +381,22 @@ fun HomeHubScreen(
 			},
 			onPickBanner = onBannerUpdate,
 			onPickAvatar = onAvatarUpdate,
+		)
+	}
+
+	if (showCalendarSheet) {
+		ChapterReleasePredictionRoute(
+			originMangaId = -1L,
+			origin = null,
+			space = FavouriteSpace.NORMAL,
+			canReadFavourites = true,
+			useCase = predictionsUseCase,
+			originTitle = null,
+			onCheckLatestChapters = null,
+			onReloadChapterList = {},
+			imageLoader = imageLoader,
+			onDismiss = { showCalendarSheet = false },
+			applyGlobalSurfaceStyle = true,
 		)
 	}
 }
