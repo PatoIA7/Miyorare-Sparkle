@@ -1,9 +1,11 @@
 package org.koitharu.kotatsu.discovery.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -142,6 +144,7 @@ fun HomeShowcaseScreen(
 	var showPodiumSheet by rememberSaveable { mutableStateOf(false) }
 	var initialPodiumRank by rememberSaveable { mutableIntStateOf(1) }
 	var seeAllType by rememberSaveable { mutableStateOf<ShowcaseSeeAllType?>(null) }
+	var selectedAuthorName by rememberSaveable { mutableStateOf<String?>(null) }
 
 	Column(
 		modifier = modifier
@@ -210,6 +213,7 @@ fun HomeShowcaseScreen(
 				imageLoader = imageLoader,
 				onSeeAll = { seeAllType = ShowcaseSeeAllType.AUTHORS },
 				onAuthorClick = { showEditSheet = true },
+				onAuthorLongClick = { author -> selectedAuthorName = author.name },
 			)
 
 			// Podium / All-Time Top 3 centerpiece
@@ -268,7 +272,27 @@ fun HomeShowcaseScreen(
 				seeAllType = null
 				onMangaClick(manga)
 			},
+			onAuthorLongClick = { author ->
+				selectedAuthorName = author.name
+			},
 		)
+	}
+
+	selectedAuthorName?.let { authorName ->
+		val selectedAuthor = state.allAuthors.firstOrNull { it.name == authorName }
+		if (selectedAuthor != null) {
+			AuthorWorksBottomSheet(
+				author = selectedAuthor,
+				allWorks = state.allWorks,
+				imageLoader = imageLoader,
+				onDismiss = { selectedAuthorName = null },
+				onMangaClick = { manga ->
+					selectedAuthorName = null
+					seeAllType = null
+					onMangaClick(manga)
+				},
+			)
+		}
 	}
 }
 
@@ -605,12 +629,14 @@ private fun ShowcaseRatingBadge(
 	}
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShowcaseAuthorsCarousel(
 	authors: List<ShowcaseAuthorItem>,
 	imageLoader: ImageLoader,
 	onSeeAll: () -> Unit,
 	onAuthorClick: (ShowcaseAuthorItem) -> Unit,
+	onAuthorLongClick: (ShowcaseAuthorItem) -> Unit,
 ) {
 	val cs = MaterialTheme.colorScheme
 	val context = LocalContext.current
@@ -633,7 +659,10 @@ private fun ShowcaseAuthorsCarousel(
 						modifier = Modifier
 							.width(78.dp)
 							.clip(RoundedCornerShape(14.dp))
-							.clickable { onAuthorClick(author) }
+							.combinedClickable(
+								onClick = { onAuthorClick(author) },
+								onLongClick = { onAuthorLongClick(author) },
+							)
 							.padding(vertical = 2.dp),
 						horizontalAlignment = Alignment.CenterHorizontally,
 						verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -1453,7 +1482,7 @@ private fun ChangeTop3Sheet(
 	}
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 private fun ShowcaseSeeAllSheet(
 	type: ShowcaseSeeAllType,
@@ -1461,6 +1490,7 @@ private fun ShowcaseSeeAllSheet(
 	imageLoader: ImageLoader,
 	onDismiss: () -> Unit,
 	onMangaClick: (Manga) -> Unit,
+	onAuthorLongClick: (ShowcaseAuthorItem) -> Unit,
 ) {
 	val cs = MaterialTheme.colorScheme
 	val context = LocalContext.current
@@ -1517,6 +1547,13 @@ private fun ShowcaseSeeAllSheet(
 					) {
 						items(visibleAuthors, key = { it.name }) { author ->
 							Column(
+								modifier = Modifier
+									.clip(RoundedCornerShape(14.dp))
+									.combinedClickable(
+										onClick = {},
+										onLongClick = { onAuthorLongClick(author) },
+									)
+									.padding(vertical = 4.dp),
 								horizontalAlignment = Alignment.CenterHorizontally,
 								verticalArrangement = Arrangement.spacedBy(6.dp),
 							) {
@@ -1628,6 +1665,176 @@ private fun LoadMoreShowcaseButton(
 				color = cs.onSurface,
 				maxLines = 1,
 			)
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AuthorWorksBottomSheet(
+	author: ShowcaseAuthorItem,
+	allWorks: List<ShowcaseWorkItem>,
+	imageLoader: ImageLoader,
+	onDismiss: () -> Unit,
+	onMangaClick: (Manga) -> Unit,
+) {
+	val cs = MaterialTheme.colorScheme
+	val context = LocalContext.current
+	val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+	val authorWorks = remember(allWorks, author.name) {
+		allWorks
+			.filter { work ->
+				work.readingTimeMs > 0L && work.authors.any { it.equals(author.name, ignoreCase = true) }
+			}
+			.sortedByDescending { it.readingTimeMs }
+	}
+	val totalReadingLabel = author.readingTimeLabel
+		?: org.koitharu.kotatsu.discovery.domain.formatShowcaseReadingTime(
+			authorWorks.sumOf { it.readingTimeMs },
+		)
+
+	ModalBottomSheet(
+		onDismissRequest = onDismiss,
+		sheetState = sheetState,
+		containerColor = Color.Transparent,
+		contentColor = cs.onSurface,
+		dragHandle = null,
+	) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.heightIn(max = 620.dp)
+				.showcaseSurface(shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+				.padding(horizontal = 16.dp, vertical = 18.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp),
+		) {
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.SpaceBetween,
+			) {
+				Column(
+					modifier = Modifier.weight(1f),
+					verticalArrangement = Arrangement.spacedBy(2.dp),
+				) {
+					Text(
+						text = author.name,
+						style = MaterialTheme.typography.titleLarge,
+						fontWeight = FontWeight.Bold,
+						color = cs.onSurface,
+						maxLines = 2,
+						overflow = TextOverflow.Ellipsis,
+					)
+					val subtitle = buildString {
+						if (totalReadingLabel != null) {
+							append("Total reading time: ")
+							append(totalReadingLabel)
+						} else {
+							append("No reading time recorded")
+						}
+						if (authorWorks.isNotEmpty()) {
+							append(" · ")
+							append(authorWorks.size)
+							append(if (authorWorks.size == 1) " work" else " works")
+						}
+					}
+					Text(
+						text = subtitle,
+						style = MaterialTheme.typography.bodySmall,
+						color = cs.onSurface.copy(alpha = 0.78f),
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis,
+					)
+				}
+				IconButton(onClick = onDismiss) {
+					Icon(
+						painter = painterResource(R.drawable.ic_close),
+						contentDescription = "Close",
+						tint = cs.onSurface,
+					)
+				}
+			}
+
+			HorizontalDivider(color = cs.onSurface.copy(alpha = 0.12f))
+
+			if (authorWorks.isEmpty()) {
+				Text(
+					text = "No read works with accumulated reading time yet.",
+					style = MaterialTheme.typography.bodyMedium,
+					color = cs.onSurface.copy(alpha = 0.78f),
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(vertical = 24.dp),
+					textAlign = TextAlign.Center,
+				)
+			} else {
+				LazyColumn(
+					verticalArrangement = Arrangement.spacedBy(10.dp),
+					contentPadding = PaddingValues(bottom = 16.dp),
+				) {
+					items(authorWorks, key = { it.manga.id }) { item ->
+						Row(
+							modifier = Modifier
+								.fillMaxWidth()
+								.showcaseSurface(shape = RoundedCornerShape(14.dp))
+								.clickable { onMangaClick(item.manga) }
+								.padding(10.dp),
+							verticalAlignment = Alignment.CenterVertically,
+							horizontalArrangement = Arrangement.spacedBy(12.dp),
+						) {
+							AsyncImage(
+								model = ImageRequest.Builder(context)
+									.data(item.manga.coverUrl)
+									.crossfade(true)
+									.build(),
+								imageLoader = imageLoader,
+								contentDescription = item.manga.title,
+								contentScale = ContentScale.Crop,
+								modifier = Modifier
+									.width(48.dp)
+									.height(68.dp)
+									.clip(RoundedCornerShape(8.dp))
+									.background(cs.surfaceContainerHighest),
+							)
+							Column(
+								modifier = Modifier.weight(1f),
+								verticalArrangement = Arrangement.spacedBy(4.dp),
+							) {
+								Text(
+									text = item.manga.title,
+									style = MaterialTheme.typography.bodyMedium,
+									fontWeight = FontWeight.SemiBold,
+									color = cs.onSurface,
+									maxLines = 2,
+									overflow = TextOverflow.Ellipsis,
+								)
+								Row(
+									verticalAlignment = Alignment.CenterVertically,
+									horizontalArrangement = Arrangement.spacedBy(10.dp),
+								) {
+									item.resolvedRating?.let { rating ->
+										Text(
+											text = "★ ${rating.compactText}",
+											style = MaterialTheme.typography.labelMedium,
+											fontWeight = FontWeight.SemiBold,
+											color = GOLD_ACCENT,
+											maxLines = 1,
+										)
+									}
+									item.readingTimeLabel?.let { timeLabel ->
+										Text(
+											text = timeLabel,
+											style = MaterialTheme.typography.labelMedium,
+											color = cs.onSurface.copy(alpha = 0.78f),
+											maxLines = 1,
+										)
+									}
+								}
+							}
+						}
+					}
+				}
+			}
 		}
 	}
 }
