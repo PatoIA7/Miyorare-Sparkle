@@ -371,11 +371,29 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 			),
 			0xFF4A4A4F.toInt(),
 		)
-		if (curContrast < 4.5 && minContrastOnDark >= 4.5) {
-			baseScheme.copy(onSurfaceVariant = Color(0xFFD0D2DA))
+		val liftedVariant = if (curContrast < 4.5 && minContrastOnDark >= 4.5) {
+			Color(0xFFD0D2DA)
 		} else {
-			baseScheme
+			baseScheme.onSurfaceVariant
 		}
+		val liftedOutline = if (baseScheme.outline.alpha > 0f) {
+			val outlineContrast = ColorUtils.calculateContrast(
+				android.graphics.Color.argb(
+					255,
+					(baseScheme.outline.red * 255).toInt(),
+					(baseScheme.outline.green * 255).toInt(),
+					(baseScheme.outline.blue * 255).toInt(),
+				),
+				0xFF1A1A1A.toInt(),
+			)
+			if (outlineContrast < 3.0) Color(0xFF8C8E98) else baseScheme.outline
+		} else {
+			baseScheme.outline
+		}
+		baseScheme.copy(
+			onSurfaceVariant = liftedVariant,
+			outline = liftedOutline,
+		)
 	} else baseScheme
 	val basePalette = modernColors?.visualPalette ?: remember(scheme, effectLevel) {
 		classicMiyorareVisualPalette(scheme, effectLevel)

@@ -31,6 +31,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.ensureContrastColor
 import org.koitharu.kotatsu.core.ui.miyorareAccentSurface
 import org.koitharu.kotatsu.core.ui.miyorareIconSurface
 import org.koitharu.kotatsu.core.ui.miyorareSurface
@@ -307,10 +308,14 @@ fun CatalogSpotlight(
 			Modifier.fillMaxHeight().fillMaxWidth(0.82f).padding(20.dp),
 			verticalArrangement = Arrangement.Center,
 		) {
+			val spotlightAccent = ensureContrastColor(
+				foreground = if (palette.isModern) palette.primary else MaterialTheme.colorScheme.primary,
+				background = MaterialTheme.colorScheme.surface,
+			)
 			Text(
 				if (item.key.service == ScrobblerService.MANGABAKA) stringResource(R.string.hub_mangabaka_spotlight) else catalogSectionTitle(spotlight.section.key),
 				style = MaterialTheme.typography.labelLarge,
-				color = if (palette.isModern) palette.primary else MaterialTheme.colorScheme.primary,
+				color = spotlightAccent,
 			)
 			Spacer(Modifier.height(8.dp))
 			Text(item.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
@@ -332,7 +337,7 @@ fun CatalogSpotlight(
 				stringResource(R.string.hub_view_details),
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.SemiBold,
-				color = if (palette.isModern) palette.primary else MaterialTheme.colorScheme.primary,
+				color = spotlightAccent,
 			)
 		}
 	}
@@ -341,6 +346,10 @@ fun CatalogSpotlight(
 @Composable
 fun CatalogSectionHeader(key: CatalogSectionKey, onSeeAll: () -> Unit) {
 	val palette = LocalMiyorareVisualPalette.current
+	val seeAllColor = ensureContrastColor(
+		foreground = MaterialTheme.colorScheme.onSurfaceVariant,
+		background = MaterialTheme.colorScheme.background,
+	)
 	Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
 		Box(
 			Modifier
@@ -354,7 +363,7 @@ fun CatalogSectionHeader(key: CatalogSectionKey, onSeeAll: () -> Unit) {
 		Text(catalogSectionTitle(key), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
 		TextButton(
 			onClick = onSeeAll,
-			colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+			colors = ButtonDefaults.textButtonColors(contentColor = seeAllColor),
 			modifier = Modifier.heightIn(min = 48.dp).testTag("catalog_see_all_${key.kind}_${key.type}"),
 		) {
 			Text(stringResource(R.string.hub_see_all))
@@ -476,6 +485,10 @@ fun CatalogLoading(modifier: Modifier = Modifier) {
 
 @Composable
 fun CatalogSectionFailure(onRetry: () -> Unit) {
+	val retryColor = ensureContrastColor(
+		foreground = MaterialTheme.colorScheme.primary,
+		background = MaterialTheme.colorScheme.background,
+	)
 	Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
 		Text(
 			stringResource(R.string.hub_partial_update),
@@ -483,7 +496,11 @@ fun CatalogSectionFailure(onRetry: () -> Unit) {
 			color = MaterialTheme.colorScheme.onSurfaceVariant,
 			modifier = Modifier.weight(1f),
 		)
-		TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) { Text(stringResource(R.string.hub_retry)) }
+		TextButton(
+			onClick = onRetry,
+			colors = ButtonDefaults.textButtonColors(contentColor = retryColor),
+			modifier = Modifier.heightIn(min = 48.dp),
+		) { Text(stringResource(R.string.hub_retry)) }
 	}
 }
 
@@ -496,13 +513,26 @@ fun CatalogFeedback(failure: CatalogFailure, service: ScrobblerService, onRetry:
 		CatalogFailureKind.UNSUPPORTED -> R.string.hub_unsupported
 		CatalogFailureKind.PROVIDER -> R.string.hub_provider_error
 	}
-	Surface(modifier.testTag("catalog_error_${failure.kind.name}"), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer) {
+	val errorContainer = MaterialTheme.colorScheme.errorContainer
+	val onErrorContainer = MaterialTheme.colorScheme.onErrorContainer
+	Surface(
+		modifier.testTag("catalog_error_${failure.kind.name}"),
+		shape = RoundedCornerShape(16.dp),
+		color = errorContainer,
+		contentColor = onErrorContainer,
+	) {
 		Column(Modifier.padding(16.dp)) {
 			Text(if (failure.kind == CatalogFailureKind.UNSUPPORTED) stringResource(message) else stringResource(message, catalogProviderName(service)))
 			failure.retryAt?.let {
 				Text(stringResource(R.string.hub_retry_at, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it))), style = MaterialTheme.typography.bodySmall)
 			}
-			TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp).testTag("catalog_retry")) { Text(stringResource(R.string.hub_retry)) }
+			TextButton(
+				onClick = onRetry,
+				colors = ButtonDefaults.textButtonColors(
+					contentColor = ensureContrastColor(foreground = onErrorContainer, background = errorContainer),
+				),
+				modifier = Modifier.heightIn(min = 48.dp).testTag("catalog_retry"),
+			) { Text(stringResource(R.string.hub_retry)) }
 		}
 	}
 }

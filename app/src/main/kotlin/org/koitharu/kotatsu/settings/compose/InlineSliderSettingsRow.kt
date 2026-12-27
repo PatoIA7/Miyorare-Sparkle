@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlin.math.roundToInt
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.ensureContrastColor
 import org.koitharu.kotatsu.core.ui.miyorareIconSurface
 import org.koitharu.kotatsu.core.ui.miyorareSurface
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
@@ -107,8 +108,17 @@ internal fun InlineSliderSettingsRow(
                 Text(
                     text = valueLabel?.invoke(current.roundToInt()) ?: "${current.roundToInt()}$unitSuffix",
                     style = MaterialTheme.typography.labelLarge,
-                    color = if (enabled) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.48f),
+                    color = if (enabled) {
+                        ensureContrastColor(
+                            foreground = MaterialTheme.colorScheme.primary,
+                            background = MaterialTheme.colorScheme.surfaceContainer,
+                        )
+                    } else {
+                        ensureContrastColor(
+                            foreground = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.68f),
+                            background = MaterialTheme.colorScheme.surfaceContainer,
+                        )
+                    },
                     modifier = Modifier.widthIn(max = 120.dp),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -149,7 +159,7 @@ internal fun InlineSliderSettingsRow(
 @Composable
 private fun textColor(enabled: Boolean): Color {
     val base = MaterialTheme.colorScheme.onSurface
-    return if (enabled) base else base.copy(alpha = 0.56f)
+    return if (enabled) base else base.copy(alpha = 0.68f)
 }
 
 @Composable

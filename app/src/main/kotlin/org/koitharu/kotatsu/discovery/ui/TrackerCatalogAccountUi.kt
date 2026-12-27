@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.discovery.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -51,6 +53,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.ensureContrastColor
 import org.koitharu.kotatsu.core.ui.miyorareSurface
 import org.koitharu.kotatsu.discovery.domain.CatalogAccountState
 import org.koitharu.kotatsu.discovery.domain.CatalogTrackingDraft
@@ -106,18 +109,31 @@ internal fun CatalogAccountBar(
 					overflow = TextOverflow.Ellipsis,
 				)
 			}
+			val actionContentColor = ensureContrastColor(
+				foreground = MaterialTheme.colorScheme.primary,
+				background = MaterialTheme.colorScheme.surfaceContainer,
+			)
+			val actionBorderColor = ensureContrastColor(
+				foreground = MaterialTheme.colorScheme.outline,
+				background = MaterialTheme.colorScheme.surfaceContainer,
+				minRatio = 3f,
+			)
 			if (!account.authorized) {
 				OutlinedButton(
 					onClick = onLogin,
+					colors = ButtonDefaults.outlinedButtonColors(contentColor = actionContentColor),
+					border = BorderStroke(1.dp, actionBorderColor),
 					modifier = Modifier.heightIn(min = 48.dp).testTag("catalog_account_login"),
 				) { Text(stringResource(R.string.hub_account_login)) }
 			} else {
 				Box {
 					OutlinedButton(
 						onClick = { expanded = true },
+						colors = ButtonDefaults.outlinedButtonColors(contentColor = actionContentColor),
+						border = BorderStroke(1.dp, actionBorderColor),
 						modifier = Modifier.heightIn(min = 48.dp).testTag("catalog_account_menu"),
 					) {
-						if (account.loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+						if (account.loading) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = actionContentColor)
 						else Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp))
 						Spacer(Modifier.size(6.dp))
 						Text(stringResource(R.string.hub_account_connected))
@@ -231,6 +247,15 @@ internal fun CatalogTrackingCard(
 				stringResource(R.string.hub_track_with, catalogProviderName(account.service)),
 				style = MaterialTheme.typography.titleMedium,
 			)
+			val outlinedContentColor = ensureContrastColor(
+				foreground = MaterialTheme.colorScheme.primary,
+				background = MaterialTheme.colorScheme.surfaceContainer,
+			)
+			val outlinedBorderColor = ensureContrastColor(
+				foreground = MaterialTheme.colorScheme.outline,
+				background = MaterialTheme.colorScheme.surfaceContainer,
+				minRatio = 3f,
+			)
 			when {
 				!account.authorized -> {
 					Text(stringResource(R.string.hub_login_to_track), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -240,7 +265,7 @@ internal fun CatalogTrackingCard(
 				}
 				tracking.loading -> {
 					Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-						CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+						CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = outlinedContentColor)
 						Text(stringResource(R.string.hub_tracking_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
 					}
 				}
@@ -248,6 +273,8 @@ internal fun CatalogTrackingCard(
 					Text(stringResource(R.string.hub_tracking_unavailable), color = MaterialTheme.colorScheme.onSurfaceVariant)
 					OutlinedButton(
 						onClick = onManage,
+						colors = ButtonDefaults.outlinedButtonColors(contentColor = outlinedContentColor),
+						border = BorderStroke(1.dp, outlinedBorderColor),
 						modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("catalog_manage_tracking"),
 					) { Text(stringResource(R.string.hub_manage_tracking)) }
 				}
@@ -269,6 +296,8 @@ internal fun CatalogTrackingCard(
 					)
 					OutlinedButton(
 						onClick = onEdit,
+						colors = ButtonDefaults.outlinedButtonColors(contentColor = outlinedContentColor),
+						border = BorderStroke(1.dp, outlinedBorderColor),
 						modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("catalog_edit_tracking"),
 					) { Text(stringResource(R.string.hub_tracking_edit)) }
 				}

@@ -181,6 +181,9 @@ private fun ColorScheme.withModernAmoledFoundation(
 			secondaryContainer = Color(0xFF1A1A1A),
 			onSecondaryContainer = dynamicContentColorFor(Color(0xFF1A1A1A)),
 			onPrimary = dynamicContentColorFor(primary),
+			onSecondary = dynamicContentColorFor(secondary),
+			onTertiary = dynamicContentColorFor(tertiary),
+			onPrimaryContainer = dynamicContentColorFor(primaryContainer),
 		)
 	}
 	return copy(
@@ -202,6 +205,9 @@ private fun ColorScheme.withModernAmoledFoundation(
 		secondaryContainer = Color(0xFF1A1A1A),
 		onSecondaryContainer = dynamicContentColorFor(Color(0xFF1A1A1A)),
 		onPrimary = dynamicContentColorFor(primary),
+		onSecondary = dynamicContentColorFor(secondary),
+		onTertiary = dynamicContentColorFor(tertiary),
+		onPrimaryContainer = dynamicContentColorFor(primaryContainer),
 	)
 }
 

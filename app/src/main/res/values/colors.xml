@@ -8,6 +8,10 @@
 
 	<!-- AMOLED Theme -->
 	<color name="background_amoled">#000000</color>
+	<color name="amoled_onSurface">#F2F2F2</color>
+	<color name="amoled_onSurfaceVariant">#D0D2DA</color>
+	<color name="amoled_outline">#9A9CA6</color>
+	<color name="amoled_outlineVariant">#60626C</color>
 
 	<!-- Other Colors -->
 

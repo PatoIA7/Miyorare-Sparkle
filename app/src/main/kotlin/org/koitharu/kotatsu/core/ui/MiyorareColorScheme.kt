@@ -198,8 +198,8 @@ fun miyorareThemeColors(
 			onSurface = Color(0xFFF2F2F2),
 			surfaceVariant = surfaceVariant,
 			onSurfaceVariant = Color(0xFFD0D2DA),
-			outline = border,
-			outlineVariant = Color(0xFF1A1A1D),
+			outline = Color(0xFF8C8E98),
+			outlineVariant = Color(0xFF5A5C66),
 			surfaceContainer = if (useAmoled) Color(0xFF0A0A0C) else Color(0xFF1A1A1A),
 			surfaceContainerHigh = if (useAmoled) Color(0xFF141416) else Color(0xFF202024),
 			surfaceContainerHighest = if (useAmoled) Color(0xFF1C1C20) else Color(0xFF28282C),
@@ -430,9 +430,9 @@ internal fun isDarkNeutralSeed(color: Color): Boolean {
 private fun ensureVisibleAgainst(accent: Color, surface: Color, darkTheme: Boolean): Color {
 	var candidate = accent
 	val target = if (darkTheme) Color.White else Color.Black
-	repeat(8) {
-		if (contrastRatio(candidate, surface) >= 3f) return candidate
-		candidate = lerp(candidate, target, 0.16f)
+	repeat(10) {
+		if (contrastRatio(candidate, surface) >= 4.5f) return candidate
+		candidate = lerp(candidate, target, 0.18f)
 	}
 	return candidate
 }
@@ -451,12 +451,38 @@ internal fun ensurePillSurfaceContrast(
 	return result
 }
 
+internal fun ensureContrastColor(
+	foreground: Color,
+	background: Color,
+	minRatio: Float = 4.5f,
+): Color {
+	val opaqueBg = if (background.alpha >= 1f) background else Color.Black
+	val effectiveFg = if (foreground.alpha < 1f) {
+		lerp(opaqueBg, foreground.copy(alpha = 1f), foreground.alpha)
+	} else {
+		foreground
+	}
+	if (contrastRatio(effectiveFg, opaqueBg) >= minRatio) return foreground
+	val target = if (opaqueBg.luminance() < 0.5f) Color.White else Color(0xFF111111)
+	var candidate = effectiveFg
+	repeat(12) {
+		if (contrastRatio(candidate, opaqueBg) >= minRatio) return candidate
+		candidate = lerp(candidate, target, 0.2f)
+	}
+	return target
+}
+
 internal fun dynamicContentColorFor(background: Color): Color {
-	return if (background.luminance() < 0.5f) Color.White else Color(0xFF111111)
+	val whiteContrast = contrastRatio(Color.White, background)
+	val darkContrast = contrastRatio(Color(0xFF111111), background)
+	return if (whiteContrast >= darkContrast) Color.White else Color(0xFF111111)
 }
 
 internal fun dynamicContentColorInt(@androidx.annotation.ColorInt background: Int): Int {
-	return if (Color(background).luminance() < 0.5f) android.graphics.Color.WHITE else 0xFF111111.toInt()
+	val bg = Color(background)
+	val whiteContrast = contrastRatio(Color.White, bg)
+	val darkContrast = contrastRatio(Color(0xFF111111), bg)
+	return if (whiteContrast >= darkContrast) android.graphics.Color.WHITE else 0xFF111111.toInt()
 }
 
 private fun bestContentColor(background: Color): Color = dynamicContentColorFor(background)

@@ -53,6 +53,7 @@ import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.MiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.ensureContrastColor
 import org.koitharu.kotatsu.core.ui.miyorareIconSurface
 import org.koitharu.kotatsu.core.ui.miyorareSurface
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
@@ -230,7 +231,12 @@ fun SettingsItem(
 				Text(
 					text = title,
 					style = MaterialTheme.typography.titleMedium,
-					color = accentColor?.copy(alpha = if (enabled) 1f else 0.56f) ?: textColor(enabled),
+					color = accentColor?.let {
+						ensureContrastColor(
+							foreground = it.copy(alpha = if (enabled) 1f else 0.68f),
+							background = baseCardColor,
+						)
+					} ?: textColor(enabled),
 					maxLines = if (modern && surfaceOverride != null) Int.MAX_VALUE else if (largeFont) 4 else 2,
 					overflow = TextOverflow.Ellipsis,
 				)
@@ -240,7 +246,12 @@ fun SettingsItem(
 						maxLines = subtitleMaxLines,
 						overflow = if (subtitleMaxLines == 1) TextOverflow.Ellipsis else TextOverflow.Clip,
 						style = MaterialTheme.typography.bodySmall,
-						color = accentColor?.copy(alpha = if (enabled) 0.8f else 0.48f) ?: secondaryTextColor(enabled),
+						color = accentColor?.let {
+							ensureContrastColor(
+								foreground = it.copy(alpha = if (enabled) 0.88f else 0.68f),
+								background = baseCardColor,
+							)
+						} ?: secondaryTextColor(enabled),
 					)
 				}
 			}
@@ -481,11 +492,15 @@ internal fun SettingsIconPlain(
 @Composable
 private fun textColor(enabled: Boolean): Color {
 	val base = LocalContentColor.current
-	return if (enabled) base else base.copy(alpha = 0.56f)
+	return if (enabled) base else base.copy(alpha = 0.68f)
 }
 
 @Composable
 private fun secondaryTextColor(enabled: Boolean): Color {
 	val base = MaterialTheme.colorScheme.onSurfaceVariant
-	return if (enabled) base else base.copy(alpha = 0.48f)
+	val surface = MaterialTheme.colorScheme.surfaceContainer
+	return ensureContrastColor(
+		foreground = if (enabled) base else base.copy(alpha = 0.68f),
+		background = surface,
+	)
 }

@@ -1,5 +1,6 @@
 package org.koitharu.kotatsu.discovery.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -35,6 +36,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalMiyorareVisualPalette
+import org.koitharu.kotatsu.core.ui.ensureContrastColor
 import org.koitharu.kotatsu.core.ui.miyorareSurface
 import org.koitharu.kotatsu.discovery.domain.*
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -203,7 +205,15 @@ private fun CatalogListingContent(
 				item(span = { GridItemSpan(maxLineSpan) }) { CatalogLoading() }
 			} else if (state.nextPage != null) {
 				item(span = { GridItemSpan(maxLineSpan) }) {
-					TextButton(onClick = onNext, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("catalog_load_more")) {
+					val loadMoreColor = ensureContrastColor(
+						foreground = MaterialTheme.colorScheme.primary,
+						background = MaterialTheme.colorScheme.background,
+					)
+					TextButton(
+						onClick = onNext,
+						colors = ButtonDefaults.textButtonColors(contentColor = loadMoreColor),
+						modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("catalog_load_more"),
+					) {
 						Text(stringResource(R.string.hub_load_more))
 					}
 				}
@@ -264,7 +274,21 @@ private fun CatalogDetailsContent(
 				)
 			}
 			if (details.item.providerUrl != null) item {
-				OutlinedButton(onClick = onProviderPage, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("catalog_provider_page")) {
+				val providerButtonContent = ensureContrastColor(
+					foreground = MaterialTheme.colorScheme.primary,
+					background = MaterialTheme.colorScheme.background,
+				)
+				val providerButtonBorder = ensureContrastColor(
+					foreground = MaterialTheme.colorScheme.outline,
+					background = MaterialTheme.colorScheme.background,
+					minRatio = 3f,
+				)
+				OutlinedButton(
+					onClick = onProviderPage,
+					colors = ButtonDefaults.outlinedButtonColors(contentColor = providerButtonContent),
+					border = BorderStroke(1.dp, providerButtonBorder),
+					modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("catalog_provider_page"),
+				) {
 					Text(stringResource(R.string.hub_provider_page, catalogProviderName(state.service)))
 				}
 			}
