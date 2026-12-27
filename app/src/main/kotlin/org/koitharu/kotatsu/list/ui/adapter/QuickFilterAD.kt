@@ -163,8 +163,14 @@ private fun ChipsView.applyMiyorareFavouritesQuickFilterStyle(
 			} else {
 				ColorUtils.setAlphaComponent(surfaceHigh, 130)
 			}
-			darkTheme -> Color.parseColor("#24242A")
-			else -> ColorUtils.blendARGB(surface, surfaceHigh, 0.45f)
+			darkTheme -> {
+				val alpha = (surfaceConfig.effectiveEntireUiProfile().solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
+				ColorUtils.setAlphaComponent(Color.parseColor("#24242A"), alpha)
+			}
+			else -> {
+				val alpha = (surfaceConfig.effectiveEntireUiProfile().solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
+				ColorUtils.setAlphaComponent(ColorUtils.blendARGB(surface, surfaceHigh, 0.45f), alpha)
+			}
 		}
 		val strokeColor = when {
 			selected && isLuminous -> ColorUtils.setAlphaComponent(

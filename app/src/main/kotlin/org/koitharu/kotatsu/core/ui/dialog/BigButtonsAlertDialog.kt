@@ -11,6 +11,8 @@ import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.shape.MaterialShapeDrawable
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.applyToDialogWindow
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.databinding.DialogTwoButtonsBinding
 
@@ -23,6 +25,7 @@ class BigButtonsAlertDialog private constructor(
 	class Builder(context: Context) {
 
 		private val binding = DialogTwoButtonsBinding.inflate(LayoutInflater.from(context))
+		private val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
 
 		private val delegate = MaterialAlertDialogBuilder(context)
 			.setView(binding.root)
@@ -39,9 +42,11 @@ class BigButtonsAlertDialog private constructor(
 				binding.button1.setTextColor(palette.onPrimary)
 				binding.button2.backgroundTintList = ColorStateList.valueOf(palette.primaryContainer)
 				binding.button2.setTextColor(palette.onPrimaryContainer)
-				// Preserve Material's existing dialog shape, elevation and window insets.
-				(delegate.background as? MaterialShapeDrawable)
-					?.setFillColor(ColorStateList.valueOf(palette.surface))
+				// Preserve Material's existing dialog shape, elevation and window insets in opaque Solid mode.
+				if (!surfaceConfig.shouldOverrideFloatingOverlaySurface()) {
+					(delegate.background as? MaterialShapeDrawable)
+						?.setFillColor(ColorStateList.valueOf(palette.surface))
+				}
 			}
 		}
 
@@ -87,6 +92,7 @@ class BigButtonsAlertDialog private constructor(
 		fun create(): BigButtonsAlertDialog {
 			val dialog = delegate.create()
 			binding.root.tag = dialog
+			surfaceConfig.applyToDialogWindow(dialog = dialog, contentRoot = binding.root)
 			return BigButtonsAlertDialog(dialog)
 		}
 

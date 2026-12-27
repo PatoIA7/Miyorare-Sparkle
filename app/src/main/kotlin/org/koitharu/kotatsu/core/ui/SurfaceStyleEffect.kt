@@ -1010,7 +1010,7 @@ fun SurfaceStyleConfig.createActiveGlassDrawable(
 	strokeWidthPx: Int = 1,
 	isFloatingNavBar: Boolean = false,
 ): Drawable {
-	val profile = profileFor(isFloatingNavBar)
+	val profile = if (isFloatingNavBar) navBar else effectiveEntireUiProfile()
 	val fill = activeGlassFillColorInt(accentColor, darkTheme, profile.style)
 	return when (profile.style) {
 		SurfaceStyle.LUMINOUS_GLASS -> {
@@ -1089,6 +1089,31 @@ fun clearOpaqueDialogBackgrounds(dialog: Dialog, contentRoot: View? = null) {
 }
 
 /**
+ * Ensures positive, negative, and neutral dialog action buttons (and title/message) maintain
+ * at least 4.5:1 WCAG contrast across Solid, Liquid Glass, and Luminous Glass styles.
+ */
+fun ensureHighContrastDialogButtons(dialog: Dialog) {
+	val alert = dialog as? androidx.appcompat.app.AlertDialog ?: return
+	val context = dialog.context
+	val darkTheme = context.isNightModeActive()
+	val bgBase = if (darkTheme) 0xFF1A1A1E.toInt() else 0xFFF5F5F7.toInt()
+	val onSurface = context.getThemeColor(
+		materialR.attr.colorOnSurface,
+		fallback = if (darkTheme) 0xFFF2F2F2.toInt() else 0xFF1C1B1F.toInt(),
+	)
+	val primary = context.getThemeColor(appcompatR.attr.colorPrimary, fallback = onSurface)
+	val buttonColor = if (ColorUtils.calculateContrast(primary, bgBase) >= 4.5) primary else onSurface
+	val secondaryButtonColor = if (darkTheme) 0xFFD0D2DA.toInt() else onSurface
+	alert.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(buttonColor)
+	alert.getButton(android.content.DialogInterface.BUTTON_NEGATIVE)?.setTextColor(secondaryButtonColor)
+	alert.getButton(android.content.DialogInterface.BUTTON_NEUTRAL)?.setTextColor(secondaryButtonColor)
+	alert.findViewById<android.widget.TextView>(appcompatR.id.alertTitle)?.setTextColor(onSurface)
+	alert.findViewById<android.widget.TextView>(android.R.id.message)?.setTextColor(
+		if (darkTheme) 0xFFD8DAE2.toInt() else onSurface,
+	)
+}
+
+/**
  * Applies the active surface finish to a floating Android [Dialog] window (used by
  * [AlertDialogFragment] and [buildAlertDialog]). Dialogs are floating overlays so this is not
  * blocked by [SurfaceApplyScope.FLOATING_ONLY]; only no-ops when using fully opaque [SurfaceStyle.SOLID].
@@ -1098,8 +1123,13 @@ fun SurfaceStyleConfig.applyToDialogWindow(
 	cornerRadiusDp: Float = 28f,
 	contentRoot: View? = null,
 ) {
+	val window = dialog.window
+	ensureHighContrastDialogButtons(dialog)
+	window?.decorView?.post {
+		ensureHighContrastDialogButtons(dialog)
+	}
 	if (!shouldOverrideFloatingOverlaySurface()) return
-	val window = dialog.window ?: return
+	if (window == null) return
 	val context = dialog.context
 	val density = context.resources.displayMetrics.density
 	val darkTheme = context.isNightModeActive()
@@ -1121,6 +1151,7 @@ fun SurfaceStyleConfig.applyToDialogWindow(
 	clearOpaqueDialogBackgrounds(dialog, contentRoot)
 	window.decorView.post {
 		clearOpaqueDialogBackgrounds(dialog, contentRoot)
+		ensureHighContrastDialogButtons(dialog)
 	}
 	if (entireUi.isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
 		runCatching {

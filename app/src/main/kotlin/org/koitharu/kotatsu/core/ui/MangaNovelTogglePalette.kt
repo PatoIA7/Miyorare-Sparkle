@@ -43,8 +43,8 @@ fun MaterialButtonToggleGroup.applyMangaNovelTogglePalette(palette: MiyorareView
 		states,
 		intArrayOf(
 			selectedForeground,
-			ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 112),
-			if (darkMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
+			ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 130),
+			if (darkMode) Color.parseColor("#C8CAD4") else palette.onSurfaceVariant,
 		),
 	)
 	val ripple = ColorStateList.valueOf(ColorUtils.setAlphaComponent(palette.primary, 36))

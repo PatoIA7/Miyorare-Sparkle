@@ -66,7 +66,7 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 		val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
 			Configuration.UI_MODE_NIGHT_YES
 		val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
-		val entireUi = surfaceConfig.entireUi
+		val entireUi = surfaceConfig.effectiveEntireUiProfile()
 		val baseFill = if (darkTheme) Color.parseColor("#141418") else palette.surfaceContainer
 		val neutralFill = when {
 			entireUi.isLuminousGlass -> {
@@ -85,7 +85,7 @@ class MiyorareExploreHeaderLayout @JvmOverloads constructor(
 		val selectedFill = activeGlassFillColorInt(palette.primary, darkTheme, entireUi.style)
 		val activeText = activeGlassContentColorInt(palette.primary, darkTheme, entireUi.style)
 		val neutralText = if (darkTheme) Color.parseColor("#F2F2F2") else palette.onSurface
-		val neutralMuted = if (darkTheme) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant
+		val neutralMuted = if (darkTheme) Color.parseColor("#C8CAD4") else palette.onSurfaceVariant
 
 		// MainActivity already owns the blurred wallpaper. Explore must not paint a second opaque
 		// header canvas over it; only the individual controls carry glass.

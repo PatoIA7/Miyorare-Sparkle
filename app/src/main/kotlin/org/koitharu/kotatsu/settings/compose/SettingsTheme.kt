@@ -341,7 +341,7 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 		}
 	}
 	// Match the authored Private palette used by the existing View chrome, not just its hue.
-	val scheme = if (privateSpec != null && modernColors != null) {
+	val baseScheme = if (privateSpec != null && modernColors != null) {
 		val spec = privateSpec
 		fallbackScheme.copy(
 			background = Color(spec.background),
@@ -360,6 +360,23 @@ private fun MiyorareTheme(darkOverride: Boolean?, content: @Composable () -> Uni
 			outlineVariant = Color(ColorUtils.blendARGB(spec.outline, spec.background, 0.34f)),
 		)
 	} else fallbackScheme
+	val scheme = if (effectiveDark && privateSpec == null) {
+		val minContrastOnDark = ColorUtils.calculateContrast(0xFFD0D2DA.toInt(), 0xFF1E1E1E.toInt())
+		val curContrast = ColorUtils.calculateContrast(
+			android.graphics.Color.argb(
+				255,
+				(baseScheme.onSurfaceVariant.red * 255).toInt(),
+				(baseScheme.onSurfaceVariant.green * 255).toInt(),
+				(baseScheme.onSurfaceVariant.blue * 255).toInt(),
+			),
+			0xFF4A4A4F.toInt(),
+		)
+		if (curContrast < 4.5 && minContrastOnDark >= 4.5) {
+			baseScheme.copy(onSurfaceVariant = Color(0xFFD0D2DA))
+		} else {
+			baseScheme
+		}
+	} else baseScheme
 	val basePalette = modernColors?.visualPalette ?: remember(scheme, effectLevel) {
 		classicMiyorareVisualPalette(scheme, effectLevel)
 	}

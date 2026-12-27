@@ -111,9 +111,9 @@ internal inline fun classicSemanticColorScheme(
 		surfaceVariant = if (isAmoled) Color(0xFF1A1A1A) else Color(0xFF262626),
 		onBackground = Color(0xFFF2F2F2),
 		onSurface = Color(0xFFF2F2F2),
-		onSurfaceVariant = Color(0xFFB3B3B3),
-		outline = Color(0xFF3A3A3A),
-		outlineVariant = Color(0xFF2A2A2A),
+		onSurfaceVariant = Color(0xFFD0D2DA),
+		outline = Color(0xFF8C8E98),
+		outlineVariant = Color(0xFF5A5C66),
 		secondaryContainer = Color(0xFF1A1A1A),
 		onSecondaryContainer = dynamicContentColorFor(Color(0xFF1A1A1A)),
 	)

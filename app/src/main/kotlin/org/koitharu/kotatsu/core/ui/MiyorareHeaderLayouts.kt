@@ -704,8 +704,9 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				intArrayOf(-android.R.attr.state_enabled),
 				intArrayOf(),
 			)
-			val selectedFill = activeGlassFillColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.style)
-			val selectedForeground = activeGlassContentColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.style)
+			val effectiveProfile = surfaceStyleConfig.effectiveEntireUiProfile()
+			val selectedFill = activeGlassFillColorInt(palette.primary, isNightMode, effectiveProfile.style)
+			val selectedForeground = activeGlassContentColorInt(palette.primary, isNightMode, effectiveProfile.style)
 			val fills = ColorStateList(
 				states,
 				intArrayOf(
@@ -718,8 +719,8 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 				states,
 				intArrayOf(
 					selectedForeground,
-					ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 110),
-					if (isNightMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
+					ColorUtils.setAlphaComponent(palette.onSurfaceVariant, 130),
+					if (isNightMode) Color.parseColor("#C8CAD4") else palette.onSurfaceVariant,
 				),
 			)
 			val luminousTopRim = ColorUtils.setAlphaComponent(luminousAccentOrWhiteInt(palette.primary), 97)
@@ -732,7 +733,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 					iconTint = text
 					this.strokeWidth = 0
 					strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
-					foreground = if (surfaceStyleConfig.entireUi.isLuminousGlass) {
+					foreground = if (effectiveProfile.isLuminousGlass) {
 						StateListDrawable().apply {
 							addState(
 								intArrayOf(android.R.attr.state_checked),
@@ -747,7 +748,7 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 								),
 							)
 						}
-					} else if (surfaceStyleConfig.entireUi.isLiquidGlass) {
+					} else if (effectiveProfile.isLiquidGlass) {
 						StateListDrawable().apply {
 							addState(
 								intArrayOf(android.R.attr.state_checked),
@@ -772,21 +773,22 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		}
 
 		findViewById<TabLayout>(R.id.tabs)?.apply {
+			val effectiveProfile = surfaceStyleConfig.effectiveEntireUiProfile()
 			val selectedTabFill = if (privateFavourites) {
 				val surface = palette.surface
 				val container = palette.primaryContainer
 				ColorUtils.blendARGB(surface, container, 0.52f)
 			} else {
-				activeGlassFillColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.style)
+				activeGlassFillColorInt(palette.primary, isNightMode, effectiveProfile.style)
 			}
 			val selectedTabFg = if (privateFavourites) {
 				dynamicContentColorInt(selectedTabFill)
 			} else {
-				activeGlassContentColorInt(palette.primary, isNightMode, surfaceStyleConfig.entireUi.style)
+				activeGlassContentColorInt(palette.primary, isNightMode, effectiveProfile.style)
 			}
 			setSelectedTabIndicatorColor(Color.TRANSPARENT)
 			setTabTextColors(
-				if (isNightMode) Color.parseColor("#B3B3B3") else palette.onSurfaceVariant,
+				if (isNightMode) Color.parseColor("#C8CAD4") else palette.onSurfaceVariant,
 				selectedTabFg,
 			)
 			setTabRippleColor(
@@ -1263,13 +1265,22 @@ class MiyorareFavouritesHeaderLayout @JvmOverloads constructor(
 		config: SurfaceStyleConfig,
 		palette: MiyorareViewPalette,
 		darkTheme: Boolean,
-	): Int = when {
-		config.entireUi.isLuminousGlass && darkTheme -> ColorUtils.setAlphaComponent(Color.WHITE, 23)  // ~0.09f
-		config.entireUi.isLuminousGlass -> ColorUtils.setAlphaComponent(Color.WHITE, 56)               // ~0.22f
-		config.entireUi.isLiquidGlass && darkTheme -> ColorUtils.setAlphaComponent(Color.WHITE, 18)    // ~0.07f
-		config.entireUi.isLiquidGlass -> ColorUtils.setAlphaComponent(Color.BLACK, 13)                 // ~0.05f
-		darkTheme -> Color.parseColor("#242428")
-		else -> ColorUtils.setAlphaComponent(palette.surfaceContainerHigh, 190)
+	): Int {
+		val profile = config.effectiveEntireUiProfile()
+		return when {
+			profile.isLuminousGlass && darkTheme -> ColorUtils.setAlphaComponent(Color.WHITE, 23)  // ~0.09f
+			profile.isLuminousGlass -> ColorUtils.setAlphaComponent(Color.WHITE, 56)               // ~0.22f
+			profile.isLiquidGlass && darkTheme -> ColorUtils.setAlphaComponent(Color.WHITE, 18)    // ~0.07f
+			profile.isLiquidGlass -> ColorUtils.setAlphaComponent(Color.BLACK, 13)                 // ~0.05f
+			darkTheme -> {
+				val alpha = (profile.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
+				ColorUtils.setAlphaComponent(Color.parseColor("#242428"), alpha)
+			}
+			else -> {
+				val baseAlpha = (190 * profile.solidAlpha(0.55f)).toInt().coerceIn(90, 255)
+				ColorUtils.setAlphaComponent(palette.surfaceContainerHigh, baseAlpha)
+			}
+		}
 	}
 
 	private fun isPrivateFavouritesHost(): Boolean {
@@ -1468,16 +1479,21 @@ class MiyorareDetailsHeaderAppBarLayout @JvmOverloads constructor(
 		fun dp(value: Float) = (value * density).roundToInt()
 		val darkTheme = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
 			Configuration.UI_MODE_NIGHT_YES
-		val neutralFill = if (darkTheme) Color.parseColor("#1A1A1A") else palette.surfaceContainerHigh
+		val surfaceStyleConfig = SurfaceStyleConfig.fromPreferences(context)
+		val neutralFill = if (darkTheme) Color.parseColor("#1A1A1E") else palette.surfaceContainerHigh
+		val strokePx = density.roundToInt().coerceAtLeast(1)
 		val navigationButton = (0 until toolbar.childCount)
 			.map { toolbar.getChildAt(it) }
 			.filterIsInstance<ImageButton>()
 			.firstOrNull { it.parent === toolbar }
 		navigationButton?.apply {
-			background = GradientDrawable().apply {
-				shape = GradientDrawable.OVAL
-				setColor(neutralFill)
-			}
+			background = surfaceStyleConfig.createSurfaceDrawable(
+				baseColor = neutralFill,
+				cornerRadiusPx = dp(24f).toFloat(),
+				darkTheme = darkTheme,
+				strokeWidthPx = strokePx,
+				accentColor = palette.primary,
+			)
 			elevation = 0f
 			layoutParams = layoutParams.apply {
 				width = dp(48f)
@@ -1491,10 +1507,13 @@ class MiyorareDetailsHeaderAppBarLayout @JvmOverloads constructor(
 			.filterIsInstance<ActionMenuView>()
 			.firstOrNull()
 		actionMenu?.apply {
-			background = GradientDrawable().apply {
-				setColor(neutralFill)
-				cornerRadius = dp(24f).toFloat()
-			}
+			background = surfaceStyleConfig.createSurfaceDrawable(
+				baseColor = neutralFill,
+				cornerRadiusPx = dp(24f).toFloat(),
+				darkTheme = darkTheme,
+				strokeWidthPx = strokePx,
+				accentColor = palette.primary,
+			)
 			elevation = 0f
 			minimumHeight = dp(48f)
 			setPadding(dp(4f), 0, dp(4f), 0)

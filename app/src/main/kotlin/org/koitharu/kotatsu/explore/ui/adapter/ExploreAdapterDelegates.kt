@@ -1,11 +1,15 @@
 package org.koitharu.kotatsu.explore.ui.adapter
 
 import android.content.Context
+import android.content.res.Configuration
+import android.graphics.Color
 import androidx.appcompat.widget.PopupMenu
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.actionText
 import org.koitharu.kotatsu.core.ui.applyAccentIcon
 import org.koitharu.kotatsu.core.ui.applyActionColors
 import org.koitharu.kotatsu.core.ui.controlTint
+import org.koitharu.kotatsu.core.ui.createSurfaceDrawable
 import org.koitharu.kotatsu.core.ui.normalChoicePalette
 import org.koitharu.kotatsu.explore.ui.exploreIcon
 import org.koitharu.kotatsu.explore.ui.exploreLabel
@@ -153,6 +157,12 @@ fun exploreSourceFiltersAD(
 		}
 	}
 	bind {
+		val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
+		val darkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+			Configuration.UI_MODE_NIGHT_YES
+		val density = context.resources.displayMetrics.density
+		val activePalette = context.explicitPrivateViewPaletteFromPreferences() ?: context.miyorareViewPaletteFromPreferences()
+		val accentColor = activePalette?.primary ?: MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorPrimary)
 		binding.sourceMode.apply {
 			isVisible = item.expanded
 			isEnabled = item.modeEnabled
@@ -162,6 +172,9 @@ fun exploreSourceFiltersAD(
 		binding.sourceFilters.isVisible = item.expanded && item.hasSources
 		binding.textViewTitle.apply {
 			isEnabled = !item.searching
+			if (darkTheme) {
+				setTextColor(activePalette?.onSurface ?: Color.parseColor("#F2F2F2"))
+			}
 			val chevron = if (item.expanded) R.drawable.ic_sources_expanded else R.drawable.ic_sources_collapsed
 			setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, chevron, 0)
 			compoundDrawablesRelative[2]?.mutate()?.setTint(currentTextColor)
@@ -174,6 +187,35 @@ fun exploreSourceFiltersAD(
 		val language = item.language?.let(::buildExploreLanguageLabel)
 			?: context.getString(R.string.explore_content_filter_all)
 		binding.buttonLanguage.text = "${context.getString(R.string.language)}: $language"
+		for (button in listOf(binding.buttonOrigin, binding.buttonLanguage)) {
+			if (surfaceConfig.shouldOverrideViewSurface()) {
+				val baseColor = activePalette?.surfaceContainerHigh ?: MaterialColors.getColor(
+					button,
+					com.google.android.material.R.attr.colorSurfaceContainerHigh,
+				)
+				val pillRadius = 22f * density
+				button.strokeWidth = 0
+				button.backgroundTintList = null
+				button.background = RippleDrawable(
+					ColorStateList.valueOf(activePalette?.glow ?: androidx.core.graphics.ColorUtils.setAlphaComponent(accentColor, 40)),
+					surfaceConfig.createSurfaceDrawable(
+						baseColor = baseColor,
+						cornerRadiusPx = pillRadius,
+						darkTheme = darkTheme,
+						strokeWidthPx = density.toInt().coerceAtLeast(1),
+						accentColor = accentColor,
+					),
+					null,
+				)
+				val crispText = if (darkTheme) Color.parseColor("#F2F2F2") else (activePalette?.onSurface ?: button.currentTextColor)
+				button.setTextColor(crispText)
+				button.iconTint = ColorStateList.valueOf(crispText)
+			} else if (darkTheme) {
+				val crispText = activePalette?.onSurface ?: Color.parseColor("#F2F2F2")
+				button.setTextColor(crispText)
+				button.iconTint = ColorStateList.valueOf(crispText)
+			}
+		}
 	}
 }
 
@@ -235,10 +277,50 @@ fun exploreListHeaderAD(
 				null
 			},
 		)
+		val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
+		val darkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+			Configuration.UI_MODE_NIGHT_YES
+		val density = context.resources.displayMetrics.density
+		val accentColor = privatePalette?.primary ?: normalPalette?.primary
+			?: MaterialColors.getColor(binding.root, androidx.appcompat.R.attr.colorPrimary)
 		binding.root.background = if (sourceLanguage != null) {
-			ContextCompat.getDrawable(context, R.drawable.bg_explore_language_header)
+			if (surfaceConfig.shouldOverrideViewSurface()) {
+				val baseColor = privatePalette?.surfaceContainerLow ?: MaterialColors.getColor(
+					binding.root,
+					com.google.android.material.R.attr.colorSurfaceContainerLow,
+				)
+				surfaceConfig.createSurfaceDrawable(
+					baseColor = baseColor,
+					cornerRadiusPx = 14f * density,
+					darkTheme = darkTheme,
+					strokeWidthPx = density.toInt().coerceAtLeast(1),
+					accentColor = accentColor,
+				)
+			} else {
+				ContextCompat.getDrawable(context, R.drawable.bg_explore_language_header)
+			}
 		} else {
 			null
+		}
+		if (binding.textViewCount.isVisible) {
+			if (surfaceConfig.shouldOverrideViewSurface()) {
+				val countBase = privatePalette?.surfaceContainerHigh ?: MaterialColors.getColor(
+					binding.textViewCount,
+					com.google.android.material.R.attr.colorSurfaceContainerHigh,
+				)
+				binding.textViewCount.background = surfaceConfig.createSurfaceDrawable(
+					baseColor = countBase,
+					cornerRadiusPx = 14f * density,
+					darkTheme = darkTheme,
+					strokeWidthPx = density.toInt().coerceAtLeast(1),
+					accentColor = accentColor,
+				)
+			} else {
+				binding.textViewCount.background = ContextCompat.getDrawable(context, R.drawable.bg_explore_language_count)
+			}
+			binding.textViewCount.setTextColor(
+				if (darkTheme) Color.parseColor("#E4E6EE") else (privatePalette?.onSurfaceVariant ?: MaterialColors.getColor(binding.textViewCount, com.google.android.material.R.attr.colorOnSurface)),
+			)
 		}
 		binding.textViewTitle.drawableStart = if (pinnedSection != null) {
 			ContextCompat.getDrawable(context, R.drawable.ic_pin_small)?.mutate()?.also { icon ->
@@ -253,17 +335,19 @@ fun exploreListHeaderAD(
 			null
 		}
 		binding.textViewTitle.compoundDrawablePadding = if (pinnedSection != null) {
-			(8 * context.resources.displayMetrics.density).toInt()
+			(8 * density).toInt()
 		} else {
 			0
 		}
 		if (privatePalette != null) {
 			binding.textViewTitle.setTextColor(if (sourceSection?.section == ExploreSourceSection.MIYORARE_PACKS) privatePalette.primary else privatePalette.onSurface)
-			binding.textViewCount.setTextColor(privatePalette.onSurfaceVariant)
-			(binding.textViewCount.background?.mutate() as? GradientDrawable)?.setColor(privatePalette.surfaceContainerHigh)
-			(binding.root.background?.mutate() as? GradientDrawable)?.apply {
-				setColor(privatePalette.surfaceContainerLow)
-				setStroke(context.resources.displayMetrics.density.toInt().coerceAtLeast(1), privatePalette.outlineVariant)
+			binding.textViewCount.setTextColor(if (darkTheme) Color.parseColor("#E4E6EE") else privatePalette.onSurfaceVariant)
+			if (!surfaceConfig.shouldOverrideViewSurface()) {
+				(binding.textViewCount.background?.mutate() as? GradientDrawable)?.setColor(privatePalette.surfaceContainerHigh)
+				(binding.root.background?.mutate() as? GradientDrawable)?.apply {
+					setColor(privatePalette.surfaceContainerLow)
+					setStroke(density.toInt().coerceAtLeast(1), privatePalette.outlineVariant)
+				}
 			}
 			for (button in listOf(binding.buttonVisibility, binding.buttonMore)) {
 				button.setTextColor(privatePalette.primary)
@@ -275,7 +359,11 @@ fun exploreListHeaderAD(
 				normalPalette?.actionText() ?: MaterialColors.getColor(binding.textViewTitle, androidx.appcompat.R.attr.colorPrimary),
 			)
 		} else {
-			binding.textViewTitle.setTextColor(defaultHeaderTitleColors)
+			if (darkTheme) {
+				binding.textViewTitle.setTextColor(Color.parseColor("#F2F2F2"))
+			} else {
+				binding.textViewTitle.setTextColor(defaultHeaderTitleColors)
+			}
 		}
 
 		val isSuggestions = currentItem.payload == R.id.nav_suggestions
@@ -477,14 +565,61 @@ fun exploreSourceGridItemAD(
 }
 
 private fun ItemExploreButtonsBinding.applyModernResolvedPalette(palette: MiyorareViewPalette?) {
-	palette ?: return
+	val context = root.context
+	val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
+	val darkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+		Configuration.UI_MODE_NIGHT_YES
+	val density = context.resources.displayMetrics.density
+	val accentColor = palette?.primary ?: MaterialColors.getColor(root, androidx.appcompat.R.attr.colorPrimary)
+	val container = palette?.surfaceContainerHigh ?: MaterialColors.getColor(
+		root,
+		com.google.android.material.R.attr.colorSurfaceContainerHigh,
+	)
+	val content = if (darkTheme) {
+		palette?.onSurface ?: Color.parseColor("#F2F2F2")
+	} else {
+		palette?.onSurfaceVariant ?: MaterialColors.getColor(root, com.google.android.material.R.attr.colorOnSurfaceVariant)
+	}
 	for (button in listOf(buttonLocal, buttonDownloads, buttonMigration)) {
-		button.applyResolvedExploreButtonPalette(palette.surfaceContainerHigh, palette.onSurfaceVariant)
+		button.applyResolvedExploreButtonPalette(
+			container = container,
+			content = content,
+			surfaceConfig = surfaceConfig,
+			darkTheme = darkTheme,
+			density = density,
+			accentColor = accentColor,
+			rippleColor = palette?.glow ?: androidx.core.graphics.ColorUtils.setAlphaComponent(accentColor, 40),
+		)
 	}
 }
 
-private fun MaterialButton.applyResolvedExploreButtonPalette(container: Int, content: Int) {
-	backgroundTintList = ColorStateList.valueOf(container)
+private fun MaterialButton.applyResolvedExploreButtonPalette(
+	container: Int,
+	content: Int,
+	surfaceConfig: SurfaceStyleConfig,
+	darkTheme: Boolean,
+	density: Float,
+	accentColor: Int,
+	rippleColor: Int,
+) {
+	if (surfaceConfig.shouldOverrideViewSurface()) {
+		val radius = if (cornerRadius > 0) cornerRadius.toFloat() else 16f * density
+		backgroundTintList = null
+		strokeWidth = 0
+		background = RippleDrawable(
+			ColorStateList.valueOf(rippleColor),
+			surfaceConfig.createSurfaceDrawable(
+				baseColor = container,
+				cornerRadiusPx = radius,
+				darkTheme = darkTheme,
+				strokeWidthPx = density.toInt().coerceAtLeast(1),
+				accentColor = accentColor,
+			),
+			null,
+		)
+	} else {
+		backgroundTintList = ColorStateList.valueOf(container)
+	}
 	setTextColor(content)
 	iconTint = ColorStateList.valueOf(content)
 }
@@ -496,22 +631,38 @@ private fun ItemExploreSourceListBinding.applyModernResolvedPalette(
 ) {
 	palette ?: return
 	val context = root.context
+	val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
+	val darkTheme = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+		Configuration.UI_MODE_NIGHT_YES
 	root.background = createExploreSourceRowBackground(
 		context = context,
 		normalColor = palette.surfaceContainerLow,
 		pressedColor = palette.surfaceContainerHigh,
 		outlineColor = palette.outlineVariant,
 		rippleColor = palette.glow,
+		surfaceConfig = surfaceConfig,
+		darkTheme = darkTheme,
+		accentColor = palette.primary,
 	)
 	textViewTitle.setTextColor(palette.onSurface)
-	textViewSubtitle.setTextColor(palette.onSurfaceVariant)
+	textViewSubtitle.setTextColor(if (darkTheme) Color.parseColor("#C8CAD4") else palette.onSurfaceVariant)
 	// Source provenance badges encode origin, not theme identity.
 	if (!preserveOriginIdentity) {
-		textViewOrigin.setTextColor(palette.onSurfaceVariant)
-		textViewOrigin.background = GradientDrawable().apply {
-			shape = GradientDrawable.RECTANGLE
-			setColor(palette.surfaceContainerHighest)
-			cornerRadius = 999f * context.resources.displayMetrics.density
+		textViewOrigin.setTextColor(if (darkTheme) Color.parseColor("#D0D2DA") else palette.onSurfaceVariant)
+		textViewOrigin.background = if (surfaceConfig.shouldOverrideViewSurface()) {
+			surfaceConfig.createSurfaceDrawable(
+				baseColor = palette.surfaceContainerHighest,
+				cornerRadiusPx = 999f * context.resources.displayMetrics.density,
+				darkTheme = darkTheme,
+				strokeWidthPx = context.resources.displayMetrics.density.toInt().coerceAtLeast(1),
+				accentColor = palette.primary,
+			)
+		} else {
+			GradientDrawable().apply {
+				shape = GradientDrawable.RECTANGLE
+				setColor(palette.surfaceContainerHighest)
+				cornerRadius = 999f * context.resources.displayMetrics.density
+			}
 		}
 	}
 	if (!isExternalSource) {
@@ -526,6 +677,9 @@ private fun createExploreSourceRowBackground(
 	pressedColor: Int,
 	outlineColor: Int,
 	rippleColor: Int,
+	surfaceConfig: SurfaceStyleConfig,
+	darkTheme: Boolean,
+	accentColor: Int,
 ): RippleDrawable {
 	val density = context.resources.displayMetrics.density
 	val radius = 12f * density
@@ -536,9 +690,20 @@ private fun createExploreSourceRowBackground(
 		cornerRadius = radius
 		if (stroke) setStroke(strokeWidth, outlineColor)
 	}
+	val normalDrawable = if (surfaceConfig.shouldOverrideViewSurface()) {
+		surfaceConfig.createSurfaceDrawable(
+			baseColor = normalColor,
+			cornerRadiusPx = radius,
+			darkTheme = darkTheme,
+			strokeWidthPx = strokeWidth,
+			accentColor = accentColor,
+		)
+	} else {
+		shape(normalColor, true)
+	}
 	val states = StateListDrawable().apply {
 		addState(intArrayOf(android.R.attr.state_pressed), shape(pressedColor, false))
-		addState(intArrayOf(), shape(normalColor, true))
+		addState(intArrayOf(), normalDrawable)
 	}
 	return RippleDrawable(ColorStateList.valueOf(rippleColor), states, null)
 }

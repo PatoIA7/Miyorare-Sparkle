@@ -19,6 +19,13 @@
 		<item name="colorBackgroundFloating">@color/background_amoled</item>
 		<item name="android:navigationBarColor">@color/background_amoled</item>
 		<item name="android:statusBarColor">@color/background_amoled</item>
+		<item name="colorOnSurface">#F2F2F2</item>
+		<item name="colorOnBackground">#F2F2F2</item>
+		<item name="colorOnSurfaceVariant">#D0D2DA</item>
+		<item name="colorOutline">#9A9CA6</item>
+		<item name="colorOutlineVariant">#60626C</item>
+		<item name="android:textColorPrimary">#F2F2F2</item>
+		<item name="android:textColorSecondary">#D0D2DA</item>
 	</style>
 
 </resources>

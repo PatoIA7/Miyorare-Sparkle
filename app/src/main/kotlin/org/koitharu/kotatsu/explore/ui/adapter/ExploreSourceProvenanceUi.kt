@@ -91,12 +91,22 @@ class ExploreSourceProvenanceInfoButton @JvmOverloads constructor(
 			.setTitle(R.string.explore_source_badge_info_title)
 			.setView(scrollView)
 			.setPositiveButton(android.R.string.ok, null)
-		privatePalette?.let { (builder.background as? MaterialShapeDrawable)?.setFillColor(ColorStateList.valueOf(it.surface)) }
-		val dialog = builder.show()
-		privatePalette?.let {
-			dialog.getButton(android.content.DialogInterface.BUTTON_POSITIVE)?.setTextColor(it.primary)
-			dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(it.onSurface)
+		val surfaceConfig = org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.fromPreferences(context)
+		if (!surfaceConfig.shouldOverrideFloatingOverlaySurface()) {
+			privatePalette?.let { (builder.background as? MaterialShapeDrawable)?.setFillColor(ColorStateList.valueOf(it.surface)) }
 		}
+		val dialog = builder.create()
+		org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.fromPreferences(context).applyToDialogWindow(
+			dialog = dialog,
+			contentRoot = scrollView,
+		)
+		dialog.setOnShowListener {
+			org.koitharu.kotatsu.core.ui.ensureHighContrastDialogButtons(dialog)
+			privatePalette?.let {
+				dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(it.onSurface)
+			}
+		}
+		dialog.show()
 	}
 
 	private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()

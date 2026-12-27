@@ -70,6 +70,9 @@ import org.koitharu.kotatsu.core.prefs.VisualEffectLevel
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
 import org.koitharu.kotatsu.core.ui.BaseFragment
 import org.koitharu.kotatsu.core.ui.MiyorareViewPalette
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.applyToDialogWindow
+import org.koitharu.kotatsu.core.ui.ensureHighContrastDialogButtons
 import org.koitharu.kotatsu.core.ui.explicitPrivateViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.miyorareViewPaletteFromPreferences
 import org.koitharu.kotatsu.core.ui.dialog.BigButtonsAlertDialog
@@ -736,13 +739,17 @@ class ExploreFragment :
 					}
 				}
 			}
-		// Preserve Material's shape/insets, only replace the outdated XML surface tone.
-		palette?.let { (builder.background as? MaterialShapeDrawable)?.setFillColor(ColorStateList.valueOf(it.surface)) }
+		val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
+		// Preserve Material's shape/insets in opaque Solid mode; otherwise SurfaceStyleConfig owns the dialog surface.
+		if (!surfaceConfig.shouldOverrideFloatingOverlaySurface()) {
+			palette?.let { (builder.background as? MaterialShapeDrawable)?.setFillColor(ColorStateList.valueOf(it.surface)) }
+		}
 		val dialog = builder.create()
-		palette?.let { active ->
-			dialog.setOnShowListener {
-				dialog.getButton(DialogInterface.BUTTON_POSITIVE)?.setTextColor(active.primary)
-				privatePalette?.let { dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(it.onSurface) }
+		surfaceConfig.applyToDialogWindow(dialog = dialog, contentRoot = scroll)
+		dialog.setOnShowListener {
+			ensureHighContrastDialogButtons(dialog)
+			palette?.let { active ->
+				dialog.findViewById<TextView>(androidx.appcompat.R.id.alertTitle)?.setTextColor(active.onSurface)
 			}
 		}
 		dialog.show()

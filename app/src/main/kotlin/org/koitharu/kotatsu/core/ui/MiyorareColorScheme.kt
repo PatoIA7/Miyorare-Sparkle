@@ -197,7 +197,7 @@ fun miyorareThemeColors(
 			surface = surface,
 			onSurface = Color(0xFFF2F2F2),
 			surfaceVariant = surfaceVariant,
-			onSurfaceVariant = Color(0xFFB3B3B3),
+			onSurfaceVariant = Color(0xFFD0D2DA),
 			outline = border,
 			outlineVariant = Color(0xFF1A1A1D),
 			surfaceContainer = if (useAmoled) Color(0xFF0A0A0C) else Color(0xFF1A1A1A),
