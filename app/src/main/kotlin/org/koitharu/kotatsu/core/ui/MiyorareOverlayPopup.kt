@@ -191,7 +191,7 @@ fun View.showMiyorareGlassMenu(
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         runCatching {
             val config = SurfaceStyleConfig.fromPreferences(context)
-            if (config.entireUi.isGlass) {
+            if (config.isEntireUiActive && config.entireUi.isGlass) {
                 val container = popup.contentView.rootView
                 val wm = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
                 val params = container.layoutParams as? WindowManager.LayoutParams

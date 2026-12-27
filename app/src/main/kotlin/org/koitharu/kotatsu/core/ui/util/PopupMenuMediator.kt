@@ -4,6 +4,8 @@ import android.view.MenuItem
 import android.view.View
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.view.MenuProvider
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.applyToPopupMenu
 import org.koitharu.kotatsu.core.util.ext.HapticEffect
 import org.koitharu.kotatsu.core.util.ext.adjustPopupMenuIcons
 import org.koitharu.kotatsu.core.util.ext.hapticFeedback
@@ -30,6 +32,8 @@ class PopupMenuMediator(
 		menu.setOnMenuItemClickListener(this)
 		menu.setOnDismissListener(this)
 		menu.show()
+		SurfaceStyleConfig.fromPreferences(v.context)
+			.applyToPopupMenu(menu, v.context)
 		return true
 	}
 

@@ -23,7 +23,10 @@ abstract class AlertDialogFragment<B : ViewBinding> : DialogFragment() {
 			.setView(binding.root)
 			.run(::onBuildDialog)
 			.create()
-			.also(::onDialogCreated)
+			.also { dialog ->
+				SurfaceStyleConfig.fromPreferences(requireContext()).applyToDialogWindow(dialog)
+				onDialogCreated(dialog)
+			}
 	}
 
 	final override fun onCreateView(

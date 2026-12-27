@@ -1,7 +1,9 @@
 package org.koitharu.kotatsu.core.ui
 
+import android.app.Dialog
 import android.content.Context
 import android.content.SharedPreferences
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color as AndroidColor
 import android.graphics.ColorFilter
@@ -12,7 +14,10 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.view.View
+import android.view.Window
+import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -29,6 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.core.graphics.ColorUtils
 import androidx.preference.PreferenceManager
+import androidx.appcompat.R as appcompatR
+import com.google.android.material.R as materialR
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
@@ -40,6 +47,7 @@ import org.koitharu.kotatsu.core.prefs.SurfaceApplyScope
 import org.koitharu.kotatsu.core.prefs.SurfaceProfile
 import org.koitharu.kotatsu.core.prefs.SurfaceStyle
 import org.koitharu.kotatsu.core.prefs.VisualEffectPreferences
+import org.koitharu.kotatsu.core.util.ext.getThemeColor
 
 /**
  * Shared snapshot of the user's independent Surface style profiles, observed once at theme/host level.
@@ -62,10 +70,23 @@ data class SurfaceStyleConfig(
 	fun profileFor(isFloatingNavBar: Boolean): SurfaceProfile =
 		if (isFloatingNavBar) navBar else entireUi
 
+	/** True when the global Entire UI surface style is active (not restricted to the floating nav bar only). */
+	val isEntireUiActive: Boolean
+		get() = applyScope != SurfaceApplyScope.FLOATING_ONLY
+
+	/** Returns [entireUi] when active globally, or a plain [SurfaceStyle.SOLID] fallback in [SurfaceApplyScope.FLOATING_ONLY] mode. */
+	fun effectiveEntireUiProfile(): SurfaceProfile =
+		if (isEntireUiActive) entireUi else SurfaceProfile(style = SurfaceStyle.SOLID)
+
+	/** True when View-based chrome, dialogs, sheets, or popups should replace their default background with this surface style. */
+	fun shouldOverrideViewSurface(): Boolean =
+		isEntireUiActive && (entireUi.isGlass || entireUi.solidTransparency > 0)
+
 	/**
 	 * Both profiles are now independent and always active for their respective target surfaces.
 	 */
-	fun appliesTo(isFloatingNavBar: Boolean): Boolean = true
+	fun appliesTo(isFloatingNavBar: Boolean): Boolean =
+		if (isFloatingNavBar) true else isEntireUiActive
 
 	fun solidAlpha(minSolidAlpha: Float = 0.55f, isFloatingNavBar: Boolean = false): Float =
 		profileFor(isFloatingNavBar).solidAlpha(minSolidAlpha)
@@ -880,7 +901,8 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 	strokeWidthPx: Int = 1,
 	accentColor: Int = AndroidColor.TRANSPARENT,
 ): Drawable {
-	val profile = entireUi
+	val profile = effectiveEntireUiProfile()
+	val resolvedBase = resolveGlassBaseColor(baseColor, darkTheme, profile.isGlass)
 	return when (profile.style) {
 		SurfaceStyle.LUMINOUS_GLASS -> {
 			val topColor = ColorUtils.setAlphaComponent(luminousAccentOrWhiteInt(accentColor), 97) // 0.38f
@@ -896,7 +918,7 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 			)
 		}
 		SurfaceStyle.LIQUID_GLASS -> {
-			val smokedBase = smokedGlassBaseColorInt(baseColor, accentColor, darkTheme)
+			val smokedBase = smokedGlassBaseColorInt(resolvedBase, accentColor, darkTheme)
 			val alphaInt = (profile.glassTintAlpha(darkTheme) * 255f).toInt().coerceIn(0, 255)
 			LiquidGlassSurfaceDrawable(
 				fillColor = ColorUtils.setAlphaComponent(smokedBase, alphaInt),
@@ -910,11 +932,62 @@ fun SurfaceStyleConfig.createSurfaceDrawable(
 			GradientDrawable().apply {
 				cornerRadius = cornerRadiusPx
 				val alphaInt = (profile.solidAlpha(0.55f) * 255f).toInt().coerceIn(90, 255)
-				setColor(ColorUtils.setAlphaComponent(baseColor, alphaInt))
+				setColor(ColorUtils.setAlphaComponent(resolvedBase, alphaInt))
 			}
 		}
 	}
 }
+
+/**
+ * Creates a matching Android View [Drawable] with independent top/bottom corner radii (useful for
+ * bottom sheets where only the top corners are rounded).
+ */
+fun SurfaceStyleConfig.createSurfaceDrawable(
+	baseColor: Int,
+	topCornerRadiusPx: Float,
+	bottomCornerRadiusPx: Float,
+	darkTheme: Boolean,
+	strokeWidthPx: Int = 1,
+	accentColor: Int = AndroidColor.TRANSPARENT,
+): Drawable {
+	val drawable = createSurfaceDrawable(
+		baseColor = baseColor,
+		cornerRadiusPx = topCornerRadiusPx,
+		darkTheme = darkTheme,
+		strokeWidthPx = strokeWidthPx,
+		accentColor = accentColor,
+	)
+	if (drawable is GradientDrawable && topCornerRadiusPx != bottomCornerRadiusPx) {
+		drawable.cornerRadii = floatArrayOf(
+			topCornerRadiusPx, topCornerRadiusPx,
+			topCornerRadiusPx, topCornerRadiusPx,
+			bottomCornerRadiusPx, bottomCornerRadiusPx,
+			bottomCornerRadiusPx, bottomCornerRadiusPx,
+		)
+	}
+	return drawable
+}
+
+/**
+ * Lifts pure `#000000` AMOLED surfaces slightly so glass translucency, highlights, and borders
+ * remain visible instead of collapsing into flat black, while preserving dark contrast for text/icons.
+ */
+private fun resolveGlassBaseColor(
+	baseColor: Int,
+	darkTheme: Boolean,
+	isGlass: Boolean,
+): Int {
+	if (!darkTheme || !isGlass) return baseColor
+	val rgb = baseColor and 0x00FFFFFF
+	return if (rgb == 0x000000) {
+		ColorUtils.setAlphaComponent(0x141418, AndroidColor.alpha(baseColor).takeIf { it > 0 } ?: 255)
+	} else {
+		baseColor
+	}
+}
+
+private fun Context.isNightModeActive(): Boolean =
+	(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
 
 /**
  * Creates an elevated **active/selected** Android View [Drawable] for active pills, tabs, and chips
@@ -979,4 +1052,158 @@ fun View.applyEntireUiSurfaceStyle(
 		strokeWidthPx = density.toInt().coerceAtLeast(1),
 		accentColor = accentColor,
 	)
+}
+
+/**
+ * Applies the global **Entire UI** surface finish to an Android [Dialog] window (used by
+ * [AlertDialogFragment] and [buildAlertDialog]). No-ops when scoped to [SurfaceApplyScope.FLOATING_ONLY]
+ * or when using opaque [SurfaceStyle.SOLID].
+ */
+fun SurfaceStyleConfig.applyToDialogWindow(
+	dialog: Dialog,
+	cornerRadiusDp: Float = 28f,
+) {
+	if (!shouldOverrideViewSurface()) return
+	val window = dialog.window ?: return
+	val context = dialog.context
+	val density = context.resources.displayMetrics.density
+	val darkTheme = context.isNightModeActive()
+	val rawBase = context.getThemeColor(
+		materialR.attr.colorSurfaceContainerHigh,
+		fallback = context.getThemeColor(materialR.attr.colorSurface, if (darkTheme) 0xFF1A1A1E.toInt() else 0xFFF5F5F7.toInt()),
+	)
+	val accent = context.getThemeColor(appcompatR.attr.colorPrimary, AndroidColor.TRANSPARENT)
+	window.setBackgroundDrawable(
+		createSurfaceDrawable(
+			baseColor = rawBase,
+			cornerRadiusPx = cornerRadiusDp * density,
+			darkTheme = darkTheme,
+			strokeWidthPx = density.toInt().coerceAtLeast(1),
+			accentColor = accent,
+		),
+	)
+	if (entireUi.isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+		runCatching {
+			window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+			window.attributes = window.attributes.apply {
+				blurBehindRadius = (20f * density).toInt().coerceAtLeast(1)
+			}
+		}
+	}
+}
+
+/**
+ * Applies the global **Entire UI** surface finish to a bottom/side sheet container view (used by
+ * [BaseAdaptiveSheet]). Lifts strict `#000000` AMOLED backgrounds when glass is active so tints,
+ * highlights, and borders remain visible while preserving readable text and icons.
+ */
+fun SurfaceStyleConfig.applyToSheetView(
+	sheetView: View,
+	window: Window? = null,
+	cornerRadiusDp: Float = 28f,
+	roundBottomCorners: Boolean = false,
+) {
+	if (!shouldOverrideViewSurface()) return
+	val context = sheetView.context
+	val density = context.resources.displayMetrics.density
+	val darkTheme = context.isNightModeActive()
+	val rawBase = context.getThemeColor(
+		materialR.attr.colorSurfaceContainerLow,
+		fallback = context.getThemeColor(materialR.attr.colorSurface, if (darkTheme) 0xFF16161A.toInt() else 0xFFF5F5F7.toInt()),
+	)
+	val accent = context.getThemeColor(appcompatR.attr.colorPrimary, AndroidColor.TRANSPARENT)
+	val topRadiusPx = cornerRadiusDp * density
+	val bottomRadiusPx = if (roundBottomCorners) topRadiusPx else 0f
+	sheetView.background = createSurfaceDrawable(
+		baseColor = rawBase,
+		topCornerRadiusPx = topRadiusPx,
+		bottomCornerRadiusPx = bottomRadiusPx,
+		darkTheme = darkTheme,
+		strokeWidthPx = density.toInt().coerceAtLeast(1),
+		accentColor = accent,
+	)
+	sheetView.clipToOutline = true
+	if (window != null && entireUi.isGlass && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+		runCatching {
+			window.addFlags(WindowManager.LayoutParams.FLAG_BLUR_BEHIND)
+			window.attributes = window.attributes.apply {
+				blurBehindRadius = (22f * density).toInt().coerceAtLeast(1)
+			}
+		}
+	}
+}
+
+/**
+ * Applies subtle global window tinting on an Activity [Window] when **Entire UI** glass is active,
+ * ensuring strict `#000000` AMOLED backgrounds do not swallow translucent glass chrome.
+ */
+fun SurfaceStyleConfig.applyToActivityWindow(
+	window: Window,
+	context: Context,
+) {
+	if (!shouldOverrideViewSurface() || !entireUi.isGlass) return
+	val darkTheme = context.isNightModeActive()
+	val rawBase = context.getThemeColor(
+		android.R.attr.colorBackground,
+		fallback = if (darkTheme) AndroidColor.BLACK else 0xFFF5F5F7.toInt(),
+	)
+	val accent = context.getThemeColor(appcompatR.attr.colorPrimary, AndroidColor.TRANSPARENT)
+	val resolvedBase = resolveGlassBaseColor(rawBase, darkTheme, isGlass = true)
+	val tintedBackground = when (entireUi.style) {
+		SurfaceStyle.LUMINOUS_GLASS -> {
+			val tint = luminousGlassTintColorInt(entireUi, accent, darkTheme)
+			ColorUtils.compositeColors(
+				ColorUtils.setAlphaComponent(tint, if (darkTheme) 56 else 40),
+				resolvedBase,
+			)
+		}
+		SurfaceStyle.LIQUID_GLASS -> {
+			val smoked = smokedGlassBaseColorInt(resolvedBase, accent, darkTheme)
+			ColorUtils.compositeColors(
+				ColorUtils.setAlphaComponent(smoked, if (darkTheme) 64 else 48),
+				resolvedBase,
+			)
+		}
+		SurfaceStyle.SOLID -> resolvedBase
+	}
+	window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(tintedBackground))
+}
+
+/**
+ * Applies the global **Entire UI** surface finish to an AndroidX [androidx.appcompat.widget.PopupMenu]
+ * after `show()` has created its internal popup window. No-ops cleanly in `FLOATING_ONLY` mode or
+ * if the platform/library internals differ.
+ */
+fun SurfaceStyleConfig.applyToPopupMenu(
+	popup: androidx.appcompat.widget.PopupMenu,
+	context: Context,
+	cornerRadiusDp: Float = 18f,
+) {
+	if (!shouldOverrideViewSurface()) return
+	runCatching {
+		val helperField = androidx.appcompat.widget.PopupMenu::class.java.getDeclaredField("mPopup")
+			.apply { isAccessible = true }
+		val helper = helperField.get(popup) ?: return
+		val getPopup = helper.javaClass.getMethod("getPopup")
+		val standardPopup = getPopup.invoke(helper) ?: return
+		val listPopupField = standardPopup.javaClass.getDeclaredField("mPopup")
+			.apply { isAccessible = true }
+		val listPopup = listPopupField.get(standardPopup) as? androidx.appcompat.widget.ListPopupWindow ?: return
+		val density = context.resources.displayMetrics.density
+		val darkTheme = context.isNightModeActive()
+		val rawBase = context.getThemeColor(
+			materialR.attr.colorSurfaceContainerHigh,
+			fallback = context.getThemeColor(materialR.attr.colorSurface, if (darkTheme) 0xFF1A1A1E.toInt() else 0xFFF5F5F7.toInt()),
+		)
+		val accent = context.getThemeColor(appcompatR.attr.colorPrimary, AndroidColor.TRANSPARENT)
+		listPopup.setBackgroundDrawable(
+			createSurfaceDrawable(
+				baseColor = rawBase,
+				cornerRadiusPx = cornerRadiusDp * density,
+				darkTheme = darkTheme,
+				strokeWidthPx = density.toInt().coerceAtLeast(1),
+				accentColor = accent,
+			),
+		)
+	}
 }

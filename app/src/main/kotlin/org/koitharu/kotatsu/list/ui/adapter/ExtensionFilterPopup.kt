@@ -208,13 +208,18 @@ internal object ExtensionFilterPopup {
 			isFillViewport = false
 			clipToPadding = false
 		}
+		val surfaceConfig = org.koitharu.kotatsu.core.ui.SurfaceStyleConfig.fromPreferences(context)
+		val useSurfaceOverlay = modernPalette != null || surfaceConfig.shouldOverrideViewSurface()
 		popupWindow = PopupWindow(scrollView, popupWidth, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
 			setBackgroundDrawable(
-				if (modernPalette != null) ColorDrawable(Color.TRANSPARENT)
-				else ContextCompat.getDrawable(context, R.drawable.m3_menu_background),
+				when {
+					modernPalette != null -> ColorDrawable(Color.TRANSPARENT)
+					useSurfaceOverlay -> context.createMiyorareOverlayBackground(radiusDp = 18f)
+					else -> ContextCompat.getDrawable(context, R.drawable.m3_menu_background)
+				},
 			)
 			isOutsideTouchable = true
-			elevation = if (modernPalette != null) 0f else context.resources.resolveDp(8).toFloat()
+			elevation = if (useSurfaceOverlay) 0f else context.resources.resolveDp(8).toFloat()
 			showAsDropDown(anchor, 0, context.resources.resolveDp(4), Gravity.NO_GRAVITY)
 		}
 	}

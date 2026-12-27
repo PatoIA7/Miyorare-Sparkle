@@ -21,7 +21,9 @@ import com.hannesdorfmann.adapterdelegates4.AdapterDelegate
 import com.hannesdorfmann.adapterdelegates4.AdapterDelegatesManager
 import com.hannesdorfmann.adapterdelegates4.ListDelegationAdapter
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.applyNormalChoiceColors
+import org.koitharu.kotatsu.core.ui.applyToDialogWindow
 import org.koitharu.kotatsu.databinding.DialogCheckboxBinding
 import org.koitharu.kotatsu.databinding.DialogChoiceHeadingBinding
 import org.koitharu.kotatsu.databinding.ViewDialogAutocompleteBinding
@@ -34,7 +36,9 @@ inline fun buildAlertDialog(
 ): AlertDialog = MaterialAlertDialogBuilder(
     context,
     if (isCentered) materialR.style.ThemeOverlay_Material3_MaterialAlertDialog_Centered else 0,
-).apply(block).create()
+).apply(block).create().also { dialog ->
+    SurfaceStyleConfig.fromPreferences(context).applyToDialogWindow(dialog)
+}
 
 fun <B : AlertDialog.Builder> B.setCheckbox(
     @StringRes textResId: Int,

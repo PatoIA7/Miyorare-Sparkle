@@ -18,7 +18,10 @@ import androidx.core.graphics.ColorUtils
 import androidx.core.view.children
 import androidx.core.view.doOnPreDraw
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.createSurfaceDrawable
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
+import androidx.appcompat.R as appcompatR
 import com.google.android.material.R as materialR
 import kotlin.math.roundToInt
 
@@ -225,9 +228,10 @@ private fun ImageView.applyTonalCircleButton(metrics: TonalBarMetrics) {
 		scaleType = ImageView.ScaleType.FIT_CENTER
 	}
 	updatePaddingTo(metrics.iconInset)
-	if (getTag(R.id.tag_tonal_action_item) == null) {
-		setTag(R.id.tag_tonal_action_item, true)
-		background = context.createCircleButtonBackground()
+	val surfaceConfig = SurfaceStyleConfig.fromPreferences(context)
+	if (getTag(R.id.tag_tonal_action_item) != surfaceConfig) {
+		setTag(R.id.tag_tonal_action_item, surfaceConfig)
+		background = context.createCircleButtonBackground(metrics.cellSize, surfaceConfig)
 	}
 	forceImageIconTint(metrics)
 }
@@ -322,12 +326,32 @@ private fun Context.tonalSurfaceColor(): Int {
 	}
 }
 
+private fun Context.isDarkUiMode(): Boolean =
+	(resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) ==
+		android.content.res.Configuration.UI_MODE_NIGHT_YES
+
 /** Translucent circular tonal surface with a circular ripple — the navigation / close button fill. */
-private fun Context.createCircleButtonBackground(): RippleDrawable = RippleDrawable(
-	ColorStateList.valueOf(getThemeColor(android.R.attr.colorControlHighlight)),
-	circle(tonalSurfaceColor()),
-	circle(Color.WHITE),
-)
+private fun Context.createCircleButtonBackground(
+	sizePx: Int,
+	surfaceConfig: SurfaceStyleConfig,
+): RippleDrawable {
+	val content: Drawable = if (surfaceConfig.shouldOverrideViewSurface()) {
+		surfaceConfig.createSurfaceDrawable(
+			baseColor = tonalSurfaceColor(),
+			cornerRadiusPx = sizePx / 2f,
+			darkTheme = isDarkUiMode(),
+			strokeWidthPx = resources.displayMetrics.density.toInt().coerceAtLeast(1),
+			accentColor = getThemeColor(appcompatR.attr.colorPrimary, Color.TRANSPARENT),
+		)
+	} else {
+		circle(tonalSurfaceColor())
+	}
+	return RippleDrawable(
+		ColorStateList.valueOf(getThemeColor(android.R.attr.colorControlHighlight)),
+		content,
+		circle(Color.WHITE),
+	)
+}
 
 /**
  * Transparent-bodied circular ripple for a cell inside the pill: the pill supplies the fill, so only
@@ -339,10 +363,24 @@ private fun Context.createCenteredRipple(): RippleDrawable = RippleDrawable(
 	circle(Color.WHITE),
 )
 
-private fun Context.createPillBackground(heightPx: Int): Drawable = GradientDrawable().apply {
-	shape = GradientDrawable.RECTANGLE
-	cornerRadius = heightPx / 2f
-	setColor(tonalSurfaceColor())
+private fun Context.createPillBackground(
+	heightPx: Int,
+	surfaceConfig: SurfaceStyleConfig,
+): Drawable {
+	if (surfaceConfig.shouldOverrideViewSurface()) {
+		return surfaceConfig.createSurfaceDrawable(
+			baseColor = tonalSurfaceColor(),
+			cornerRadiusPx = heightPx / 2f,
+			darkTheme = isDarkUiMode(),
+			strokeWidthPx = resources.displayMetrics.density.toInt().coerceAtLeast(1),
+			accentColor = getThemeColor(appcompatR.attr.colorPrimary, Color.TRANSPARENT),
+		)
+	}
+	return GradientDrawable().apply {
+		shape = GradientDrawable.RECTANGLE
+		cornerRadius = heightPx / 2f
+		setColor(tonalSurfaceColor())
+	}
 }
 
 private fun circle(color: Int): GradientDrawable = GradientDrawable().apply {

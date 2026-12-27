@@ -132,6 +132,7 @@ abstract class BaseActivity<B : ViewBinding> :
 		exceptionResolver = entryPoint.exceptionResolverFactory.create(this)
 		enableEdgeToEdge()
 		super.onCreate(savedInstanceState)
+		SurfaceStyleConfig.fromPreferences(this).applyToActivityWindow(window, this)
 		maybePlayRecreateFadeIn()
 		settings.subscribe(statusBarPrefListener)
 		applyStatusBarVisibility(settings.isStatusBarHidden)
@@ -315,6 +316,7 @@ abstract class BaseActivity<B : ViewBinding> :
 
 	override fun onPostResume() {
 		super.onPostResume()
+		SurfaceStyleConfig.fromPreferences(this).applyToActivityWindow(window, this)
 		(findViewById<View>(R.id.toolbar) as? Toolbar)?.applyTonalTopBarStyle()
 	}
 

@@ -31,6 +31,8 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.exceptions.resolve.ExceptionResolver
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.BaseActivityEntryPoint
+import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
+import org.koitharu.kotatsu.core.ui.applyToSheetView
 import org.koitharu.kotatsu.core.ui.util.ActionModeDelegate
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import com.google.android.material.R as materialR
@@ -99,9 +101,17 @@ abstract class BaseAdaptiveSheet<B : ViewBinding> : AppCompatDialogFragment(),
 		super.onStart()
 		// Children with an opaque background — such as the filter sheets' pinned button row — paint
 		// right over the sheet's rounded corners and square them off, so clip them to its outline.
-		val sheetView = dialog?.findViewById<View>(materialR.id.m3_side_sheet)
-			?: dialog?.findViewById<View>(materialR.id.design_bottom_sheet)
-		sheetView?.clipToOutline = true
+		val sideSheet = dialog?.findViewById<View>(materialR.id.m3_side_sheet)
+		val bottomSheet = dialog?.findViewById<View>(materialR.id.design_bottom_sheet)
+		val sheetView = sideSheet ?: bottomSheet
+		if (sheetView != null) {
+			sheetView.clipToOutline = true
+			SurfaceStyleConfig.fromPreferences(requireContext()).applyToSheetView(
+				sheetView = sheetView,
+				window = dialog?.window,
+				roundBottomCorners = sideSheet != null,
+			)
+		}
 	}
 
 	override fun onDestroyView() {
