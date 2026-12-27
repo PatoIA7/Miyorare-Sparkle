@@ -71,6 +71,7 @@ class DiscoveryHubFragment : Fragment() {
 				val yearInReview by statsViewModel.yearInReview.collectAsState()
 				val summarySnapshot by homeSummaryViewModel.snapshot.collectAsState()
 				val summaryTimeframe by homeSummaryViewModel.timeframe.collectAsState()
+				val showcaseState by homeSummaryViewModel.showcaseState.collectAsState()
 				HomeHubScreen(
 					discoveryState = state,
 					services = viewModel.services,
@@ -126,6 +127,11 @@ class DiscoveryHubFragment : Fragment() {
 					summaryTimeframe = summaryTimeframe,
 					onSummaryTimeframeChange = homeSummaryViewModel::setTimeframe,
 					onUpdateAnnualGoal = homeSummaryViewModel::setAnnualGoal,
+					showcaseState = showcaseState,
+					onToggleShowcasePinWork = homeSummaryViewModel::toggleShowcasePinnedWork,
+					onToggleShowcasePinAuthor = homeSummaryViewModel::toggleShowcasePinnedAuthor,
+					onSetShowcasePodiumSlot = homeSummaryViewModel::setShowcasePodiumSlot,
+					onResetShowcasePodium = homeSummaryViewModel::resetShowcasePodium,
 					predictionsUseCase = homeSummaryViewModel.predictionsUseCase,
 					childFragmentManager = childFragmentManager,
 				)
@@ -162,6 +168,7 @@ class DiscoveryHubFragment : Fragment() {
 		viewModel.refreshAccount()
 		if (!isHidden) {
 			viewModel.revalidateHome()
+			homeSummaryViewModel.refreshShowcase()
 			installDiscoverySearchHandler()
 		}
 	}
@@ -173,6 +180,7 @@ class DiscoveryHubFragment : Fragment() {
 		} else if (view != null) {
 			viewModel.refreshAccount()
 			viewModel.revalidateHome()
+			homeSummaryViewModel.refreshShowcase()
 			installDiscoverySearchHandler()
 		}
 	}

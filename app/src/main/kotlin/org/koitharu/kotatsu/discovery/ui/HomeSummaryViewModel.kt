@@ -12,7 +12,11 @@ import kotlinx.coroutines.flow.onStart
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.ui.BaseViewModel
 import org.koitharu.kotatsu.details.domain.FavouriteReleasePredictionsUseCase
+import org.koitharu.kotatsu.discovery.data.HomeShowcaseRepository
+import org.koitharu.kotatsu.discovery.data.HomeShowcaseStore
 import org.koitharu.kotatsu.discovery.data.HomeSummaryRepository
+import org.koitharu.kotatsu.discovery.domain.HomeShowcaseState
+import org.koitharu.kotatsu.discovery.domain.ShowcaseFormat
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.favourites.domain.FavouritesRepository
 import org.koitharu.kotatsu.readerjourney.domain.ReaderProfileStore
@@ -22,6 +26,8 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeSummaryViewModel @Inject constructor(
 	private val repository: HomeSummaryRepository,
+	private val showcaseRepository: HomeShowcaseRepository,
+	private val showcaseStore: HomeShowcaseStore,
 	private val statsRepository: StatsRepository,
 	private val settings: AppSettings,
 	private val profileStore: ReaderProfileStore,
@@ -32,6 +38,11 @@ class HomeSummaryViewModel @Inject constructor(
 	val timeframe = MutableStateFlow(HomeSummaryTimeframe.THIS_MONTH)
 	private val _snapshot = MutableStateFlow(HomeSummarySnapshot())
 	val snapshot = _snapshot.asStateFlow()
+
+	private val _showcaseState = MutableStateFlow(HomeShowcaseState())
+	val showcaseState = _showcaseState.asStateFlow()
+
+	private val showcaseManualRefresh = MutableStateFlow(0)
 
 	private val invalidations = merge(
 		favouritesRepository.observeFavouritesChanges(FavouriteSpace.NORMAL).map { Unit },
@@ -47,6 +58,13 @@ class HomeSummaryViewModel @Inject constructor(
 					_snapshot.value = repository.loadSnapshot(tf)
 				}
 		}
+		launchJob(Dispatchers.Default) {
+			combine(showcaseStore.overrides, invalidations, showcaseManualRefresh) { overrides, _, _ ->
+				overrides
+			}.collectLatest { overrides ->
+				_showcaseState.value = showcaseRepository.loadShowcase(overrides)
+			}
+		}
 	}
 
 	fun setTimeframe(value: HomeSummaryTimeframe) {
@@ -57,5 +75,25 @@ class HomeSummaryViewModel @Inject constructor(
 
 	fun setAnnualGoal(goal: Int) {
 		profileStore.updateAnnualGoal(goal)
+	}
+
+	fun toggleShowcasePinnedWork(mangaId: Long, format: ShowcaseFormat) {
+		showcaseStore.togglePinnedWork(mangaId, format)
+	}
+
+	fun toggleShowcasePinnedAuthor(authorName: String) {
+		showcaseStore.togglePinnedAuthor(authorName)
+	}
+
+	fun setShowcasePodiumSlot(rank: Int, mangaId: Long?, customTag: String?) {
+		showcaseStore.setPodiumSlot(rank, mangaId, customTag)
+	}
+
+	fun resetShowcasePodium() {
+		showcaseStore.resetPodium()
+	}
+
+	fun refreshShowcase() {
+		showcaseManualRefresh.value += 1
 	}
 }

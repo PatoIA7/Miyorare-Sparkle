@@ -31,6 +31,9 @@ abstract class ScrobblingDao {
 	@Query("SELECT * FROM scrobblings WHERE manga_id = :mangaId")
 	abstract suspend fun findAll(mangaId: Long): List<ScrobblingEntity>
 
+	@Query("SELECT * FROM scrobblings WHERE manga_id IN (:mangaIds)")
+	abstract suspend fun findAllForMangaIds(mangaIds: Collection<Long>): List<ScrobblingEntity>
+
 	/** Reverse a persisted, explicitly selected provider association; never a title match. */
 	@Query("SELECT * FROM scrobblings WHERE scrobbler = :scrobbler AND target_id = :targetId ORDER BY manga_id, id LIMIT 65")
 	abstract suspend fun findByTarget(scrobbler: Int, targetId: Long): List<ScrobblingEntity>

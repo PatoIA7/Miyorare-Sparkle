@@ -95,8 +95,10 @@ import org.koitharu.kotatsu.discovery.domain.CatalogFilter
 import org.koitharu.kotatsu.discovery.domain.CatalogSectionKey
 import org.koitharu.kotatsu.discovery.domain.CatalogTrackingEntry
 import org.koitharu.kotatsu.discovery.domain.DiscoveryHubState
+import org.koitharu.kotatsu.discovery.domain.HomeShowcaseState
 import org.koitharu.kotatsu.discovery.domain.MangaBakaExploreType
 import org.koitharu.kotatsu.discovery.domain.MangaBakaPersonalHomeState
+import org.koitharu.kotatsu.discovery.domain.ShowcaseFormat
 import org.koitharu.kotatsu.discovery.domain.TrackerCatalogKey
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.history.ui.HistoryListFragment
@@ -184,6 +186,12 @@ fun HomeHubScreen(
 	summaryTimeframe: HomeSummaryTimeframe,
 	onSummaryTimeframeChange: (HomeSummaryTimeframe) -> Unit,
 	onUpdateAnnualGoal: (Int) -> Unit,
+	// Phase 3 Showcase state
+	showcaseState: HomeShowcaseState,
+	onToggleShowcasePinWork: (Long, ShowcaseFormat) -> Unit,
+	onToggleShowcasePinAuthor: (String) -> Unit,
+	onSetShowcasePodiumSlot: (Int, Long?, String?) -> Unit,
+	onResetShowcasePodium: () -> Unit,
 	predictionsUseCase: FavouriteReleasePredictionsUseCase,
 	// Embedded History fragment host
 	childFragmentManager: FragmentManager,
@@ -342,8 +350,15 @@ fun HomeHubScreen(
 							}
 
 							HomeSummaryTab.SHOWCASE -> {
-								ShowcasePlaceholder(
+								HomeShowcaseScreen(
+									state = showcaseState,
+									imageLoader = imageLoader,
 									bottomInset = bottomInset,
+									onMangaClick = onMangaClick,
+									onTogglePinWork = onToggleShowcasePinWork,
+									onTogglePinAuthor = onToggleShowcasePinAuthor,
+									onSetPodiumSlot = onSetShowcasePodiumSlot,
+									onResetPodium = onResetShowcasePodium,
 									modifier = Modifier.fillMaxSize(),
 								)
 							}
@@ -747,50 +762,6 @@ private fun HomeSummarySubTabs(
 					maxLines = 1,
 				)
 			}
-		}
-	}
-}
-
-@Composable
-private fun ShowcasePlaceholder(
-	bottomInset: androidx.compose.ui.unit.Dp,
-	modifier: Modifier = Modifier,
-) {
-	val cs = MaterialTheme.colorScheme
-	Column(
-		modifier = modifier
-			.verticalScroll(rememberScrollState())
-			.padding(horizontal = 16.dp, vertical = 12.dp)
-			.padding(bottom = bottomInset + 24.dp),
-		verticalArrangement = Arrangement.spacedBy(16.dp),
-	) {
-		Column(
-			modifier = Modifier
-				.fillMaxWidth()
-				.hubSurface(shape = RoundedCornerShape(24.dp))
-				.padding(24.dp),
-			horizontalAlignment = Alignment.CenterHorizontally,
-			verticalArrangement = Arrangement.spacedBy(10.dp),
-		) {
-			Icon(
-				painter = painterResource(R.drawable.ic_trophy),
-				contentDescription = null,
-				tint = cs.onSurface,
-				modifier = Modifier.size(36.dp),
-			)
-			Text(
-				text = "Showcase Coming Soon",
-				style = MaterialTheme.typography.titleMedium,
-				fontWeight = FontWeight.Bold,
-				color = cs.onSurface,
-				textAlign = TextAlign.Center,
-			)
-			Text(
-				text = "Your Top 3 Podium, custom Showcase collections, and tracking rating notecards will appear here.",
-				style = MaterialTheme.typography.bodyMedium,
-				color = cs.onSurfaceVariant,
-				textAlign = TextAlign.Center,
-			)
 		}
 	}
 }
