@@ -15,6 +15,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.shape.MaterialShapeDrawable
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.ui.applyToDialogWindow
 import org.koitharu.kotatsu.core.ui.explicitPrivateViewPaletteFromPreferences
 
 /**
