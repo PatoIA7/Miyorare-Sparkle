@@ -10,3 +10,7 @@
    - **Manual Git Control & Concise Output:** NEVER run `git commit` or `git push` automatically. Wait for my explicit confirmation; once confirmed, commit and push to `main` and reply ONLY with the modified files and the commit hash.
    - **Commit Format:** When asked to commit, write the title in English using Conventional Commits (`<type>(<scope>): <short description>`, using `feat`, `fix`, `ui`, `perf`, `refactor`, `i18n`, `ci`, or `chore`) plus a concise body (2–3 lines or bullet points) summarizing what changed and why.
    - **Release Notes (Changelog):** When asked to prepare a stable release, review all commits since the previous release tag and generate a clean, categorized changelog (Features, Fixes, UI Improvements) summarizing everything added.
+
+## Surface Style & AMOLED Baseline
+- **Mandatory Visual Foundation:** Every new screen, dialog, bottom sheet, floating window, overlay, menu, card, or custom button **must** inherit the user's active **Surface Style** (`Solid`, `Liquid Glass`, or `Luminous Glass`) from `AppSettings` using the app's existing glass/surface helpers—never plain opaque Material 3 defaults.
+- **AMOLED Contrast:** Ensure high contrast for all secondary text, links, arrows (`->`), and icons on `#000000` backgrounds without bright outlines.
