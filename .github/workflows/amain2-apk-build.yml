@@ -1,5 +1,4 @@
 name: Amain2 APK Build
-run-name: Amain2 Debug APK · ${{ github.ref_name }}
 
 on:
   push:

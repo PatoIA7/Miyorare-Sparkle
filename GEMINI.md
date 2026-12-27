@@ -1,17 +1,12 @@
 # Miyorare Sparkle — Project Rules
 
-1. **Protected Brand & Package Identity:**
-   - NEVER overwrite the release app name (`"Miyorare Sparkle"`) or debug app name (`"Miyorare Sparkle Beta"`).
-   - NEVER overwrite the release `applicationId` (`com.patola7.miyoraresparkle`) or debug `applicationIdSuffix` (`.debug`).
-   - NEVER overwrite our custom launcher icons in `app/src/main/res`, `app/src/debug/res`, or `app/src/release/res`.
-   - NEVER overwrite or delete our custom GitHub Actions workflows: `.github/workflows/main-build.yml` ("Amain") and `.github/workflows/amain2-apk-build.yml` ("Amain2 APK Build").
-   - **Splash Screen & Branding:** Preserve the custom `sparkle_splash` image used on the startup splash screen (`windowSplashScreenAnimatedIcon`) and across the app UI (About screen, menus, etc.). Never revert or overwrite it with the original purple flower logo from upstream.
+1. **Upstream Sync & Protected Customizations (`Noirero/Miyorare`):**
+   - **No Raw Merges:** When porting fixes or features from `upstream`, NEVER run `git merge`. Inspect the target commits and cleanly adapt the code into our codebase.
+   - **Never Overwrite Identity & Workflows:** Keep our release app name (`"Miyorare Sparkle"`), debug app name (`"Miyorare Sparkle Beta"`), release `applicationId` (`com.patola7.miyoraresparkle`), debug `applicationIdSuffix` (`.debug`), our custom app launcher icon in `app/src/main/res`, `app/src/debug/res`, and `app/src/release/res`, `sparkle_splash` branding assets, and custom GitHub Actions workflows: `.github/workflows/main-build.yml` ("Amain") and `.github/workflows/amain2-apk-build.yml` ("Amain2 APK Build").
+   - **Keep Permanently Deleted:** Never restore the **Manga Showcase** in Explore, the **6 preset Modern visual themes** (keep only `"Custom"`), or **extra language folders** (keep only English `values` and Spanish `values-es`).
 
-2. **Upstream Sync Strategy (`https://github.com/Noirero/Miyorare`):**
-   - When asked to bring features or fixes from `upstream` (`https://github.com/Noirero/Miyorare`), NEVER perform a raw `git merge` that overwrites our custom UI, workflows, icons, or package IDs.
-   - Instead, inspect the target upstream commit(s) and cleanly adapt/port the specific functionality into our existing codebase.
-
-3. **Permanently Removed Features:**
-   - **Manga Showcase (Explore):** The "Manga Showcase" feature in Explore has been completely removed from the codebase and must remain permanently deleted. NEVER restore or re-add it during future upstream merges or UI updates.
-   - **Preset Modern Visual Themes:** The 6 preset Modern visual themes ("Miyorare", "Sakura", "Violet", "Cyan", "Emerald", and "Amber") and their background assets have been permanently deleted, leaving ONLY "Custom" as the sole and default Modern visual theme (with Colour palette = "Match theme", Use colors from background = false, and Custom accent = #000000 on fresh installs). NEVER restore or re-add them during future upstream merges.
-
+2. **Tooling, Git & Release Conventions (Manual Approval Only):**
+   - **Commands & No Local Builds:** Use `find` instead of `rg` to search files, and NEVER run local Gradle builds or verification tasks unless explicitly requested.
+   - **Manual Git Control & Concise Output:** NEVER run `git commit` or `git push` automatically. Wait for my explicit confirmation; once confirmed, commit and push to `main` and reply ONLY with the modified files and the commit hash.
+   - **Commit Format:** When asked to commit, write the title in English using Conventional Commits (`<type>(<scope>): <short description>`, using `feat`, `fix`, `ui`, `perf`, `refactor`, `i18n`, `ci`, or `chore`) plus a concise body (2–3 lines or bullet points) summarizing what changed and why.
+   - **Release Notes (Changelog):** When asked to prepare a stable release, review all commits since the previous release tag and generate a clean, categorized changelog (Features, Fixes, UI Improvements) summarizing everything added.
