@@ -37,9 +37,10 @@ import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.MangaNovelSection
 import org.koitharu.kotatsu.core.nav.router
-import org.koitharu.kotatsu.core.ui.util.reverseAsync
+import org.koitharu.kotatsu.core.ui.util.ReversibleActionObserver
 import org.koitharu.kotatsu.core.util.ShareHelper
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
+import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.history.ui.HistoryListViewModel
 import org.koitharu.kotatsu.list.domain.ListFilterOption
 import org.koitharu.kotatsu.main.ui.MainActivity
@@ -218,20 +219,7 @@ class DiscoveryHubFragment : Fragment() {
 				}
 			}
 		}
-		viewLifecycleOwner.lifecycleScope.launch {
-			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-				historyViewModel.onActionDone.collect { action ->
-					val snackbar = Snackbar.make(view, action.stringResId, Snackbar.LENGTH_LONG)
-					val handle = action.handle
-					if (handle != null) {
-						snackbar.setAction(R.string.undo) {
-							handle.reverseAsync()
-						}
-					}
-					snackbar.show()
-				}
-			}
-		}
+		historyViewModel.onActionDone.observeEvent(viewLifecycleOwner, ReversibleActionObserver(view))
 		if (!isHidden) installSearchHandlerForMode()
 	}
 
