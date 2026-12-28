@@ -65,10 +65,33 @@ import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 
 private const val PAGE_SIZE = 16 // Recent and ungrouped History pagination.
+private const val NATIVE_PAGE_SIZE = 30
+private const val SQLITE_BIND_CHUNK = 500
 internal const val HISTORY_GROUP_PAGE_SIZE = 50 // Expandable day/month groups.
 private const val HISTORY_MAX_DAYS = 30
 
 internal data class HistoryHeaderAction(val key: String, val loadMore: Boolean = false)
+
+data class NativeHistoryEntry(
+	val manga: Manga,
+	val history: MangaHistory,
+	val lastChapterLabel: String? = null,
+	val readingTimeMs: Long = 0L,
+	val resolvedRating: Float? = null,
+	val isNotecardRating: Boolean = false,
+)
+
+data class NativeHistoryUiState(
+	val isLoading: Boolean = true,
+	val entries: List<NativeHistoryEntry> = emptyList(),
+	val hasMore: Boolean = false,
+	val isIncognito: Boolean = false,
+	val selectedSection: MangaNovelSection = MangaNovelSection.MANGA,
+	val sortOrder: ListSortOrder = ListSortOrder.LAST_READ,
+	val appliedFilters: Set<ListFilterOption> = emptySet(),
+	val searchQuery: String = "",
+	val today: LocalDate = LocalDate.now(),
+)
 
 @HiltViewModel
 class HistoryListViewModel @Inject constructor(
@@ -136,12 +159,14 @@ class HistoryListViewModel @Inject constructor(
 	)
 
 	private val limit = MutableStateFlow(PAGE_SIZE)
+	private val nativeLimit = MutableStateFlow(NATIVE_PAGE_SIZE)
 	private val searchQueryState = MutableStateFlow(savedStateHandle.get<String>(KEY_HISTORY_SEARCH_QUERY).orEmpty())
 	val searchQuery: StateFlow<String> = searchQueryState
 
 	fun setSearchQuery(query: String) {
 		if (searchQueryState.value == query) return
 		limit.value = PAGE_SIZE
+		nativeLimit.value = NATIVE_PAGE_SIZE
 		groupPageLimits.value = emptyMap()
 		savedStateHandle[KEY_HISTORY_SEARCH_QUERY] = query
 		searchQueryState.value = query
@@ -161,6 +186,7 @@ class HistoryListViewModel @Inject constructor(
 	fun selectSection(section: MangaNovelSection) {
 		if (selectedSectionState.value == section) return
 		limit.value = PAGE_SIZE
+		nativeLimit.value = NATIVE_PAGE_SIZE
 		savedStateHandle[KEY_HISTORY_SECTION] = section.name
 		selectedSectionState.value = section
 	}
@@ -250,6 +276,205 @@ class HistoryListViewModel @Inject constructor(
 		groupPageLimits.value = groupPageLimits.value + (
 			scoped to nextHistoryAccordionPageLimit(groupPageLimits.value[scoped])
 		)
+	}
+
+	private val enrichmentChanges = database.invalidationTracker.createFlow(
+		"stats",
+		"chapter_personal",
+		"scrobblings",
+		emitInitialState = true,
+	)
+
+	val isIncognitoEnabled: StateFlow<Boolean> = settings.observeAsStateFlow(
+		scope = viewModelScope + Dispatchers.Default,
+		key = AppSettings.KEY_INCOGNITO_MODE,
+		valueProducer = { isIncognitoModeEnabled },
+	)
+
+	val nativeHistoryState: StateFlow<NativeHistoryUiState> = combine(
+		sortOrder,
+		combine(
+			quickFilter.appliedOptions.combineWithSettings(),
+			selectedSectionState,
+			searchQueryState,
+		) { filters, section, query ->
+			Triple(filters, section, query)
+		},
+		nativeLimit,
+		combine(currentDate, localIndexChanges) { today, _ -> today },
+		combine(isIncognitoEnabled, enrichmentChanges) { incognito, _ -> incognito },
+	) { order, (filters, section, query), itemLimit, today, incognito ->
+		NativeHistoryRequest(
+			order = order,
+			filters = filters,
+			section = section,
+			query = query,
+			limit = itemLimit,
+			today = today,
+			isIncognito = incognito,
+		)
+	}.map { req ->
+		repository.observeAllWithHistory(
+			order = req.order,
+			filterOptions = req.filters,
+			limit = req.limit + 1,
+			space = favouriteSpace,
+			section = req.section,
+			searchQuery = req.query.trim(),
+		).map { rows ->
+			val hasMore = rows.size > req.limit
+			val pageRows = if (hasMore) rows.take(req.limit) else rows
+			val enriched = enrichNativeEntries(pageRows)
+			NativeHistoryUiState(
+				isLoading = false,
+				entries = enriched,
+				hasMore = hasMore,
+				isIncognito = req.isIncognito,
+				selectedSection = req.section,
+				sortOrder = req.order,
+				appliedFilters = quickFilter.appliedOptions.value,
+				searchQuery = req.query,
+				today = req.today,
+			)
+		}
+	}.flattenLatest()
+		.catch {
+			emit(
+				NativeHistoryUiState(
+					isLoading = false,
+					entries = emptyList(),
+					hasMore = false,
+					isIncognito = isIncognitoEnabled.value,
+					selectedSection = selectedSectionState.value,
+					sortOrder = sortOrder.value,
+					appliedFilters = quickFilter.appliedOptions.value,
+					searchQuery = searchQueryState.value,
+					today = currentDate.value,
+				),
+			)
+		}
+		.stateIn(
+			scope = viewModelScope + Dispatchers.IO,
+			started = SharingStarted.WhileSubscribed(5_000),
+			initialValue = NativeHistoryUiState(
+				isLoading = true,
+				isIncognito = settings.isIncognitoModeEnabled,
+				selectedSection = selectedSectionState.value,
+				sortOrder = settings.historySortOrder,
+				appliedFilters = quickFilter.appliedOptions.value,
+				searchQuery = searchQueryState.value,
+				today = currentDate.value,
+			),
+		)
+
+	fun setSortOrder(order: ListSortOrder) {
+		nativeLimit.value = NATIVE_PAGE_SIZE
+		limit.value = PAGE_SIZE
+		settings.historySortOrder = order
+	}
+
+	fun toggleIncognitoMode() {
+		settings.isIncognitoModeEnabled = !settings.isIncognitoModeEnabled
+	}
+
+	fun requestMoreNativeItems() {
+		nativeLimit.value += NATIVE_PAGE_SIZE
+	}
+
+	private data class NativeHistoryRequest(
+		val order: ListSortOrder,
+		val filters: Set<ListFilterOption>,
+		val section: MangaNovelSection,
+		val query: String,
+		val limit: Int,
+		val today: LocalDate,
+		val isIncognito: Boolean,
+	)
+
+	private suspend fun enrichNativeEntries(rows: List<MangaWithHistory>): List<NativeHistoryEntry> {
+		if (rows.isEmpty()) return emptyList()
+		val mangaIds = rows.map { it.manga.id }.distinct()
+		val chapterIds = rows.map { it.history.chapterId }.filter { it != 0L }.distinct()
+
+		val readingTimeByMangaId = HashMap<Long, Long>()
+		runCatching { database.getStatsDao().getSessions(0L, emptySet()) }
+			.getOrDefault(emptyList())
+			.forEach { session ->
+				if (session.duration > 0L) {
+					readingTimeByMangaId[session.mangaId] =
+						(readingTimeByMangaId[session.mangaId] ?: 0L) + session.duration
+				}
+			}
+
+		val notecardRatings = HashMap<Long, Float>()
+		val trackerRatings = HashMap<Long, Float>()
+		val chapterLabels = HashMap<Pair<Long, Long>, String>()
+
+		for (chunk in mangaIds.chunked(SQLITE_BIND_CHUNK)) {
+			// Priority 1: Notecard average score (chapter_personal ratings 1..5 stars -> 0..10 scale)
+			runCatching { database.getChapterPersonalDao().findAll(chunk) }
+				.getOrDefault(emptyList())
+				.filter { it.rating != null && it.rating in 1..5 }
+				.groupBy { it.mangaId }
+				.forEach { (mangaId, personalRows) ->
+					val avgStars = personalRows.mapNotNull { it.rating }.average().toFloat()
+					notecardRatings[mangaId] = (avgStars * 2f).coerceIn(0f, 10f)
+				}
+
+			// Priority 2: Connected Trackers score (normalized 0..10)
+			runCatching { database.getScrobblingDao().findAllForMangaIds(chunk) }
+				.getOrDefault(emptyList())
+				.filter { it.rating > 0f }
+				.groupBy { it.mangaId }
+				.forEach { (mangaId, scrobbleRows) ->
+					val best = scrobbleRows.maxOfOrNull { it.rating } ?: return@forEach
+					val outOf10 = normalizeTrackerRatingTo10(best)
+					if (outOf10 > 0f) {
+						trackerRatings[mangaId] = outOf10
+					}
+				}
+
+			if (chapterIds.isNotEmpty()) {
+				for (chapterChunk in chapterIds.chunked(SQLITE_BIND_CHUNK)) {
+					runCatching { database.getChaptersDao().findChapterLabels(chunk, chapterChunk) }
+						.getOrDefault(emptyList())
+						.forEach { label ->
+							val text = label.name.trim().ifBlank {
+								if (label.number > 0f) {
+									if (label.number % 1f == 0f) "Ch. ${label.number.toInt()}"
+									else String.format(Locale.US, "Ch. %.1f", label.number)
+								} else {
+									""
+								}
+							}
+							if (text.isNotEmpty()) {
+								chapterLabels[label.mangaId to label.chapterId] = text
+							}
+						}
+				}
+			}
+		}
+
+		return rows.map { (manga, history) ->
+			val notecard = notecardRatings[manga.id]
+			val tracker = trackerRatings[manga.id]
+			val resolvedRating = notecard ?: tracker
+			NativeHistoryEntry(
+				manga = manga,
+				history = history,
+				lastChapterLabel = chapterLabels[manga.id to history.chapterId],
+				readingTimeMs = readingTimeByMangaId[manga.id] ?: 0L,
+				resolvedRating = resolvedRating,
+				isNotecardRating = notecard != null,
+			)
+		}
+	}
+
+	private fun normalizeTrackerRatingTo10(raw: Float): Float = when {
+		raw <= 0f -> 0f
+		raw <= 1f -> (raw * 10f).coerceIn(0f, 10f)
+		raw <= 10f -> raw.coerceIn(0f, 10f)
+		else -> (raw / 10f).coerceIn(0f, 10f)
 	}
 
 	fun requestMoreItems() {

@@ -24,6 +24,13 @@ data class ChapterUnreadAfterCurrent(
 	val unreadCount: Int,
 )
 
+data class HistoryChapterLabel(
+	val mangaId: Long,
+	val chapterId: Long,
+	val name: String,
+	val number: Float,
+)
+
 @Dao
 abstract class ChaptersDao {
 
@@ -94,6 +101,22 @@ abstract class ChaptersDao {
 		mangaIds: Collection<Long>,
 		chapterIds: Collection<Long>,
 	): List<ChapterUnreadAfterCurrent>
+
+	@Query(
+		"""
+		SELECT manga_id AS mangaId,
+			chapter_id AS chapterId,
+			name,
+			number
+		FROM chapters
+		WHERE manga_id IN (:mangaIds)
+			AND chapter_id IN (:chapterIds)
+		""",
+	)
+	abstract suspend fun findChapterLabels(
+		mangaIds: Collection<Long>,
+		chapterIds: Collection<Long>,
+	): List<HistoryChapterLabel>
 
 	@Query("SELECT COUNT(*) FROM chapters WHERE manga_id = :mangaId")
 	abstract suspend fun count(mangaId: Long): Int

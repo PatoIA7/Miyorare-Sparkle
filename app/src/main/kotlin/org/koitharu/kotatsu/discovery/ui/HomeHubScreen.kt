@@ -1,7 +1,6 @@
 package org.koitharu.kotatsu.discovery.ui
 
 import android.net.Uri
-import android.widget.FrameLayout
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,7 +43,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -75,9 +74,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.fragment.app.FragmentContainerView
-import androidx.fragment.app.FragmentManager
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
@@ -85,6 +81,7 @@ import coil3.request.crossfade
 import kotlinx.coroutines.flow.Flow
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.FavouriteCategory
+import org.koitharu.kotatsu.core.model.MangaNovelSection
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
@@ -101,7 +98,9 @@ import org.koitharu.kotatsu.discovery.domain.MangaBakaPersonalHomeState
 import org.koitharu.kotatsu.discovery.domain.ShowcaseFormat
 import org.koitharu.kotatsu.discovery.domain.TrackerCatalogKey
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
-import org.koitharu.kotatsu.history.ui.HistoryListFragment
+import org.koitharu.kotatsu.history.ui.NativeHistoryUiState
+import org.koitharu.kotatsu.list.domain.ListFilterOption
+import org.koitharu.kotatsu.list.domain.ListSortOrder
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.readerjourney.domain.ReaderAchievementId
 import org.koitharu.kotatsu.readerjourney.domain.ReaderJourneyCosmeticLoadout
@@ -115,8 +114,9 @@ import org.koitharu.kotatsu.stats.domain.StatsMatureMode
 import org.koitharu.kotatsu.stats.domain.StatsPeriod
 import org.koitharu.kotatsu.stats.domain.YearInReview
 import org.koitharu.kotatsu.stats.ui.titleRes as achievementTitleRes
+import java.time.Instant
 
-private enum class HomeHubMode(val label: String) {
+enum class HomeHubMode(val label: String) {
 	SUMMARY("Summary"),
 	HISTORY("History"),
 }
@@ -128,8 +128,6 @@ private enum class HomeSummaryTab(val label: String) {
 	SHOWCASE("Showcase"),
 	ACHIEVEMENTS("Achievements"),
 }
-
-private const val TAG_EMBEDDED_HISTORY = "home_hub_embedded_history"
 
 @Composable
 fun HomeHubScreen(
@@ -193,13 +191,29 @@ fun HomeHubScreen(
 	onSetShowcasePodiumSlot: (Int, Long?, String?) -> Unit,
 	onResetShowcasePodium: () -> Unit,
 	predictionsUseCase: FavouriteReleasePredictionsUseCase,
-	// Embedded History fragment host
-	childFragmentManager: FragmentManager,
+	// Native Compose History state & callbacks
+	historyState: NativeHistoryUiState,
+	onHistorySectionChange: (MangaNovelSection) -> Unit,
+	onHistoryToggleFilter: (ListFilterOption) -> Unit,
+	onHistoryCycleStatus: () -> Unit,
+	onHistoryClearFilters: () -> Unit,
+	onHistorySortChange: (ListSortOrder) -> Unit,
+	onHistoryToggleIncognito: () -> Unit,
+	onHistoryClearAll: (Instant?) -> Unit,
+	onHistoryRemoveNotFavorite: () -> Unit,
+	onHistoryRemoveEntry: (Long) -> Unit,
+	onHistoryResumeClick: (Manga) -> Unit,
+	onHistoryLoadMore: () -> Unit,
+	onModeChange: (HomeHubMode) -> Unit = {},
 ) {
 	var mode by rememberSaveable { mutableStateOf(HomeHubMode.SUMMARY) }
 	var summaryTab by rememberSaveable { mutableStateOf(HomeSummaryTab.GENERAL) }
 	var showEditDialog by rememberSaveable { mutableStateOf(false) }
 	var showCalendarSheet by rememberSaveable { mutableStateOf(false) }
+
+	LaunchedEffect(mode) {
+		onModeChange(mode)
+	}
 
 	val density = LocalDensity.current
 	var headerHeightPx by remember { mutableFloatStateOf(with(density) { 260.dp.toPx() }) }
@@ -374,12 +388,25 @@ fun HomeHubScreen(
 				}
 
 				HomeHubMode.HISTORY -> {
-					EmbeddedHistoryContainer(
-						fragmentManager = childFragmentManager,
-						modifier = Modifier
-							.weight(1f)
-							.fillMaxWidth(),
-					)
+					Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+						HomeHistoryContent(
+							state = historyState,
+							imageLoader = imageLoader,
+							bottomInset = bottomInset,
+							onSectionChange = onHistorySectionChange,
+							onToggleFilter = onHistoryToggleFilter,
+							onCycleStatus = onHistoryCycleStatus,
+							onClearFilters = onHistoryClearFilters,
+							onSortChange = onHistorySortChange,
+							onToggleIncognito = onHistoryToggleIncognito,
+							onClearHistory = onHistoryClearAll,
+							onRemoveNotFavorite = onHistoryRemoveNotFavorite,
+							onRemoveEntry = onHistoryRemoveEntry,
+							onMangaClick = onMangaClick,
+							onResumeClick = onHistoryResumeClick,
+							onLoadMore = onHistoryLoadMore,
+						)
+					}
 				}
 			}
 		}
@@ -764,38 +791,6 @@ private fun HomeSummarySubTabs(
 			}
 		}
 	}
-}
-
-@Composable
-private fun EmbeddedHistoryContainer(
-	fragmentManager: FragmentManager,
-	modifier: Modifier = Modifier,
-) {
-	val containerId = R.id.home_hub_history_container
-	DisposableEffect(fragmentManager) {
-		onDispose {
-			// Keep fragment state alive across tab switches within the same host view.
-		}
-	}
-	AndroidView(
-		modifier = modifier,
-		factory = { context ->
-			FragmentContainerView(context).apply {
-				id = containerId
-				layoutParams = FrameLayout.LayoutParams(
-					FrameLayout.LayoutParams.MATCH_PARENT,
-					FrameLayout.LayoutParams.MATCH_PARENT,
-				)
-			}
-		},
-		update = { view ->
-			if (fragmentManager.findFragmentByTag(TAG_EMBEDDED_HISTORY) == null && !fragmentManager.isStateSaved) {
-				fragmentManager.beginTransaction()
-					.replace(view.id, HistoryListFragment.newEmbeddedInstance(), TAG_EMBEDDED_HISTORY)
-					.commitAllowingStateLoss()
-			}
-		},
-	)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
