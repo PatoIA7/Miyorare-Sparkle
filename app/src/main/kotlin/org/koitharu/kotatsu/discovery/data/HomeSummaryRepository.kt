@@ -73,7 +73,13 @@ class HomeSummaryRepository @Inject constructor(
 					"SAFE" -> false
 					else -> detectedMature
 				}
-				val format = classifyFormat(manga.isNovelContent, stored.tags)
+				val format = classifyFormat(
+					isNovel = manga.isNovelContent,
+					source = manga.source,
+					title = manga.title,
+					tags = stored.tags,
+					chapterCount = 0,
+				)
 				val isFinished = manga.state == MangaState.FINISHED
 				stored.manga.id to TitleMeta(
 					stored = stored,
@@ -387,7 +393,7 @@ class HomeSummaryRepository @Inject constructor(
 			}
 	}
 
-	private fun buildShowcaseRows(
+	private suspend fun buildShowcaseRows(
 		favourites: List<FavouriteManga>,
 		matureMode: StatsMatureMode,
 	): List<HomeShowcaseRow> {

@@ -137,7 +137,7 @@ class HomeShowcaseRepository @Inject constructor(
 			val format = classifyFormat(
 				isNovel = manga.isNovelContent,
 				title = manga.title,
-				sourceName = manga.source.name,
+				source = manga.source,
 				tags = entry.tags,
 				chapterCount = chapterCount,
 			)
