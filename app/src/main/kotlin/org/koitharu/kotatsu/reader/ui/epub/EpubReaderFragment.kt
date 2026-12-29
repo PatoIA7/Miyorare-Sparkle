@@ -130,28 +130,6 @@ import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.core.model.getLocalizedTitle
 import org.koitharu.kotatsu.reader.ui.ReaderState
-import org.koitharu.kotatsu.reader.ui.epub.translation.DefaultNovelTranslationProviderResolver
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelAiTranslationConfiguration
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelAutoTranslationPolicy
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelAutoTranslationMode
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslatedSegment
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationCoordinator
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationDialogController
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationDisplayMode
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationDisplaySegment
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationEngineKind
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelAiProtocol
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationOperationRequest
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationPriorityController
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationPageScope
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationScope
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationProgress
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationProjection
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationSecrets
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationSelection
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationSettings
-import org.koitharu.kotatsu.reader.ui.epub.translation.NovelTranslationSheetState
-import org.koitharu.kotatsu.reader.ui.tts.ReaderTts
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderAdapter
 import org.koitharu.kotatsu.reader.ui.pager.BaseReaderFragment
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
@@ -187,9 +165,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 
 	@Inject
 	lateinit var mangaRepositoryFactory: MangaRepository.Factory
-
-	@Inject
-	lateinit var tts: ReaderTts
 
 	@Inject
 	lateinit var epubBookSettingsStore: EpubBookSettingsStore
@@ -240,37 +215,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	private var highlightMangaId = 0L
 	private var cachedCustomTypeface: Typeface? = null
 	private var cachedCustomTypefaceStamp = Long.MIN_VALUE
-	private var ttsHighlightHost: TextView? = null
-	private var isTtsPickMode = false
 	private var activeTextSelectionMode: ActionMode? = null
-	private val ttsHighlightSpan = HighlightColorSpan(0)
-	private val translationOriginals = ConcurrentHashMap<Long, Spanned>()
-	private val inlineTranslations = ConcurrentHashMap<Long, List<InlineTranslation>>()
-	private val translationDisplayModes = ConcurrentHashMap<Long, NovelTranslationDisplayMode>()
-	private var translationJob: Job? = null
-	private var translationGeneration = 0
-	private var translationStatusDialog: androidx.appcompat.app.AlertDialog? = null
-	private var novelTranslationCoordinator: NovelTranslationCoordinator? = null
-	private var translationPriorityController: NovelTranslationPriorityController? = null
-	private var translationProgressiveChapterId = 0L
-	private var translationProgressiveBaseItems: List<InlineTranslation>? = null
-	private var translationProgressiveBaseMode: NovelTranslationDisplayMode? = null
-	private var translationProgressiveRequestedMode: NovelTranslationDisplayMode? = null
-	private val translationStagedSegments = LinkedHashMap<Int, InlineTranslation>()
-	private var translationProgressivePublishScheduled = false
-	private var translationProgressivePublishChapterId = 0L
-	private var translationProgressivePublishChapterIndex = -1
-
-	private var autoTranslationLastChapterId = 0L
-	// Set only by real page selection (or first display), not by translation-triggered reflow.
-	private var autoPageOpenedPending = true
-	private var autoPageLastChapterId = 0L
-	private val autoTranslatedChapterIds = ConcurrentHashMap.newKeySet<Long>()
-	private val completedChapterTranslations = ConcurrentHashMap.newKeySet<Long>()
-	private val chapterTranslationIdentities = ConcurrentHashMap<Long, String>()
-	private var translationShowsProgressUi = false
-	private var translationIsAutomatic = false
-	private var autoTranslationInFlightChapterId = 0L
 	private var bookSettings: EpubBookSettingsStore.BookSettings? = null
 	private var bookSettingsJob: Job? = null
 	private var bookSettingsMangaId = 0L
@@ -279,21 +224,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		val locator = reflowLocator
 		reflowLocator = null
 		if (chapters.isNotEmpty()) refreshReader(locator ?: currentLocator())
-	}
-	private val translationProgressivePublishRunnable = Runnable {
-		translationProgressivePublishScheduled = false
-		val chapterId = translationProgressivePublishChapterId
-		val chapterIndex = translationProgressivePublishChapterIndex
-		val mode = translationProgressiveRequestedMode
-		if (chapterId > 0L && chapterId == translationProgressiveChapterId && mode != null) {
-			val chapter = chapters.getOrNull(chapterIndex)
-			if (chapter?.id == chapterId) {
-				val anchor = currentLocator().clamped()
-				if (anchor.chapter == chapterIndex) {
-					publishStagedTranslationsNear(chapter, chapterIndex, mode, anchor)
-				}
-			}
-		}
 	}
 
 	override fun onCreateViewBinding(inflater: LayoutInflater, container: ViewGroup?) =
@@ -306,7 +236,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		viewModel.isTouchLocked.observe(viewLifecycleOwner) { locked ->
 			binding.readerContainer.isTouchLocked = locked
 			if (locked) {
-				isTtsPickMode = false
 				activeTextSelectionMode?.finish()
 				// Cancel text gestures already in flight, without rebinding text or changing the locator.
 				val recycler = verticalView ?: (pagerView?.getChildAt(0) as? RecyclerView)
@@ -354,849 +283,25 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			.observe(viewLifecycleOwner) { refreshAlignment() }
 		settings.observeAsFlow(AppSettings.KEY_EPUB_PUBLISHER_STYLE) { isEpubPublisherStyleEnabled }
 			.observe(viewLifecycleOwner) { scheduleReflow() }
-		settings.observeAsFlow(AppSettings.KEY_EPUB_BIONIC_READING) { isEpubBionicReadingEnabled }
-			.observe(viewLifecycleOwner) { scheduleReflow() }
 		settings.observeAsFlow(AppSettings.KEY_EPUB_READING_MODE) { epubReadingMode }
 			.observe(viewLifecycleOwner) {
 				binding.root.requestApplyInsets()
 				switchReadingMode()
 			}
-		tts.position.observe(viewLifecycleOwner) { onTtsPositionChanged(it) }
-		tts.chapterFinished.observe(viewLifecycleOwner) { onTtsChapterFinished(it) }
 	}
 
-	/** Starts speaking the current chapter from wherever the reader is right now. */
-	fun startTts() {
-		val locator = currentLocator().clamped()
-		startTtsAt(locator.chapter, locator.offset)
-	}
+	private fun sourceText(chapter: NativeChapter): Spanned = chapter.text
 
-	/** While the TTS panel is open, a tap picks the paragraph to read from. */
-	fun setTtsPickMode(value: Boolean) {
-		isTtsPickMode = value && !viewModel.isTouchLocked.value
-	}
+	private fun sourceTextLength(chapter: NativeChapter): Int = chapter.text.length
 
-	private fun startTtsAt(chapter: Int, offset: Int) {
-		loadChapterForTts(chapter) { text ->
-			tts.setChapter(chapter, text)
-			tts.play(paragraphStart(text, offset))
-		}
-	}
+	private fun sourceToDisplayOffset(@Suppress("UNUSED_PARAMETER") chapterId: Long, sourceOffset: Int, @Suppress("UNUSED_PARAMETER") afterBoundary: Boolean = false): Int =
+		sourceOffset.coerceAtLeast(0)
 
-	private fun startTtsAtTap(textView: TextView, event: MotionEvent) {
-		val location = textView.tag as? TextLocation ?: return
-		val offset = offsetAt(textView, event) ?: return
-		val chapter = chapters.getOrNull(location.chapter) ?: return
-		val sourceOffset = displayToSourceOffset(chapter.id, location.baseOffset + offset)
-		startTtsAt(location.chapter, sourceOffset)
-	}
+	private fun sourceRangeToDisplaySegments(@Suppress("UNUSED_PARAMETER") chapterId: Long, sourceStart: Int, sourceEnd: Int): List<Pair<Int, Int>> =
+		if (sourceStart < sourceEnd) listOf(sourceStart.coerceAtLeast(0) to sourceEnd.coerceAtLeast(sourceStart)) else emptyList()
 
-	private fun onTtsChapterFinished(chapter: Int) {
-		val next = chapter + 1
-		if (next > chapters.lastIndex) {
-			return
-		}
-		loadChapterForTts(next) { text ->
-			goTo(Locator(next, 0), smooth = true)
-			tts.setChapter(next, text)
-			tts.play(0)
-		}
-	}
-
-	private fun loadChapterForTts(index: Int, onLoaded: (String) -> Unit) {
-		if (chapters.getOrNull(index) == null) return
-		viewLifecycleOwner.lifecycleScope.launch {
-			val text = withContext(Dispatchers.IO) {
-				if (ensureChapterLoadedForDisplay(index)) chapters.getOrNull(index)?.let { sourceText(it).toString() } else null
-			}
-			if (!text.isNullOrEmpty()) onLoaded(text)
-		}
-	}
-
-	private fun onTtsPositionChanged(position: ReaderTts.Position?) {
-		(ttsHighlightHost?.text as? Spannable)?.removeSpan(ttsHighlightSpan)
-		ttsHighlightHost = null
-		if (position == null) return
-		if (bringTtsPositionIntoView(position)) {
-			applyTtsHighlight(position)
-		} else {
-			viewBinding?.root?.post { applyTtsHighlight(position) }
-		}
-	}
-
-	private fun bringTtsPositionIntoView(position: ReaderTts.Position): Boolean {
-		val pager = pagerView ?: return true
-		val chapter = chapters.getOrNull(position.chapter) ?: return true
-		val displayStart = sourceToDisplayOffset(chapter.id, position.start, afterBoundary = true)
-		val target = pages.indexOfFirst {
-			it.chapter == position.chapter && displayStart in it.start until it.end
-		}
-		if (target < 0) {
-			goTo(Locator(position.chapter, position.start), smooth = true)
-			return false
-		}
-		if (target == pager.currentItem) return true
-		pager.setCurrentItem(target, isAnimationEnabled())
-		return false
-	}
-
-	private fun applyTtsHighlight(position: ReaderTts.Position) {
-		ttsHighlightSpan.color = highlightColor
-		val chapter = chapters.getOrNull(position.chapter) ?: return
-		val displayStart = sourceToDisplayOffset(chapter.id, position.start, afterBoundary = true)
-		val displayEnd = sourceToDisplayOffset(chapter.id, position.end)
-		val host = textViewAt(position.chapter, position.start) ?: return
-		val location = host.tag as? TextLocation ?: return
-		val spannable = host.text as? Spannable ?: return
-		val start = (displayStart - location.baseOffset).coerceIn(0, spannable.length)
-		val end = (displayEnd - location.baseOffset).coerceIn(start, spannable.length)
-		if (start != end) {
-			spannable.setSpan(ttsHighlightSpan, start, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-			ttsHighlightHost = host
-		}
-		followTtsLine(host, start)
-	}
-
-	private fun textViewAt(chapter: Int, offset: Int): TextView? {
-		val recycler = verticalView ?: (pagerView?.getChildAt(0) as? RecyclerView) ?: return null
-		val visiblePage = pagerView?.currentItem
-		val nativeChapter = chapters.getOrNull(chapter) ?: return null
-		val displayOffset = sourceToDisplayOffset(nativeChapter.id, offset, afterBoundary = true)
-		for (index in 0 until recycler.childCount) {
-			val textView = recycler.getChildAt(index) as? TextView ?: continue
-			if (visiblePage != null && recycler.getChildAdapterPosition(textView) != visiblePage) continue
-			val location = textView.tag as? TextLocation ?: continue
-			if (location.chapter == chapter && displayOffset - location.baseOffset in 0 until textView.text.length) return textView
-		}
-		return null
-	}
-
-	private fun followTtsLine(host: TextView, offsetInView: Int) {
-		val recycler = verticalView ?: return
-		val layout = host.layout ?: return
-		val line = layout.getLineForOffset(offsetInView)
-		val top = host.top + host.paddingTop + layout.getLineTop(line)
-		val bottom = host.top + host.paddingTop + layout.getLineBottom(line)
-		val visibleTop = recycler.paddingTop
-		val visibleBottom = recycler.height - recycler.paddingBottom
-		if (top >= visibleTop && bottom <= visibleBottom) return
-		recycler.smoothScrollBy(0, top - visibleTop - (visibleBottom - visibleTop) / 3)
-	}
-
-	private fun paragraphStart(text: String, offset: Int): Int {
-		val at = offset.coerceIn(0, text.length - 1)
-		return text.lastIndexOf('\n', at).let { if (it < 0) 0 else it + 1 }
-	}
-
-	fun showTranslationDialog() {
-        if (pdfChapterId != null) return
-		if (chapters.isEmpty()) return
-		val chapter = chapters.getOrNull(currentLocator().chapter) ?: return
-		val mangaId = bookSettingsMangaId.takeIf { it > 0L } ?: viewModel.getMangaOrNull()?.id
-		NovelTranslationDialogController(
-			fragment = this,
-			httpClient = httpClient,
-			state = translationSheetState(chapter),
-			mangaId = mangaId,
-			pagedReader = pagerView != null,
-			onRestoreOriginal = ::restoreOriginalTranslation,
-			onShowTranslation = ::showCachedTranslation,
-			onAutoTranslateChanged = { enabled ->
-				if (translationIsAutomatic) cancelActiveTranslation(incrementGeneration = true)
-				if (enabled) {
-					autoTranslationLastChapterId = 0L
-					autoPageOpenedPending = true
-					maybeAutoTranslateCurrentChapter(currentLocator().chapter)
-				}
-			},
-			onTranslate = ::translateCurrentChapter,
-		).show()
-	}
-
-	private fun translationCoordinator(): NovelTranslationCoordinator =
-		novelTranslationCoordinator ?: NovelTranslationCoordinator(
-			providerResolver = DefaultNovelTranslationProviderResolver(
-				httpClient = httpClient,
-				settings = NovelTranslationSettings(requireContext().applicationContext),
-				secrets = NovelTranslationSecrets(requireContext().applicationContext),
-			),
-		).also { novelTranslationCoordinator = it }
-
-	private fun translateCurrentChapter(selection: NovelTranslationSelection) {
-		translateChapter(currentLocator().clamped(), selection, automatic = false)
-	}
-
-	private fun maybeAutoTranslateCurrentChapter(chapterIndex: Int) {
-        if (pdfChapterId != null) return
-		val readerActive = lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-		if (!isAdded || translationJob?.isActive == true) return
-		val mangaId = bookSettingsMangaId.takeIf { it > 0L } ?: viewModel.getMangaOrNull()?.id ?: return
-		val settings = NovelTranslationSettings(requireContext().applicationContext)
-		val chapter = chapters.getOrNull(chapterIndex) ?: return
-		val mode = settings.autoTranslateMode(mangaId)
-		val selection = settings.currentSelection()
-		val eligible = when (mode) {
-			NovelAutoTranslationMode.OFF -> false
-			NovelAutoTranslationMode.CHAPTER -> NovelAutoTranslationPolicy.shouldStart(
-				enabled = true,
-				readerActive = readerActive,
-				chapterReady = chapter.content != null,
-				hasTranslation = completedChapterTranslations.contains(chapter.id) &&
-					chapterTranslationIdentities[chapter.id] == translationIdentity(selection),
-				translationInFlight = translationJob?.isActive == true,
-				chapterId = chapter.id,
-				lastAttemptedChapterId = autoTranslationLastChapterId,
-			)
-			NovelAutoTranslationMode.PAGE -> NovelAutoTranslationPolicy.shouldStartPage(
-				enabled = true,
-				readerActive = readerActive,
-				chapterReady = chapter.content != null,
-				pagedReader = isPagedMode && pagerView != null,
-				pageOpened = autoPageOpenedPending,
-				translationInFlight = translationJob?.isActive == true,
-			)
-		}
-		if (!eligible) return
-		if (!isAutoTranslationProviderReady(settings)) {
-			settings.setAutoTranslateEnabled(mangaId, false)
-			Toast.makeText(requireContext(), R.string.novel_translation_auto_disabled_config, Toast.LENGTH_LONG).show()
-			return
-		}
-		val current = currentLocator().clamped()
-		val locator = if (current.chapter == chapterIndex) current else Locator(chapterIndex, 0)
-		if (mode == NovelAutoTranslationMode.PAGE) {
-			if (pagedTranslationVisibleRange(locator) == null) return
-			autoPageOpenedPending = false
-			autoPageLastChapterId = chapter.id
-		} else {
-			autoTranslationLastChapterId = chapter.id
-		}
-		translateChapter(locator, selection.copy(
-			scope = if (mode == NovelAutoTranslationMode.PAGE) NovelTranslationScope.PAGE else NovelTranslationScope.CHAPTER,
-		), automatic = true)
-	}
-
-	private fun isAutoTranslationProviderReady(settings: NovelTranslationSettings): Boolean {
-		if (settings.engine != NovelTranslationEngineKind.AI) return true
-		val provider = settings.provider
-		val secrets = NovelTranslationSecrets(requireContext().applicationContext)
-		return secrets.has(provider) &&
-			(provider.protocol == NovelAiProtocol.DEEPL || settings.model(provider).isNotBlank()) &&
-			settings.resolvedBaseUrl(provider).isNotBlank()
-	}
-
-	private fun translationIdentity(selection: NovelTranslationSelection): String {
-		val providerIdentity = if (selection.engine == NovelTranslationEngineKind.AI) {
-			NovelAiTranslationConfiguration.from(NovelTranslationSettings(requireContext().applicationContext)).toString()
-		} else "miyorare-online"
-		return listOf(
-			selection.engine.id,
-			providerIdentity,
-			selection.sourceLanguage,
-			selection.targetLanguage,
-			selection.style.id,
-			selection.contextAware.toString(),
-		).joinToString(separator = "\u0000")
-	}
-
-	private fun translateChapter(locator: Locator, selection: NovelTranslationSelection, automatic: Boolean) {
-		val chapter = chapters.getOrNull(locator.chapter) ?: return
-		val original = SpannedString(sourceText(chapter))
-		val selectionIdentity = translationIdentity(selection)
-		val sameIdentity = chapterTranslationIdentities[chapter.id] == selectionIdentity
-		val visibleOnly = selection.scope == NovelTranslationScope.PAGE
-		val sourceRange = if (visibleOnly) {
-			val visible = pagedTranslationVisibleRange(locator) ?: scrollTranslationVisibleRange(locator)
-			if (visible == null) {
-				Toast.makeText(requireContext(), R.string.novel_translation_page_not_ready, Toast.LENGTH_SHORT).show()
-				return
-			}
-			NovelTranslationPageScope.expandToWordBoundaries(original, visible)
-		} else null
-		// Drop any in-flight progressive projection before deciding what is still missing.
-		cancelActiveTranslation(incrementGeneration = false)
-		val baseItemsBeforeStart = if (sameIdentity) inlineTranslations[chapter.id].orEmpty() else emptyList()
-		val requestRanges = if (visibleOnly) {
-			val range = sourceRange ?: return
-			NovelTranslationPageScope.uncovered(
-				range,
-				baseItemsBeforeStart.map { it.start until it.end },
-			)
-		} else listOf(0 until original.length)
-		if (visibleOnly && requestRanges.isEmpty()) {
-			// Already translated source offsets: no provider request and no reflow loop.
-			if (!automatic) showCachedTranslation(selection.displayMode)
-			else if (translationDisplayMode(chapter.id) != selection.displayMode && !inlineTranslations[chapter.id].isNullOrEmpty()) {
-				applyTranslationProjection(chapter, selection.displayMode)
-				refreshReader(locator)
-			}
-			return
-		}
-		// A page may start inside the translated tail of the preceding paragraph.
-		// Anchor the newly requested text, not that older page-start projection.
-		val translatedTextAnchor = if (visibleOnly) {
-			Locator(
-				locator.chapter,
-				NovelTranslationPageScope.readingAnchor(original, requestRanges, sourceRange?.first ?: locator.offset),
-			)
-		} else locator
-		translationOriginals.putIfAbsent(chapter.id, original)
-		val baseItems = inlineTranslations[chapter.id]?.toList()
-		val baseMode = translationDisplayModes[chapter.id]
-		translationIsAutomatic = automatic
-		autoTranslationInFlightChapterId = if (automatic) chapter.id else 0L
-		translationProgressiveChapterId = chapter.id
-		translationProgressiveBaseItems = baseItems
-		translationProgressiveBaseMode = baseMode
-		translationProgressiveRequestedMode = selection.displayMode
-		translationStagedSegments.clear()
-		val priorityController = if (visibleOnly) null else NovelTranslationPriorityController(translationVisibleRange(locator, original.length))
-		translationPriorityController = priorityController
-		val generation = ++translationGeneration
-		val coordinator = translationCoordinator()
-		if (!automatic) {
-			setChapterLoading(true)
-			showTranslationStatusDialog(
-				generation = generation,
-				titleRes = R.string.epub_translate_current_chapter,
-				message = getString(
-					R.string.epub_translate_online_connecting,
-					selection.sourceLanguage.uppercase(),
-					selection.targetLanguage.uppercase(),
-				),
-			)
-		}
-		translationJob = viewLifecycleOwner.lifecycleScope.launch {
-			val translated = runCatching {
-				withContext(Dispatchers.IO) {
-					val results = ArrayList<InlineTranslation>()
-					for (range in requestRanges) {
-						val requestStart = range.first
-						val requestEnd = range.last + 1
-						val operation = coordinator.translate(
-							request = NovelTranslationOperationRequest(
-								text = original.subSequence(requestStart, requestEnd),
-								selection = selection,
-								beforeContext = if (visibleOnly && selection.contextAware) {
-									original.subSequence((requestStart - 600).coerceAtLeast(0), requestStart).toString()
-								} else "",
-								afterContext = if (visibleOnly && selection.contextAware) {
-									original.subSequence(requestEnd, (requestEnd + 600).coerceAtMost(original.length)).toString()
-								} else "",
-								priorityController = priorityController,
-							),
-							onSegmentTranslated = { segment, _, _ ->
-								// For page scope, publish once at completion: progressive reflows would
-								// move the page while the reader is still awaiting the same request.
-								if (!visibleOnly && segment.translatedText.isNotBlank()) {
-									val source = segment.source.copy(
-										start = segment.source.start + requestStart,
-										end = segment.source.end + requestStart,
-									)
-									withContext(Dispatchers.Main) {
-										if (generation == translationGeneration && isAdded && chapter.id == translationProgressiveChapterId &&
-											(sameIdentity || baseItems.isNullOrEmpty())
-										) {
-											stageProgressiveTranslationSegment(
-												chapter, locator.chapter, selection.displayMode, segment.copy(source = source),
-											)
-										}
-									}
-								}
-							},
-							onProgress = { progress ->
-								if (!automatic) {
-									withContext(Dispatchers.Main) {
-										if (generation == translationGeneration && isAdded) {
-											when (progress) {
-												is NovelTranslationProgress.Translating -> updateTranslationStatus(
-													getString(
-														R.string.epub_translate_translating_progress,
-														progress.completedSegments,
-														progress.totalSegments,
-													),
-												)
-												is NovelTranslationProgress.WaitingToRetry -> updateTranslationStatus(
-													getString(
-														R.string.epub_translate_translating_progress,
-														progress.completedSegments,
-														progress.totalSegments,
-													),
-												)
-											}
-										}
-									}
-								}
-							},
-						)
-						results += operation.segments
-							.filter { it.translatedText.isNotBlank() }
-							.map {
-								InlineTranslation(
-									it.source.start + requestStart,
-									it.source.end + requestStart,
-									it.translatedText,
-								)
-							}
-					}
-					results
-				}
-			}.getOrElse { error ->
-				if (generation == translationGeneration && isAdded) {
-					rollbackProgressiveTranslation(chapter.id)
-					if (automatic) releaseUntranslatedAutoSource(chapter.id)
-					finishTranslationUi()
-					val detail = error.localizedMessage?.takeIf { it.isNotBlank() }
-					Toast.makeText(
-						requireContext(),
-						detail ?: getString(if (automatic) R.string.novel_translation_auto_failed else R.string.epub_translate_failed),
-						Toast.LENGTH_LONG,
-					).show()
-					if (automatic) continueAutoTranslationFromCurrent(locator.chapter, selection.scope)
-				}
-				return@launch
-			}
-			if (!isAdded || generation != translationGeneration) return@launch
-			finishTranslationUi()
-			val items = if (visibleOnly && sameIdentity) {
-				baseItems.orEmpty().plus(translated).sortedBy { it.start }
-			} else translated
-			inlineTranslations[chapter.id] = items
-			chapterTranslationIdentities[chapter.id] = selectionIdentity
-			if (!visibleOnly) completedChapterTranslations += chapter.id
-			else if (!sameIdentity) completedChapterTranslations.remove(chapter.id)
-			if (automatic) autoTranslatedChapterIds += chapter.id
-			// Capture the user's *current* page before the translated text changes pagination.
-			val current = currentLocator().clamped()
-			val stillOnRequestedPage = visibleOnly && sourceRange != null &&
-				NovelTranslationPageScope.isSameReadingViewport(
-					locator.chapter, current.chapter, sourceRange.first, current.offset,
-				)
-			val restoreAt = if (stillOnRequestedPage) {
-				translatedTextAnchor
-			} else current
-			applyTranslationProjection(chapter, selection.displayMode)
-			if ((!visibleOnly && !automatic) || current.chapter == locator.chapter) {
-				refreshReader(if (visibleOnly || automatic) restoreAt else locator)
-			}
-			if (automatic) continueAutoTranslationFromCurrent(locator.chapter, selection.scope)
-			else Toast.makeText(requireContext(), R.string.epub_translate_inline_done, Toast.LENGTH_SHORT).show()
-		}
-	}
-
-	private fun stageProgressiveTranslationSegment(
-		chapter: NativeChapter,
-		chapterIndex: Int,
-		mode: NovelTranslationDisplayMode,
-		segment: NovelTranslatedSegment,
-	) {
-		translationStagedSegments[segment.source.start] = InlineTranslation(
-			start = segment.source.start,
-			end = segment.source.end,
-			translatedText = segment.translatedText,
-		)
-		val anchor = currentLocator().clamped()
-		if (anchor.chapter == chapterIndex) scheduleProgressiveTranslationPublish(chapter, chapterIndex, mode)
-	}
-
-	private fun scheduleProgressiveTranslationPublish(
-		chapter: NativeChapter,
-		chapterIndex: Int,
-		mode: NovelTranslationDisplayMode,
-	) {
-		val root = viewBinding?.root ?: return
-		translationProgressiveRequestedMode = mode
-		translationProgressivePublishChapterId = chapter.id
-		translationProgressivePublishChapterIndex = chapterIndex
-		if (translationProgressivePublishScheduled) return
-		translationProgressivePublishScheduled = true
-		root.postDelayed(translationProgressivePublishRunnable, TRANSLATION_PROGRESSIVE_REFRESH_MS)
-	}
-
-	private fun publishStagedTranslationsNear(
-		chapter: NativeChapter,
-		chapterIndex: Int,
-		mode: NovelTranslationDisplayMode,
-		anchor: Locator,
-	) {
-		if (anchor.chapter != chapterIndex || translationStagedSegments.isEmpty()) return
-		val visible = translationVisibleRange(anchor, sourceTextLength(chapter))
-		val publish = translationStagedSegments.values.filter { it.start <= visible.last && it.end > visible.first }
-		if (publish.isEmpty()) return
-		val starts = publish.mapTo(HashSet()) { it.start }
-		val updated = inlineTranslations[chapter.id].orEmpty()
-			.filterNot { existing -> publish.any { it.start < existing.end && it.end > existing.start } }
-			.plus(publish)
-			.sortedBy { it.start }
-		inlineTranslations[chapter.id] = updated
-		starts.forEach(translationStagedSegments::remove)
-		applyTranslationProjection(chapter, mode)
-		refreshReader(anchor)
-		dismissTranslationProgressUi()
-	}
-
-	private fun translationVisibleRange(locator: Locator, sourceLength: Int): IntRange {
-		if (sourceLength <= 0) return 0..0
-		val exact = pagedTranslationVisibleRange(locator) ?: scrollTranslationVisibleRange(locator)
-		if (exact != null) return expandTranslationVisibleRange(exact.first, exact.last, sourceLength)
-		return expandTranslationVisibleRange(locator.offset, locator.offset, sourceLength)
-	}
-
-	private fun pagedTranslationVisibleRange(locator: Locator): IntRange? {
-		val pager = pagerView ?: return null
-		val page = pages.getOrNull(pager.currentItem) ?: return null
-		if (page.chapter != locator.chapter) return null
-		val chapter = chapters.getOrNull(locator.chapter) ?: return null
-		val start = displayToSourceOffset(chapter.id, page.start)
-		val endExclusive = displayToSourceOffset(chapter.id, page.end).coerceAtLeast(start + 1)
-		return start..(endExclusive - 1)
-	}
-
-	private fun scrollTranslationVisibleRange(locator: Locator): IntRange? {
-		val recycler = verticalView ?: return null
-		val manager = recycler.layoutManager as? LinearLayoutManager ?: return null
-		val child = manager.findViewByPosition(locator.chapter) as? TextView ?: return null
-		val layout = child.layout ?: return null
-		if (layout.height <= 0 || child.height <= 0) return null
-		val topY = (recycler.paddingTop - child.top).coerceIn(0, layout.height - 1)
-		val bottomY = (recycler.height - recycler.paddingBottom - child.top - 1).coerceIn(topY, layout.height - 1)
-		val displayStart = layout.getLineStart(layout.getLineForVertical(topY))
-		val displayEnd = layout.getLineEnd(layout.getLineForVertical(bottomY))
-		val chapter = chapters.getOrNull(locator.chapter) ?: return null
-		val sourceStart = displayToSourceOffset(chapter.id, displayStart)
-		val sourceEndExclusive = displayToSourceOffset(chapter.id, displayEnd).coerceAtLeast(sourceStart + 1)
-		return sourceStart..(sourceEndExclusive - 1)
-	}
-
-	private fun expandTranslationVisibleRange(start: Int, endInclusive: Int, sourceLength: Int): IntRange {
-		val safeStart = start.coerceIn(0, sourceLength - 1)
-		val safeEnd = endInclusive.coerceIn(safeStart, sourceLength - 1)
-		return (safeStart - TRANSLATION_VISIBLE_BEHIND_CHARS).coerceAtLeast(0)..
-			(safeEnd + TRANSLATION_VISIBLE_AHEAD_CHARS).coerceAtMost(sourceLength - 1)
-	}
-
-	private fun rollbackProgressiveTranslation(chapterId: Long) {
-		if (chapterId <= 0L || chapterId != translationProgressiveChapterId) return
-		val chapterIndex = chapters.indexOfFirst { it.id == chapterId }
-		val anchor = currentLocator().clamped().takeIf { it.chapter == chapterIndex }
-		val baseItems = translationProgressiveBaseItems
-		if (baseItems.isNullOrEmpty()) inlineTranslations.remove(chapterId) else inlineTranslations[chapterId] = baseItems
-		val baseMode = translationProgressiveBaseMode
-		if (baseMode == null) translationDisplayModes.remove(chapterId) else translationDisplayModes[chapterId] = baseMode
-		chapters.getOrNull(chapterIndex)?.let { chapter ->
-			applyTranslationProjection(
-				chapter,
-				baseMode ?: if (baseItems.isNullOrEmpty()) NovelTranslationDisplayMode.ORIGINAL else NovelTranslationDisplayMode.BILINGUAL,
-			)
-		}
-		clearProgressiveTranslationState()
-		if (anchor != null && chapterIndex >= 0) refreshReader(anchor)
-	}
-
-	private fun clearProgressiveTranslationState() {
-		viewBinding?.root?.removeCallbacks(translationProgressivePublishRunnable)
-		translationPriorityController = null
-		translationProgressiveChapterId = 0L
-		translationProgressiveBaseItems = null
-		translationProgressiveBaseMode = null
-		translationProgressiveRequestedMode = null
-		translationStagedSegments.clear()
-		translationProgressivePublishScheduled = false
-		translationProgressivePublishChapterId = 0L
-		translationProgressivePublishChapterIndex = -1
-	}
-
-	private fun continueAutoTranslationFromCurrent(completedChapter: Int, scope: NovelTranslationScope) {
-		if (!isAdded || chapters.isEmpty()) return
-		val current = currentLocator().clamped()
-		// The next user-opened page may have been queued while the previous page was in flight.
-		if (current.chapter != completedChapter || (scope == NovelTranslationScope.PAGE && autoPageOpenedPending)) {
-			maybeAutoTranslateCurrentChapter(current.chapter)
-		}
-	}
-
-	private fun showInlineTranslationDialog(selection: SelectedText, paragraph: Boolean) {
-		if (!selection.sourceMapped) return
-		val chapter = chapters.getOrNull(selection.chapter) ?: return
-		NovelTranslationDialogController(
-			fragment = this,
-			httpClient = httpClient,
-			state = translationSheetState(chapter),
-			onRestoreOriginal = ::restoreOriginalTranslation,
-			onShowTranslation = ::showCachedTranslation,
-			onTranslate = { translateInlineRange(selection, paragraph, it) },
-		).show()
-	}
-
-	private fun translateInlineRange(
-		selection: SelectedText,
-		paragraph: Boolean,
-		translationSelection: NovelTranslationSelection,
-	) {
-		val chapter = chapters.getOrNull(selection.chapter) ?: return
-		val original = sourceText(chapter)
-		val selectionIdentity = translationIdentity(translationSelection)
-		val bounds = if (paragraph) {
-			paragraphBounds(original, selection.start, selection.end)
-		} else {
-			selection.start.coerceIn(0, original.length) to selection.end.coerceIn(0, original.length)
-		}
-		val start = bounds.first
-		val end = bounds.second.coerceAtLeast(start)
-		if (start >= end) return
-		val requestText = original.subSequence(start, end).toString().trim()
-		if (requestText.isBlank()) return
-		translationOriginals.putIfAbsent(chapter.id, SpannedString(original))
-		cancelActiveTranslation(incrementGeneration = false)
-		val generation = ++translationGeneration
-		val coordinator = translationCoordinator()
-		val titleRes = if (paragraph) R.string.epub_translate_paragraph else R.string.epub_translate_selection
-		val progressRes = if (paragraph) R.string.epub_translate_translating_paragraph else R.string.epub_translate_translating_selection
-		setChapterLoading(true)
-		showTranslationStatusDialog(generation, titleRes, getString(progressRes))
-		translationJob = viewLifecycleOwner.lifecycleScope.launch {
-			val translated = runCatching {
-				withContext(Dispatchers.IO) {
-					coordinator.translate(
-						NovelTranslationOperationRequest(
-							text = requestText,
-							selection = translationSelection,
-							beforeContext = if (translationSelection.contextAware) {
-								original.subSequence((start - 600).coerceAtLeast(0), start).toString()
-							} else "",
-							afterContext = if (translationSelection.contextAware) {
-								original.subSequence(end, (end + 600).coerceAtMost(original.length)).toString()
-							} else "",
-						),
-					).translatedText
-				}
-			}.getOrElse { error ->
-				if (generation == translationGeneration && isAdded) {
-					finishTranslationUi()
-					val detail = error.localizedMessage?.takeIf { it.isNotBlank() }
-					Toast.makeText(requireContext(), detail ?: getString(R.string.epub_translate_failed), Toast.LENGTH_LONG).show()
-				}
-				return@launch
-			}
-			if (!isAdded || generation != translationGeneration) return@launch
-			finishTranslationUi()
-			val prior = if (chapterTranslationIdentities[chapter.id] == selectionIdentity) {
-				inlineTranslations[chapter.id].orEmpty()
-			} else emptyList()
-			val items = prior.filterNot { it.start < end && it.end > start }
-				.plus(InlineTranslation(start, end, translated))
-				.sortedBy { it.start }
-			inlineTranslations[chapter.id] = items
-			chapterTranslationIdentities[chapter.id] = selectionIdentity
-			// Replacing an overlapping chapter segment can invalidate complete-chapter coverage.
-			completedChapterTranslations.remove(chapter.id)
-			applyTranslationProjection(chapter, translationSelection.displayMode)
-			refreshReader(Locator(selection.chapter, start))
-			Toast.makeText(requireContext(), R.string.epub_translate_inline_done, Toast.LENGTH_SHORT).show()
-		}
-	}
-
-	private fun showTranslationStatusDialog(generation: Int, titleRes: Int, message: String) {
-		translationShowsProgressUi = true
-		translationStatusDialog?.dismiss()
-		translationStatusDialog = MaterialAlertDialogBuilder(requireContext())
-			.setTitle(titleRes)
-			.setMessage(message)
-			.setNegativeButton(android.R.string.cancel) { _, _ -> if (generation == translationGeneration) cancelActiveTranslation(true) }
-			.setCancelable(false)
-			.show()
-	}
-
-	private fun updateTranslationStatus(message: String) { translationStatusDialog?.setMessage(message) }
-
-	private fun dismissTranslationProgressUi() {
-		if (translationShowsProgressUi) setChapterLoading(false)
-		translationShowsProgressUi = false
-		translationStatusDialog?.dismiss()
-		translationStatusDialog = null
-	}
-
-	private fun finishTranslationUi() {
-		dismissTranslationProgressUi()
-		translationIsAutomatic = false
-		autoTranslationInFlightChapterId = 0L
-		translationJob = null
-		clearProgressiveTranslationState()
-	}
-
-	private fun cancelActiveTranslation(incrementGeneration: Boolean) {
-		val abandonedAutoChapterId = if (translationIsAutomatic) autoTranslationInFlightChapterId else 0L
-		val progressiveChapterId = translationProgressiveChapterId
-		if (incrementGeneration) translationGeneration++
-		translationJob?.cancel()
-		translationJob = null
-		rollbackProgressiveTranslation(progressiveChapterId)
-		finishTranslationUi()
-		releaseUntranslatedAutoSource(abandonedAutoChapterId)
-	}
-
-	private fun releaseUntranslatedAutoSource(chapterId: Long) {
-		if (chapterId <= 0L || !inlineTranslations[chapterId].isNullOrEmpty()) return
-		translationOriginals.remove(chapterId)
-		autoTranslatedChapterIds.remove(chapterId)
-	}
-
-	private fun restoreOriginalTranslation() {
-		val locator = currentLocator()
-		val chapter = chapters.getOrNull(locator.chapter) ?: return
-		if (translationOriginals[chapter.id] == null || translationDisplayMode(chapter.id) == NovelTranslationDisplayMode.ORIGINAL) {
-			Toast.makeText(requireContext(), R.string.epub_translate_already_original, Toast.LENGTH_SHORT).show()
-			return
-		}
-		cancelActiveTranslation(incrementGeneration = true)
-		applyTranslationProjection(chapter, NovelTranslationDisplayMode.ORIGINAL)
-		refreshReader(locator)
-	}
-
-	private fun showCachedTranslation(mode: NovelTranslationDisplayMode) {
-		val locator = currentLocator()
-		val chapter = chapters.getOrNull(locator.chapter) ?: return
-		if (translationOriginals[chapter.id] == null || inlineTranslations[chapter.id].isNullOrEmpty()) return
-		cancelActiveTranslation(incrementGeneration = true)
-		applyTranslationProjection(chapter, mode)
-		refreshReader(locator)
-	}
-
-	private fun translationSheetState(chapter: NativeChapter): NovelTranslationSheetState {
-		val hasStableCachedTranslation = if (chapter.id == translationProgressiveChapterId) {
-			!translationProgressiveBaseItems.isNullOrEmpty()
-		} else {
-			!inlineTranslations[chapter.id].isNullOrEmpty()
-		}
-		return NovelTranslationSheetState(
-			displayMode = translationDisplayMode(chapter.id),
-			hasCachedTranslation = hasStableCachedTranslation,
-		)
-	}
-
-	private fun translationDisplayMode(chapterId: Long): NovelTranslationDisplayMode =
-		if (inlineTranslations[chapterId].isNullOrEmpty()) NovelTranslationDisplayMode.ORIGINAL
-		else translationDisplayModes[chapterId] ?: NovelTranslationDisplayMode.BILINGUAL
-
-	private fun applyTranslationProjection(chapter: NativeChapter, mode: NovelTranslationDisplayMode) {
-		val original = sourceText(chapter)
-		val items = inlineTranslations[chapter.id].orEmpty()
-		val effectiveMode = if (items.isEmpty()) NovelTranslationDisplayMode.ORIGINAL else mode
-		translationDisplayModes[chapter.id] = effectiveMode
-		chapter.content = when (effectiveMode) {
-			NovelTranslationDisplayMode.ORIGINAL -> SpannedString(original)
-			NovelTranslationDisplayMode.BILINGUAL -> buildInlineTranslatedSpanned(original, items)
-			NovelTranslationDisplayMode.TRANSLATED_ONLY -> buildTranslatedOnlySpanned(original, items)
-		}
-	}
-
-	private data class InlineTranslation(val start: Int, val end: Int, val translatedText: String)
-
-	private fun paragraphBounds(text: CharSequence, selectionStart: Int, selectionEnd: Int): Pair<Int, Int> {
-		val plain = text.toString()
-		if (plain.isEmpty()) return 0 to 0
-		val anchorStart = selectionStart.coerceIn(0, plain.length)
-		val anchorEnd = selectionEnd.coerceIn(anchorStart, plain.length)
-		val previousDouble = plain.lastIndexOf("\n\n", (anchorStart - 1).coerceAtLeast(0))
-		var start = if (previousDouble >= 0) previousDouble + 2 else {
-			plain.lastIndexOf('\n', (anchorStart - 1).coerceAtLeast(0)).let { if (it >= 0) it + 1 else 0 }
-		}
-		val nextDouble = plain.indexOf("\n\n", anchorEnd)
-		var end = if (nextDouble >= 0) nextDouble else {
-			plain.indexOf('\n', anchorEnd).takeIf { it >= 0 } ?: plain.length
-		}
-		while (start < end && plain[start].isWhitespace()) start++
-		while (end > start && plain[end - 1].isWhitespace()) end--
-		return start to end
-	}
-
-	private fun buildInlineTranslatedSpanned(original: Spanned, translations: List<InlineTranslation>): Spanned {
-		if (translations.isEmpty()) return SpannedString(original)
-		val output = SpannableStringBuilder(original)
-		translations.sortedBy { it.start }.asReversed().forEach { item ->
-			val insertAt = item.end.coerceIn(0, original.length)
-			val block = inlineTranslationBlock(item)
-			output.insert(insertAt, block)
-			val end = insertAt + block.length
-			// Bilingual styling is applied at render-time, using the active Reader palette.
-		}
-		return SpannedString(output)
-	}
-
-	private fun buildTranslatedOnlySpanned(original: Spanned, translations: List<InlineTranslation>): Spanned {
-		if (translations.isEmpty()) return SpannedString(original)
-		val output = SpannableStringBuilder(original)
-		translations.sortedBy { it.start }.asReversed().forEach { item ->
-			val start = item.start.coerceIn(0, original.length)
-			val end = item.end.coerceIn(start, original.length)
-			output.replace(start, end, item.translatedText)
-		}
-		return SpannedString(output)
-	}
-
-	private fun inlineTranslationBlock(item: InlineTranslation): String =
-		"\n${item.translatedText.trim()}\n"
-
-	private fun translationDisplaySegments(chapterId: Long): List<NovelTranslationDisplaySegment> =
-		inlineTranslations[chapterId].orEmpty().map { NovelTranslationDisplaySegment(it.start, it.end, it.translatedText) }
-
-	private fun sourceText(chapter: NativeChapter): Spanned =
-		translationOriginals[chapter.id] ?: chapter.text
-
-	private fun sourceTextLength(chapter: NativeChapter): Int =
-		sourceText(chapter).length
-
-	private fun sourceToDisplayOffset(chapterId: Long, sourceOffset: Int, afterBoundary: Boolean = false): Int {
-		val sourceLength = translationOriginals[chapterId]?.length ?: return sourceOffset.coerceAtLeast(0)
-		return NovelTranslationProjection.sourceToDisplayOffset(
-			sourceLength = sourceLength,
-			segments = translationDisplaySegments(chapterId),
-			mode = translationDisplayMode(chapterId),
-			sourceOffset = sourceOffset,
-			afterBoundary = afterBoundary,
-		)
-	}
-
-	private fun sourceRangeToDisplaySegments(chapterId: Long, sourceStart: Int, sourceEnd: Int): List<Pair<Int, Int>> {
-		val sourceLength = translationOriginals[chapterId]?.length
-		if (sourceLength == null) return if (sourceStart < sourceEnd) listOf(sourceStart.coerceAtLeast(0) to sourceEnd.coerceAtLeast(sourceStart)) else emptyList()
-		return NovelTranslationProjection.sourceRangeToDisplaySegments(
-			sourceLength = sourceLength,
-			segments = translationDisplaySegments(chapterId),
-			mode = translationDisplayMode(chapterId),
-			sourceStart = sourceStart,
-			sourceEnd = sourceEnd,
-		)
-	}
-
-	private fun displayToSourceOffset(chapterId: Long, displayOffset: Int): Int {
-		val sourceLength = translationOriginals[chapterId]?.length ?: return displayOffset.coerceAtLeast(0)
-		return NovelTranslationProjection.displayToSourceOffset(
-			sourceLength = sourceLength,
-			segments = translationDisplaySegments(chapterId),
-			mode = translationDisplayMode(chapterId),
-			displayOffset = displayOffset,
-		)
-	}
-
-	private fun displayRangeTouchesInlineTranslation(chapterId: Long, displayStart: Int, displayEnd: Int): Boolean {
-		val sourceLength = translationOriginals[chapterId]?.length ?: return false
-		return NovelTranslationProjection.displayRangeTouchesUnmappedTranslation(
-			sourceLength = sourceLength,
-			segments = translationDisplaySegments(chapterId),
-			mode = translationDisplayMode(chapterId),
-			displayStart = displayStart,
-			displayEnd = displayEnd,
-		)
-	}
-
-	override fun onResume() {
-		super.onResume()
-		// The initial page may have rendered while STARTED, before auto-translation was eligible.
-		viewBinding?.root?.post {
-			if (isAdded && chapters.isNotEmpty()) maybeAutoTranslateCurrentChapter(currentLocator().clamped().chapter)
-		}
-	}
+	private fun displayToSourceOffset(@Suppress("UNUSED_PARAMETER") chapterId: Long, displayOffset: Int): Int =
+		displayOffset.coerceAtLeast(0)
 
 	override fun onDestroyView() {
 		activeTextSelectionMode?.finish()
@@ -1206,7 +311,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			attributes.screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
 			window.attributes = attributes
 		}
-		ttsHighlightHost = null
 		viewBinding?.root?.removeCallbacks(rebuildRunnable)
 		viewBinding?.root?.removeCallbacks(persistProgressRunnable)
 		progressPersistScheduled = false
@@ -1216,25 +320,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		highlightMangaId = 0L
 		colorAnimator?.cancel()
 		colorAnimator = null
-		translationGeneration++
-		translationJob?.cancel()
-		translationJob = null
-		translationStatusDialog?.dismiss()
-		translationStatusDialog = null
-		novelTranslationCoordinator = null
-		clearProgressiveTranslationState()
-		autoTranslationLastChapterId = 0L
-		autoPageOpenedPending = true
-		autoPageLastChapterId = 0L
-		autoTranslatedChapterIds.clear()
-		completedChapterTranslations.clear()
-		chapterTranslationIdentities.clear()
-		translationShowsProgressUi = false
-		translationIsAutomatic = false
-		autoTranslationInFlightChapterId = 0L
-		translationOriginals.clear()
-		inlineTranslations.clear()
-		translationDisplayModes.clear()
 		bookSettingsJob?.cancel()
 		bookSettingsJob = null
 		bookSettings = null
@@ -1359,7 +444,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		if (bookSettingsMangaId == mangaId && bookSettings != null) return
 		bookSettingsMangaId = mangaId
 		bookSettings = epubBookSettingsStore.forBook(mangaId)
-		tts.attachBook(mangaId)
 		bookSettingsJob?.cancel()
 		bookSettingsJob = viewLifecycleOwner.lifecycleScope.launch {
 			epubBookSettingsStore.observeReader(mangaId).collect {
@@ -1618,35 +702,13 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		if (count > 0) pagerView?.adapter?.notifyItemRangeChanged(first, count)
 	}
 
-	private fun trimAutoTranslationState(center: Int) {
-		if (autoTranslatedChapterIds.isEmpty()) return
-		val idsToRelease = autoTranslatedChapterIds.filter { chapterId ->
-			val index = chapters.indexOfFirst { it.id == chapterId }
-			index < 0 || !NovelAutoTranslationPolicy.shouldRetainProjection(
-				chapterIndex = index,
-				currentIndex = center,
-				radius = AUTO_TRANSLATION_MEMORY_RADIUS,
-			)
-		}
-		idsToRelease.forEach { chapterId ->
-			val chapter = chapters.firstOrNull { it.id == chapterId }
-			val original = translationOriginals.remove(chapterId)
-			inlineTranslations.remove(chapterId)
-			translationDisplayModes.remove(chapterId)
-			autoTranslatedChapterIds.remove(chapterId)
-			completedChapterTranslations.remove(chapterId)
-			chapterTranslationIdentities.remove(chapterId)
-			if (chapter != null && original != null) chapter.content = original
-		}
-	}
-
 	private fun trimRemoteChapterCache(center: Int) {
 		if (!isRemoteContent || center == remoteCacheCenter || chapters.isEmpty()) return
 		remoteCacheCenter = center
 		val keep = (center - REMOTE_CONTENT_CACHE_RADIUS).coerceAtLeast(0)..
 			(center + REMOTE_CONTENT_CACHE_RADIUS).coerceAtMost(chapters.lastIndex)
 		chapters.forEachIndexed { index, chapter ->
-			if (index !in keep && !translationOriginals.containsKey(chapter.id)) chapter.content = null
+			if (index !in keep) chapter.content = null
 		}
 	}
 
@@ -1810,7 +872,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		val key = "${container.width}:${container.height}:$effectiveFontSize:$activeFontWeight:${readerTypeface.hashCode()}:" +
 			"${bookSettings?.customFontRevision ?: settings.epubCustomFontRevision}:" +
 			"$effectiveLineHeight:$effectiveParagraphSpacing:$effectiveHorizontalPadding:$effectiveVerticalPadding:" +
-			"$effectiveTextAlign:$activeReadingMode:$activePublisherStyle:$activeBionicReading"
+			"$effectiveTextAlign:$activeReadingMode:$activePublisherStyle"
 		container.setBackgroundColor(backgroundColor)
 		if (pages.isNotEmpty() && paginationKey == key && pageRange?.contains(locator.chapter) == true) {
 			renderPagedReady(container, locator, pageInChapter)
@@ -2005,13 +1067,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			text.getSpans(0, text.length, RelativeSizeSpan::class.java).forEach(text::removeSpan)
 			text.getSpans(0, text.length, TypefaceSpan::class.java).forEach(text::removeSpan)
 		}
-		applyBilingualReaderStyling(text, chapter, from)
 		applyParagraphSpacing(text, source, from)
-		if (activeBionicReading) {
-			EpubBionicText.prefixRanges(source, from, to).forEach { range ->
-				text.setSpan(StyleSpan(Typeface.BOLD), range.first, range.last + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-			}
-		}
 		highlights.forEach { bookmark ->
 			if (bookmark.chapterId != chapter.id) return@forEach
 			val highlight = bookmark.epubHighlight ?: return@forEach
@@ -2028,67 +1084,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			}
 		}
 		return text
-	}
-
-
-	/**
-	 * Keep canonical source/display offsets exactly as before: all distinctions are visual spans.
-	 * Apply colors after EPUB foreground resets so custom Reader themes remain respected.
-	 */
-	private fun applyBilingualReaderStyling(text: SpannableString, chapter: NativeChapter, displayStart: Int) {
-		if (translationDisplayMode(chapter.id) != NovelTranslationDisplayMode.BILINGUAL) return
-		val pairs = NovelTranslationProjection.bilingualPairRanges(
-			sourceTextLength(chapter), translationDisplaySegments(chapter.id),
-		)
-		if (pairs.isEmpty()) return
-		val subdued = ColorUtils.blendARGB(foregroundColor, backgroundColor, 0.22f)
-		val accent = requireContext().getThemeColor(androidx.appcompat.R.attr.colorPrimary, foregroundColor)
-		val density = resources.displayMetrics.density
-		pairs.forEach { pair ->
-			val originalStart = (pair.originalStart - displayStart).coerceIn(0, text.length)
-			val originalEnd = (pair.originalEnd - displayStart).coerceIn(0, text.length)
-			if (originalStart < originalEnd) {
-				text.setSpan(ForegroundColorSpan(subdued), originalStart, originalEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-				text.setSpan(RelativeSizeSpan(0.95f), originalStart, originalEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-			}
-			val translationStart = (pair.translationStart - displayStart).coerceIn(0, text.length)
-			val translationEnd = (pair.translationEnd - displayStart).coerceIn(0, text.length)
-			if (translationStart < translationEnd) {
-				text.setSpan(ForegroundColorSpan(foregroundColor), translationStart, translationEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-				// Each decorated range needs its own span instance: setSpan moves an existing one.
-				text.setSpan(
-					BilingualAccentLineSpan(
-						color = accent,
-						widthPx = 2f * density,
-						insetPx = 8f * density,
-						rightAligned = isRtlPagedMode || effectiveTextAlign == "right" || effectiveTextAlign == "end",
-					),
-					translationStart, translationEnd, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-				)
-			}
-		}
-	}
-
-	/** Purely decorative gutter stroke; does not change text layout or offset mapping. */
-	private class BilingualAccentLineSpan(
-		private val color: Int,
-		private val widthPx: Float,
-		private val insetPx: Float,
-		private val rightAligned: Boolean,
-	) : LineBackgroundSpan {
-		override fun drawBackground(
-			c: Canvas, p: Paint, left: Int, right: Int, top: Int, baseline: Int, bottom: Int,
-			text: CharSequence, start: Int, end: Int, lineNumber: Int,
-		) {
-			val oldColor = p.color
-			val oldStyle = p.style
-			p.color = color
-			p.style = Paint.Style.FILL
-			val x = if (rightAligned) right + insetPx else left - insetPx - widthPx
-			c.drawRoundRect(x, top.toFloat(), x + widthPx, bottom.toFloat(), widthPx / 2f, widthPx / 2f, p)
-			p.color = oldColor
-			p.style = oldStyle
-		}
 	}
 
 	private fun applyParagraphSpacing(text: Spannable, source: CharSequence, displayStart: Int) {
@@ -2151,11 +1146,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			textView.parent?.requestDisallowInterceptTouchEvent(true)
 			pagerView?.isUserInputEnabled = false
 			menu.add(Menu.NONE, ACTION_DICTIONARY, Menu.NONE, R.string.dictionary).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-			menu.add(Menu.NONE, ACTION_TRANSLATE_SELECTION, Menu.NONE, R.string.epub_translate_selection).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-			menu.add(Menu.NONE, ACTION_TRANSLATE_PARAGRAPH, Menu.NONE, R.string.epub_translate_paragraph).setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
 			menu.add(Menu.NONE, ACTION_HIGHLIGHT, Menu.NONE, R.string.highlight).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			menu.add(Menu.NONE, ACTION_REMOVE_HIGHLIGHT, Menu.NONE, R.string.remove_highlight_action).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
-			menu.add(Menu.NONE, ACTION_MAPPING_HELP, Menu.NONE, R.string.epub_original_required).setShowAsAction(MenuItem.SHOW_AS_ACTION_IF_ROOM)
 			return updateSelectionActions(menu)
 		}
 		override fun onPrepareActionMode(mode: ActionMode?, menu: Menu): Boolean =
@@ -2164,13 +1156,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			if (viewModel.isTouchLocked.value) return false
 			val selection = selectedText(textView) ?: return false
 			return when (item.itemId) {
-				ACTION_MAPPING_HELP -> {
-					Toast.makeText(requireContext(), R.string.epub_select_original_hint, Toast.LENGTH_LONG).show()
-					true
-				}
 				ACTION_DICTIONARY -> { showDictionary(selection.text); mode?.finish(); true }
-				ACTION_TRANSLATE_SELECTION -> { showInlineTranslationDialog(selection, paragraph = false); mode?.finish(); true }
-				ACTION_TRANSLATE_PARAGRAPH -> { showInlineTranslationDialog(selection, paragraph = true); mode?.finish(); true }
 				ACTION_HIGHLIGHT -> { addHighlight(selection); mode?.finish(); true }
 				ACTION_REMOVE_HIGHLIGHT -> { selectedHighlight(selection)?.let { removeHighlight(it.pageId) } ?: return false; mode?.finish(); true }
 				else -> false
@@ -2185,11 +1171,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			val selection = selectedText(textView)
 			val highlight = selection?.let(::selectedHighlight)
 			menu.findItem(ACTION_DICTIONARY)?.isVisible = selection?.text?.matches(WORD_PATTERN) == true
-			menu.findItem(ACTION_TRANSLATE_SELECTION)?.isVisible = selection?.sourceMapped == true
-			menu.findItem(ACTION_TRANSLATE_PARAGRAPH)?.isVisible = selection?.sourceMapped == true
 			menu.findItem(ACTION_HIGHLIGHT)?.isVisible = selection?.sourceMapped == true && highlight == null
 			menu.findItem(ACTION_REMOVE_HIGHLIGHT)?.isVisible = highlight != null
-			menu.findItem(ACTION_MAPPING_HELP)?.isVisible = selection?.sourceMapped == false
 			return true
 		}
 	}
@@ -2207,7 +1190,7 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		val displayEnd = location.baseOffset + end
 		val sourceStart = displayToSourceOffset(chapter.id, displayStart)
 		val sourceEnd = displayToSourceOffset(chapter.id, displayEnd)
-		val sourceMapped = sourceEnd > sourceStart && !displayRangeTouchesInlineTranslation(chapter.id, displayStart, displayEnd)
+		val sourceMapped = sourceEnd > sourceStart
 		return SelectedText(
 			chapter = location.chapter,
 			start = sourceStart,
@@ -2270,13 +1253,9 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 				pressedLink = null
 				textView.parent?.requestDisallowInterceptTouchEvent(false)
 				detector.onTouchEvent(event)
-				return@setOnTouchListener isTtsPickMode
+				return@setOnTouchListener false
 			}
 			if (viewModel.isTouchLocked.value) return@setOnTouchListener false
-			if (isTtsPickMode) {
-				if (event.actionMasked == MotionEvent.ACTION_UP) startTtsAtTap(textView, event)
-				return@setOnTouchListener true
-			}
 			when (event.actionMasked) {
 				MotionEvent.ACTION_DOWN -> {
 					pressedLink = findSpanAt(textView, event, URLSpan::class.java)
@@ -2450,17 +1429,8 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		if (chapters.isEmpty()) return
 		val locator = currentLocator().clamped()
 		lastLocator = locator
-		trimAutoTranslationState(locator.chapter)
 		trimRemoteChapterCache(locator.chapter)
 		val chapter = chapters[locator.chapter]
-		if (translationProgressiveChapterId == chapter.id) {
-			translationPriorityController?.update(translationVisibleRange(locator, sourceTextLength(chapter)))
-			val mode = translationProgressiveRequestedMode
-				?: translationDisplayModes[chapter.id]
-				?: NovelTranslationDisplayMode.BILINGUAL
-			scheduleProgressiveTranslationPublish(chapter, locator.chapter, mode)
-		}
-		maybeAutoTranslateCurrentChapter(locator.chapter)
 		val chapterPm = (locator.offset.toLong() * 1000 / sourceTextLength(chapter).coerceAtLeast(1)).toInt()
 		val globalPage = pagerView?.currentItem ?: 0
 		val firstChapterPage = if (pagerView != null) pages.indexOfFirst { it.chapter == locator.chapter }.coerceAtLeast(0) else 0
@@ -2688,7 +1658,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 
 	private val activeReadingMode get() = bookSettings?.readingMode ?: settings.epubReadingMode
 	private val activePublisherStyle get() = bookSettings?.publisherStyle ?: settings.isEpubPublisherStyleEnabled
-	private val activeBionicReading get() = bookSettings?.bionicReading ?: settings.isEpubBionicReadingEnabled
 	private val activeTextAlign get() = bookSettings?.textAlign ?: settings.epubTextAlign
 	private val activeFontSize get() = bookSettings?.fontSize ?: settings.epubFontSize
 	private val activeFontFamily get() = bookSettings?.fontFamily ?: settings.epubFontFamily
@@ -3052,10 +2021,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		private const val PAGE_LOOKAHEAD = 1
 		private const val PRELOAD_RADIUS = 2
 		private const val REMOTE_CONTENT_CACHE_RADIUS = 2
-		private const val AUTO_TRANSLATION_MEMORY_RADIUS = 2
-		private const val TRANSLATION_VISIBLE_BEHIND_CHARS = 800
-		private const val TRANSLATION_VISIBLE_AHEAD_CHARS = 2_400
-		private const val TRANSLATION_PROGRESSIVE_REFRESH_MS = 90L
 		private const val REMOTE_RETRY_DELAY_MS = 800L
 		private const val SCROLL_INFO_BAR_HEIGHT_DP = 24
 		private const val PAGED_TOP_BAR_FALLBACK_DP = 80
@@ -3069,9 +2034,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		private const val ACTION_DICTIONARY = 0x455001
 		private const val ACTION_HIGHLIGHT = 0x455002
 		private const val ACTION_REMOVE_HIGHLIGHT = 0x455003
-		private const val ACTION_TRANSLATE_SELECTION = 0x455004
-		private const val ACTION_TRANSLATE_PARAGRAPH = 0x455005
-		private const val ACTION_MAPPING_HELP = 0x455006
 		private const val HIGHLIGHT_ALPHA = 0x66
 		private const val DEFAULT_HIGHLIGHT_COLOR = 0x66FFD54F
 		private const val DICTIONARY_URL = "https://api.dictionaryapi.dev/api/v2/entries/en"
@@ -3081,13 +2043,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		private val WORD_PATTERN = Regex("[\\p{L}\\p{M}]+(?:['’\\-][\\p{L}\\p{M}]+)*")
 		private val EMPTY_CHAPTER_TEXT = SpannedString("\u2014")
 	}
-}
-
-internal fun bionicPrefixLength(wordLength: Int): Int {
-	val bounds = intArrayOf(0, 4, 12, 17, 24, 29, 35, 42, 48)
-	val boundary = bounds.indexOfFirst { wordLength <= it }
-	val prefix = if (boundary < 0) wordLength - bounds.size else wordLength - boundary
-	return prefix.coerceIn(0, wordLength)
 }
 
 internal fun resolveChapterLink(currentUrl: String, href: String, chapterUrls: List<String>): Int? {

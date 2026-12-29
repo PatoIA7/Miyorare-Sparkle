@@ -129,7 +129,7 @@ internal class FloatingDownloadHost(
 		if (!view.isShown || view === badge) return@sequence
 		when {
 			view.id == R.id.bottomNav || view.id == R.id.toolbar_docked ||
-				view.id == R.id.button_translate || view.id == R.id.button_timer ||
+				view.id == R.id.button_timer ||
 				view is FloatingActionButton || view is ExtendedFloatingActionButton ||
 				view is Snackbar.SnackbarLayout -> yield(view)
 			view is ViewGroup && view !is androidx.recyclerview.widget.RecyclerView ->

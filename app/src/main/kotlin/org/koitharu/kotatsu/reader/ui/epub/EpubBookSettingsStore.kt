@@ -31,7 +31,7 @@ class EpubBookSettingsStore @Inject constructor(
 
 	fun forBook(mangaId: Long): BookSettings = BookSettings(mangaId)
 
-	/** Emits only presentation/behaviour changes; TTS slider ticks intentionally use a separate key. */
+	/** Emits reader presentation/behaviour changes for this book. */
 	fun observeReader(mangaId: Long): Flow<Int> = callbackFlow {
 		val book = forBook(mangaId)
 		val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -49,9 +49,7 @@ class EpubBookSettingsStore @Inject constructor(
 		private fun key(name: String) = prefix + name
 
 		internal val readerRevisionKey = key("reader_revision")
-		private val ttsRevisionKey = key("tts_revision")
 		internal val readerRevision: Int get() = prefs.getInt(readerRevisionKey, 0)
-		private val ttsRevision: Int get() = prefs.getInt(ttsRevisionKey, 0)
 
 		var enabled: Boolean
 			get() = prefs.getBoolean(key("enabled"), false)
@@ -62,11 +60,9 @@ class EpubBookSettingsStore @Inject constructor(
 					return
 				}
 				val nextReader = readerRevision + 1
-				val nextTts = ttsRevision + 1
 				prefs.edit {
 					putBoolean(key("enabled"), value)
 					putInt(readerRevisionKey, nextReader)
-					putInt(ttsRevisionKey, nextTts)
 				}
 			}
 
@@ -161,10 +157,6 @@ class EpubBookSettingsStore @Inject constructor(
 			get() = if (enabled) prefs.getBoolean(key("publisher_style"), global.isEpubPublisherStyleEnabled) else global.isEpubPublisherStyleEnabled
 			set(value) = writeReaderBoolean("publisher_style", value) { global.isEpubPublisherStyleEnabled = it }
 
-		var bionicReading: Boolean
-			get() = if (enabled) prefs.getBoolean(key("bionic_reading"), global.isEpubBionicReadingEnabled) else global.isEpubBionicReadingEnabled
-			set(value) = writeReaderBoolean("bionic_reading", value) { global.isEpubBionicReadingEnabled = it }
-
 		var theme: String
 			get() = if (enabled) prefs.getString(key("theme"), global.epubTheme) ?: global.epubTheme else global.epubTheme
 			set(value) = writeReaderString("theme", value) { global.epubTheme = it }
@@ -185,21 +177,8 @@ class EpubBookSettingsStore @Inject constructor(
 			get() = if (enabled) prefs.getInt(key("custom_highlight"), global.epubCustomHighlightColor) else global.epubCustomHighlightColor
 			set(value) = writeReaderInt("custom_highlight", value) { global.epubCustomHighlightColor = it }
 
-		var ttsSpeed: Float
-			get() = if (enabled) prefs.getFloat(key("tts_speed"), global.epubTtsSpeed).coerceIn(0.25f, 3f) else global.epubTtsSpeed
-			set(value) = writeTtsFloat("tts_speed", value.coerceIn(0.25f, 3f)) { global.epubTtsSpeed = it }
-
-		var ttsPitch: Float
-			get() = if (enabled) prefs.getFloat(key("tts_pitch"), global.epubTtsPitch).coerceIn(0.5f, 2f) else global.epubTtsPitch
-			set(value) = writeTtsFloat("tts_pitch", value.coerceIn(0.5f, 2f)) { global.epubTtsPitch = it }
-
-		var ttsVoiceIndex: Int
-			get() = if (enabled) prefs.getInt(key("tts_voice"), global.epubTtsVoiceIndex) else global.epubTtsVoiceIndex
-			set(value) = writeTtsInt("tts_voice", value) { global.epubTtsVoiceIndex = it }
-
 		private fun seedFromGlobal() {
 			val nextReader = readerRevision + 1
-			val nextTts = ttsRevision + 1
 			val copiedCustomFont = globalCustomFontFile().takeIf { it.isFile && global.epubCustomFontName.isNotBlank() }
 				?.let { source -> runCatching { source.copyTo(bookCustomFontFile(), overwrite = true); true }.getOrDefault(false) }
 				?: false
@@ -221,17 +200,12 @@ class EpubBookSettingsStore @Inject constructor(
 				putString(key("reading_mode"), global.epubReadingMode)
 				putBoolean(key("paged_tap_gestures"), global.isEpubPagedTapGesturesEnabled)
 				putBoolean(key("publisher_style"), global.isEpubPublisherStyleEnabled)
-				putBoolean(key("bionic_reading"), global.isEpubBionicReadingEnabled)
 				putString(key("theme"), global.epubTheme)
 				putInt(key("screen_brightness"), global.epubScreenBrightness)
 				putInt(key("custom_background"), global.epubCustomBackgroundColor)
 				putInt(key("custom_text"), global.epubCustomTextColor)
 				putInt(key("custom_highlight"), global.epubCustomHighlightColor)
-				putFloat(key("tts_speed"), global.epubTtsSpeed)
-				putFloat(key("tts_pitch"), global.epubTtsPitch)
-				putInt(key("tts_voice"), global.epubTtsVoiceIndex)
 				putInt(readerRevisionKey, nextReader)
-				putInt(ttsRevisionKey, nextTts)
 			}
 		}
 
@@ -240,14 +214,6 @@ class EpubBookSettingsStore @Inject constructor(
 			prefs.edit {
 				block()
 				putInt(readerRevisionKey, next)
-			}
-		}
-
-		private fun updateTts(block: SharedPreferences.Editor.() -> Unit) {
-			val next = ttsRevision + 1
-			prefs.edit {
-				block()
-				putInt(ttsRevisionKey, next)
 			}
 		}
 
@@ -261,14 +227,6 @@ class EpubBookSettingsStore @Inject constructor(
 
 		private fun writeReaderBoolean(name: String, value: Boolean, globalSetter: (Boolean) -> Unit) {
 			if (enabled) updateReader { putBoolean(key(name), value) } else globalSetter(value)
-		}
-
-		private fun writeTtsFloat(name: String, value: Float, globalSetter: (Float) -> Unit) {
-			if (enabled) updateTts { putFloat(key(name), value) } else globalSetter(value)
-		}
-
-		private fun writeTtsInt(name: String, value: Int, globalSetter: (Int) -> Unit) {
-			if (enabled) updateTts { putInt(key(name), value) } else globalSetter(value)
 		}
 	}
 

@@ -110,7 +110,6 @@ import org.koitharu.kotatsu.list.ui.model.ListHeader
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import org.koitharu.kotatsu.parsers.model.MangaTag
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
-import org.koitharu.kotatsu.reader.ui.tts.TtsControlView
 import org.koitharu.kotatsu.scrobbling.mangaupdates.ui.MangaUpdatesAuthActivity
 import org.koitharu.kotatsu.main.ui.nav.composeColorSchemeFromTheme
 import org.koitharu.kotatsu.settings.compose.MiyorareTheme
@@ -750,9 +749,6 @@ class ExplorePrivatePaletteRuntimeTest {
 		indicators.bind(isSaved = true, isLocalSource = false, isFavorite = false)
 		assertEquals(palette.primary, indicators.findViewById<View>(R.id.status_ribbon).backgroundTintList!!.defaultColor)
 		assertEquals(palette.onPrimary, indicators.findViewById<ImageView>(R.id.status_downloaded).imageTintList!!.defaultColor)
-		val voice = TtsControlView(host).findViewById<MaterialButton>(R.id.button_voice_0)
-		voice.isChecked = true
-		assertEquals(palette.primary, voice.strokeColor!!.getColorForState(voice.drawableState, 0))
 	}
 
 	@Test

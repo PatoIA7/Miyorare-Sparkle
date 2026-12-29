@@ -95,8 +95,6 @@ import org.koitharu.kotatsu.reader.ui.upscale.UpscalePreviewDialog
 import org.koitharu.kotatsu.reader.ui.config.ReaderConfigSheet
 import org.koitharu.kotatsu.reader.ui.epub.EpubBookSettingsStore
 import org.koitharu.kotatsu.reader.ui.epub.EpubReaderFragment
-import org.koitharu.kotatsu.reader.ui.tts.ReaderTts
-import org.koitharu.kotatsu.reader.ui.tts.ReaderTtsService
 import org.koitharu.kotatsu.reader.ui.pager.ReaderPage
 import org.koitharu.kotatsu.reader.ui.pager.webtoon.WebtoonReaderFragment
 import org.koitharu.kotatsu.reader.ui.pager.ReaderUiState
@@ -166,9 +164,6 @@ class ReaderActivity :
         get() = readerManager.currentMode
 
     private lateinit var scrollTimer: ScrollTimer
-
-    @Inject
-    lateinit var tts: ReaderTts
     private lateinit var pageSaveHelper: PageSaveHelper
     private lateinit var touchHelper: TapGridDispatcher
     private lateinit var controlDelegate: ReaderControlDelegate
@@ -266,7 +261,6 @@ class ReaderActivity :
         viewBinding.zoomControl.listener = this
         viewBinding.actionsView.listener = this
         viewBinding.buttonTimer?.setOnClickListener(this)
-        viewBinding.buttonTranslate.setOnClickListener(this)
         idlingDetector.bindToLifecycle(this)
         screenOrientationHelper.applySettings()
         viewModel.isBookmarkAdded.observe(this) { viewBinding.actionsView.isBookmarkAdded = it }
@@ -276,16 +270,6 @@ class ReaderActivity :
         }
         viewBinding.timerControl.onVisibilityChangeListener = this
         viewBinding.timerControl.attach(scrollTimer, this)
-        viewBinding.ttsControl.onVisibilityChangeListener = this
-        viewBinding.ttsControl.attach(tts, this)
-        tts.isPlaying.observe(this) {
-            updateScrollTimerButton()
-            if (it) {
-                scrollTimer.setActive(false)
-                val manga = viewModel.getMangaOrNull()
-                ReaderTtsService.start(this, manga?.title.orEmpty(), manga?.id ?: 0L)
-            }
-        }
         if (resources.getBoolean(R.bool.is_tablet)) {
             viewBinding.timerControl.updateLayoutParams<CoordinatorLayout.LayoutParams> {
                 topMargin = marginEnd + getThemeDimensionPixelOffset(appcompatR.attr.actionBarSize)
@@ -519,11 +503,6 @@ class ReaderActivity :
 
     override fun onDestroy() {
         viewBinding.buttonTouchUnlock.removeCallbacks(hideTouchUnlockRunnable)
-        // Backgrounding the reader keeps speaking; leaving it does not. A rotation is neither.
-        if (isFinishing) {
-            tts.stop()
-            ReaderTtsService.stop(this)
-        }
         viewModel.libraryGroupChapterResolver = null
         viewModel.onPreloadLibraryGroupTarget = null
         viewModel.setLibraryGroupMode(false)
@@ -551,9 +530,6 @@ class ReaderActivity :
         // the right height instead of appearing at the bottom edge and jumping up afterwards.
         updateTimerPanelOffset(animate = false)
         updateScrollTimerButton()
-        (readerManager.currentReader as? EpubReaderFragment)?.setTtsPickMode(
-            viewBinding.ttsControl.isVisible && !viewModel.isTouchLocked.value,
-        )
     }
 
     override fun onZoomIn() {
@@ -567,15 +543,7 @@ class ReaderActivity :
     override fun onClick(v: View) {
         if (viewModel.isTouchLocked.value) return
         when (v.id) {
-            R.id.button_translate -> onTranslateClick()
-            // One floating button for both: whichever of the two is running owns it.
-            R.id.button_timer -> if (tts.isPlaying.value) {
-                viewBinding.ttsControl.showOrHide()
-            } else if (readerManager.isEpub && settings.isReaderTtsFabVisible) {
-                onTextToSpeechClick()
-            } else {
-                onScrollTimerClick(isLongClick = false)
-            }
+            R.id.button_timer -> onScrollTimerClick(isLongClick = false)
         }
     }
 
@@ -599,9 +567,6 @@ class ReaderActivity :
             isLocal = viewModel.getMangaOrNull()?.source == org.koitharu.kotatsu.core.model.LocalMangaSource,
             isEpub = readerManager.isEpub,
         )
-        if (readerManager.isEpub) {
-            viewModel.getMangaOrNull()?.id?.let(tts::attachBook)
-        }
         viewBinding.timerControl.setEpubReader(readerManager.isEpub)
         updateScrollTimerButton()
         if (previousText != readerManager.isEpub || readerManager.currentMode != mode) {
@@ -892,7 +857,7 @@ class ReaderActivity :
 
     override fun showFloatingDownloadOnPage(): Boolean =
         viewBinding.appbarTop.isVisible && !viewModel.isTouchLocked.value &&
-            !viewBinding.timerControl.isVisible && !viewBinding.ttsControl.isVisible
+            !viewBinding.timerControl.isVisible
 
     private fun setUiIsVisible(isUiVisible: Boolean) {
         if (isUiVisible && viewModel.isTouchLocked.value) {
@@ -1044,8 +1009,6 @@ class ReaderActivity :
         if (locked) {
             setUiIsVisible(false)
             if (viewBinding.timerControl.isVisible) viewBinding.timerControl.isGone = true
-            // Hide controls, not their running jobs. Speech and automatic translation continue.
-            if (viewBinding.ttsControl.isVisible) viewBinding.ttsControl.isGone = true
             showTouchUnlock()
         } else {
             hideTouchUnlock()
@@ -1095,28 +1058,11 @@ class ReaderActivity :
 
     override fun onScrollTimerClick(isLongClick: Boolean) {
         if (viewModel.isTouchLocked.value) return
-        viewBinding.ttsControl.hide()
         if (isLongClick) {
             scrollTimer.setActive(!scrollTimer.isActive.value)
         } else {
             viewBinding.timerControl.showOrHide()
         }
-    }
-
-    override fun onTextToSpeechClick() {
-        if (viewModel.isTouchLocked.value) return
-        val reader = readerManager.currentReader as? EpubReaderFragment ?: return
-        settings.isReaderTtsFabVisible = true
-        viewBinding.timerControl.hide()
-        viewBinding.ttsControl.show()
-        if (!tts.isAttached) {
-            reader.startTts()
-        }
-    }
-
-    override fun onTranslateClick() {
-        if (viewModel.isTouchLocked.value) return
-        (readerManager.currentReader as? EpubReaderFragment)?.showTranslationDialog()
     }
 
 	private var pdfSearchDialog: PdfSearchDialog? = null
@@ -1276,7 +1222,7 @@ class ReaderActivity :
         // Tablet layouts anchor the panel to the top app bar, so there is nothing to dodge.
         if (viewBinding.toolbarDocked == null) return
         // The floating button rides along: with the dock up it would otherwise sit behind it.
-        val panels = listOfNotNull<View>(viewBinding.timerControl, viewBinding.ttsControl, viewBinding.buttonTimer, viewBinding.buttonTranslate)
+        val panels = listOfNotNull<View>(viewBinding.timerControl, viewBinding.buttonTimer)
         // Hiding the system bars makes insets settle over several frames, and every one of those
         // callbacks lands here. Without this guard they snap translationY straight to the target
         // mid-flight, so the panel appears to jump while the toolbar is still sliding.
@@ -1305,8 +1251,6 @@ class ReaderActivity :
     }
 
     private fun updateScrollTimerButton() {
-        viewBinding.buttonTranslate.isVisible = displayedPdf == null && readerManager.isEpub && !viewModel.isTouchLocked.value &&
-            !viewBinding.timerControl.isVisible && !viewBinding.ttsControl.isVisible
         val button = viewBinding.buttonTimer ?: return
         if (viewModel.isTouchLocked.value) {
             button.animate().cancel()
@@ -1314,15 +1258,10 @@ class ReaderActivity :
             button.isGone = true
             return
         }
-        // The TTS face of the FAB is sticky: once speech has been started it stays offered on every
-        // novel until it is explicitly stopped, so resuming it doesn't mean digging through the menu.
-        val isTts = tts.isPlaying.value ||
-            (readerManager.isEpub && settings.isReaderTtsFabVisible)
-        val isButtonVisible = (scrollTimer.isActive.value || isTts)
-            && (if (isTts) true else settings.isReaderAutoscrollFabVisible)
+        val isButtonVisible = scrollTimer.isActive.value
+            && settings.isReaderAutoscrollFabVisible
             && !viewBinding.timerControl.isVisible
-            && !viewBinding.ttsControl.isVisible
-        button.setIconResource(if (isTts) R.drawable.ic_voice_over else R.drawable.ic_timelapse)
+        button.setIconResource(R.drawable.ic_timelapse)
         if (button.isVisible == isButtonVisible) {
             return
         }

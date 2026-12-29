@@ -364,11 +364,6 @@
 			android:exported="false"
 			android:label="@string/prefetch_content" />
 		<service
-			android:name="org.koitharu.kotatsu.reader.ui.tts.ReaderTtsService"
-			android:exported="false"
-			android:foregroundServiceType="mediaPlayback"
-			android:label="@string/text_to_speech" />
-		<service
 			android:name="org.koitharu.kotatsu.browser.AdListUpdateService"
 			android:exported="false" />
 

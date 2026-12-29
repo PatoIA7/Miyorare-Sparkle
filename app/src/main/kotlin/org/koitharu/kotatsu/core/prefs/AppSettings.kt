@@ -527,24 +527,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getString(KEY_EPUB_READING_MODE, "paged_ltr") ?: "paged_ltr"
 		set(value) = prefs.edit { putString(KEY_EPUB_READING_MODE, value) }
 
-	/** Speech rate for the novel text-to-speech, 0.25f..3f where 1f is the engine default. */
-	var epubTtsSpeed: Float
-		get() = prefs.getFloat(KEY_EPUB_TTS_SPEED, 1f).coerceIn(0.25f, 3f)
-		set(value) = prefs.edit { putFloat(KEY_EPUB_TTS_SPEED, value) }
-
-	/** Pitch for the novel text-to-speech, 0.5f..2f where 1f is the engine default. */
-	var epubTtsPitch: Float
-		get() = prefs.getFloat(KEY_EPUB_TTS_PITCH, 1f).coerceIn(0.5f, 2f)
-		set(value) = prefs.edit { putFloat(KEY_EPUB_TTS_PITCH, value) }
-
-	/**
-	 * Which of the offered voices is selected, as an index rather than a name: the offer is the best
-	 * few voices of whatever language is being read, so the same slot keeps working in every book.
-	 */
-	var epubTtsVoiceIndex: Int
-		get() = prefs.getInt(KEY_EPUB_TTS_VOICE, 0)
-		set(value) = prefs.edit { putInt(KEY_EPUB_TTS_VOICE, value) }
-
 	var isEpubPagedTapGesturesEnabled: Boolean
 		get() = prefs.getBoolean(KEY_EPUB_PAGED_TAP_GESTURES, false)
 		set(value) = prefs.edit { putBoolean(KEY_EPUB_PAGED_TAP_GESTURES, value) }
@@ -552,10 +534,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	var isEpubPublisherStyleEnabled: Boolean
 		get() = prefs.getBoolean(KEY_EPUB_PUBLISHER_STYLE, false)
 		set(value) = prefs.edit { putBoolean(KEY_EPUB_PUBLISHER_STYLE, value) }
-
-	var isEpubBionicReadingEnabled: Boolean
-		get() = prefs.getBoolean(KEY_EPUB_BIONIC_READING, false)
-		set(value) = prefs.edit { putBoolean(KEY_EPUB_BIONIC_READING, value) }
 
 	// "system" | "white" | "gray" | "black" | "custom" - page colors of the EPUB reader only
 	var epubTheme: String
@@ -1280,14 +1258,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		get() = prefs.getBoolean(KEY_READER_AUTOSCROLL_FAB, true)
 		set(value) = prefs.edit { putBoolean(KEY_READER_AUTOSCROLL_FAB, value) }
 
-	/**
-	 * Sticky "the reader wants text-to-speech" flag. Set when TTS is started, cleared only when it is
-	 * explicitly stopped, so the quick-start button survives leaving the book or the app.
-	 */
-	var isReaderTtsFabVisible: Boolean
-		get() = prefs.getBoolean(KEY_READER_TTS_FAB, false)
-		set(value) = prefs.edit { putBoolean(KEY_READER_TTS_FAB, value) }
-
 	// Page preloading is always on (no user setting): the only thing that turns it off is the system
 	// restricting our background data.
 	val isPagesPreloadEnabled: Boolean
@@ -1635,11 +1605,7 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_EPUB_TEXT_ALIGN = "epub_text_align"
 		const val KEY_EPUB_READING_MODE = "epub_reading_mode"
 		const val KEY_EPUB_PAGED_TAP_GESTURES = "epub_paged_tap_gestures"
-		const val KEY_EPUB_TTS_SPEED = "epub_tts_speed"
-		const val KEY_EPUB_TTS_VOICE = "epub_tts_voice_index"
-		const val KEY_EPUB_TTS_PITCH = "epub_tts_pitch"
 		const val KEY_EPUB_PUBLISHER_STYLE = "epub_publisher_style"
-		const val KEY_EPUB_BIONIC_READING = "epub_bionic_reading"
 		const val KEY_EPUB_THEME = "epub_theme"
 		const val KEY_EPUB_CUSTOM_BACKGROUND_COLOR = "epub_custom_background_color"
 		const val KEY_EPUB_CUSTOM_TEXT_COLOR = "epub_custom_text_color"
@@ -1712,7 +1678,6 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_READER_AUTOSCROLL_SPEED = "as_speed"
 		const val KEY_READER_AUTOSCROLL_PAGE_DELAY = "as_page_delay"
 		const val KEY_READER_AUTOSCROLL_FAB = "as_fab"
-		const val KEY_READER_TTS_FAB = "tts_fab"
 		const val KEY_PROXY_TYPE = "proxy_type_2"
 		const val KEY_PROXY_ADDRESS = "proxy_address"
 		const val KEY_PROXY_PORT = "proxy_port"

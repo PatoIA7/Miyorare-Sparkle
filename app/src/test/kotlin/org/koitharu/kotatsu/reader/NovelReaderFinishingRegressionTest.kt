@@ -46,37 +46,6 @@ class NovelReaderFinishingRegressionTest {
 		assertTrue(reader.contains("ReaderState.encodeEpubOffset(locator.offset)"))
 	}
 
-	@Test
-	fun `selection paragraph and chapter translation keep source offset mapping`() {
-		val reader = source("org/koitharu/kotatsu/reader/ui/epub/EpubReaderFragment.kt")
-
-		assertTrue(reader.contains("ACTION_TRANSLATE_SELECTION"))
-		assertTrue(reader.contains("ACTION_TRANSLATE_PARAGRAPH"))
-		assertTrue(reader.contains("buildInlineTranslatedSpanned"))
-		assertTrue(reader.contains("sourceToDisplayOffset"))
-		assertTrue(reader.contains("displayToSourceOffset"))
-		assertTrue(reader.contains("translationOriginals"))
-	}
-
-	@Test
-	fun `novel translation base app ships only online and remote ai services`() {
-		val gradle = projectFile("app/build.gradle").readText().lowercase()
-		val settings = source("org/koitharu/kotatsu/reader/ui/epub/translation/NovelTranslationSettings.kt")
-		val engine = source("org/koitharu/kotatsu/reader/ui/epub/translation/NovelTranslationEngine.kt")
-		val controller = source("org/koitharu/kotatsu/reader/ui/epub/translation/NovelTranslationDialogController.kt")
-
-		assertFalse(gradle.contains("com.google.mlkit:translate"))
-		assertFalse(gradle.contains("play-services-mlkit-language-id"))
-		assertFalse(settings.contains("NovelAiProvider.BUILT_IN"))
-		assertFalse(settings.contains("NovelAiProtocol.ON_DEVICE"))
-		assertTrue(settings.contains("legacyBuiltInProviderMigration"))
-		assertFalse(engine.contains("MiyorareBuiltInTranslationEngine"))
-		assertFalse(controller.contains("MiyorareOfflineTranslationSupport"))
-		assertFalse(controller.contains("MiyorareBuiltInTranslationSupport"))
-		assertTrue(controller.contains("NovelTranslationService.ONLINE"))
-		assertTrue(controller.contains("NovelTranslationService.AI"))
-	}
-
 	private fun source(relativePath: String): String {
 		return (
 			sequenceOf(

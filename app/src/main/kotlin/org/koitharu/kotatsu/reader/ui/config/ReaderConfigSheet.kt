@@ -580,7 +580,6 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         }.collectAsState()
         var perBookEnabled by remember { mutableStateOf(epubSettings.enabled) }
         var publisherStyleEnabled by remember { mutableStateOf(epubSettings.publisherStyle) }
-        var bionicReadingEnabled by remember { mutableStateOf(epubSettings.bionicReading) }
         var readingMode by remember {
             mutableStateOf(if (epubSettings.readingMode == "paged") "paged_ltr" else epubSettings.readingMode)
         }
@@ -706,51 +705,13 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                             modifier = Modifier.weight(1f).height(120.dp),
                             iconSize = 24.dp,
                         )
-                        ToolGridCard(
-                            icon = R.drawable.ic_bolt,
-                            label = stringResource(R.string.epub_bionic_reading),
-                            checked = bionicReadingEnabled,
-                            onClick = {
-                                bionicReadingEnabled = !bionicReadingEnabled
-                                epubSettings.bionicReading = bionicReadingEnabled
-                            },
-                            modifier = Modifier.weight(1f).height(120.dp),
-                            iconSize = 24.dp,
-                        )
                         EpubThemeCard(modifier = Modifier.weight(1f).height(120.dp))
-                    }
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
                         ToolGridCard(
                             icon = R.drawable.ic_timer,
                             label = stringResource(R.string.automatic_scroll),
                             onClick = {
                                 dismiss()
                                 callback?.onScrollTimerClick(isLongClick = false)
-                            },
-                            modifier = Modifier.weight(1f).height(120.dp),
-                            iconSize = 24.dp,
-                            shape = CircleShape,
-                        )
-                        ToolGridCard(
-                            icon = R.drawable.ic_voice_over,
-                            label = stringResource(R.string.text_to_speech),
-                            onClick = {
-                                dismiss()
-                                callback?.onTextToSpeechClick()
-                            },
-                            modifier = Modifier.weight(1f).height(120.dp),
-                            iconSize = 24.dp,
-                            shape = CircleShape,
-                        )
-                        ToolGridCard(
-                            icon = R.drawable.ic_translate_noirero,
-                            label = stringResource(R.string.epub_translate),
-                            onClick = {
-                                dismiss()
-                                callback?.onTranslateClick()
                             },
                             modifier = Modifier.weight(1f).height(120.dp),
                             iconSize = 24.dp,
@@ -2016,10 +1977,6 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         fun onSavePageClick()
 
         fun onScrollTimerClick(isLongClick: Boolean)
-
-        fun onTextToSpeechClick()
-
-        fun onTranslateClick()
 
         fun onBookmarkClick()
 
