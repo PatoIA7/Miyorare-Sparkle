@@ -1,16 +1,21 @@
 package org.koitharu.kotatsu.details.ui.scrobbling
 
+import android.annotation.SuppressLint
 import android.content.DialogInterface
 import android.content.res.ColorStateList
 import android.content.res.Configuration
+import android.graphics.Rect
 import android.os.Bundle
 import android.text.InputType
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.Window
 import android.widget.EditText
 import android.widget.Toast
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.graphics.ColorUtils
 import androidx.core.text.method.LinkMovementMethodCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -26,9 +31,11 @@ import org.koitharu.kotatsu.core.ui.SurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.createSurfaceDrawable
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 import org.koitharu.kotatsu.core.ui.sheet.BaseAdaptiveSheet
+import org.koitharu.kotatsu.core.ui.widgets.SelectableTextView
 import org.koitharu.kotatsu.core.ui.widgets.StarRatingView
 import org.koitharu.kotatsu.core.util.ext.adjustPopupMenuIcons
 import org.koitharu.kotatsu.core.util.ext.consume
+import org.koitharu.kotatsu.core.util.ext.copyToClipboard
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.getThemeColor
 import org.koitharu.kotatsu.core.util.ext.observe
@@ -53,6 +60,7 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 
 	private val cardHolders = LinkedHashMap<ScrobblerService, TrackerCardHolder>()
 	private var currentScrobblings: List<ScrobblingInfo> = emptyList()
+	private var originalWindowCallback: Window.Callback? = null
 
 	override fun onCreate(savedInstanceState: Bundle?) {
 		super.onCreate(savedInstanceState)
@@ -65,6 +73,7 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 
 	override fun onViewBindingCreated(binding: SheetScrobblingBinding, savedInstanceState: Bundle?) {
 		super.onViewBindingCreated(binding, savedInstanceState)
+		installOutsideTapSelectionDismiss()
 		viewModel.scrobblingInfo.observe(viewLifecycleOwner, ::onScrobblingInfoChanged)
 		viewModel.primaryScrobblerId.observe(viewLifecycleOwner) {
 			if (currentScrobblings.isNotEmpty()) {
@@ -82,9 +91,39 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 	}
 
 	override fun onDestroyView() {
+		restoreWindowCallback()
 		viewModel.clearTrackerVolume()
 		cardHolders.clear()
 		super.onDestroyView()
+	}
+
+	private fun installOutsideTapSelectionDismiss() {
+		val window = dialog?.window ?: return
+		val current = window.callback ?: return
+		originalWindowCallback = current
+		window.callback = object : Window.Callback by current {
+			private val hitRect = Rect()
+
+			override fun dispatchTouchEvent(event: MotionEvent?): Boolean {
+				if (event != null && event.actionMasked == MotionEvent.ACTION_DOWN) {
+					val rawX = event.rawX.toInt()
+					val rawY = event.rawY.toInt()
+					for (holder in cardHolders.values) {
+						val tv = holder.binding.textViewDescription
+						if (!tv.isVisible || (!tv.hasSelection() && !tv.hasFocus())) continue
+						if (tv.getGlobalVisibleRect(hitRect) && !hitRect.contains(rawX, rawY)) {
+							tv.clearSelection()
+						}
+					}
+				}
+				return current.dispatchTouchEvent(event)
+			}
+		}
+	}
+
+	private fun restoreWindowCallback() {
+		originalWindowCallback?.let { dialog?.window?.callback = it }
+		originalWindowCallback = null
 	}
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
@@ -249,15 +288,52 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 		private var draftChapter: Int = 0
 		private var isBinding = false
 		private var isDescriptionExpanded = false
+		private var boundAltTitles: List<String> = emptyList()
 		private var menu: PopupMenu? = null
 
 		init {
 			buildStatusChips()
-			binding.textViewTitle.disableMagnifier = true
-			binding.textViewAltTitles.disableMagnifier = true
+			val copyIconTint = ColorStateList.valueOf(
+				binding.root.context.getThemeColor(materialR.attr.colorOnSurface),
+			)
+			binding.buttonCopyTitle.iconTint = copyIconTint
+			binding.buttonCopyTitle.setOnClickListener {
+				val title = boundInfo?.title?.trim().orEmpty()
+				if (title.isNotEmpty()) {
+					copyTitleToClipboard(title, R.string.tracker_copy_title)
+				}
+			}
 			binding.textViewDescription.disableMagnifier = true
 			binding.textViewDescription.movementMethod = LinkMovementMethodCompat.getInstance()
+			val accentColor = binding.root.context.getThemeColor(androidx.appcompat.R.attr.colorPrimary)
+			binding.textViewDescription.highlightColor = ColorUtils.setAlphaComponent(accentColor, HIGHLIGHT_ALPHA)
+			@SuppressLint("ClickableViewAccessibility")
+			binding.textViewDescription.setOnTouchListener { v, event ->
+				val tv = v as? SelectableTextView
+				when (event.actionMasked) {
+					MotionEvent.ACTION_DOWN,
+					MotionEvent.ACTION_MOVE,
+					-> {
+						if (tv?.hasSelection() == true) {
+							v.parent?.requestDisallowInterceptTouchEvent(true)
+						}
+					}
+
+					MotionEvent.ACTION_UP,
+					MotionEvent.ACTION_CANCEL,
+					-> {
+						if (tv?.hasSelection() != true) {
+							v.parent?.requestDisallowInterceptTouchEvent(false)
+						}
+					}
+				}
+				false
+			}
 			binding.textViewDescription.setOnClickListener {
+				if (binding.textViewDescription.hasSelection()) {
+					binding.textViewDescription.clearSelection()
+					return@setOnClickListener
+				}
 				isDescriptionExpanded = !isDescriptionExpanded
 				binding.textViewDescription.maxLines = if (isDescriptionExpanded) Int.MAX_VALUE else DESCRIPTION_COLLAPSED_LINES
 			}
@@ -346,13 +422,12 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 			binding.buttonPin.alpha = if (isPrimary) 0.9f else 1f
 
 			binding.textViewTitle.text = info.title
-			val altTitlesText = info.altTitles
+			binding.buttonCopyTitle.isVisible = info.title.isNotBlank()
+			val altTitles = info.altTitles
 				.map { it.trim() }
 				.filter { it.isNotEmpty() && !it.equals(info.title, ignoreCase = true) }
 				.distinct()
-				.joinToString(" · ")
-			binding.textViewAltTitles.isVisible = altTitlesText.isNotEmpty()
-			binding.textViewAltTitles.text = altTitlesText
+			bindAltTitleChips(altTitles)
 
 			val desc = info.description?.sanitize()
 			binding.textViewDescription.isVisible = !desc.isNullOrBlank()
@@ -496,6 +571,47 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 			}
 		}
 
+		private fun bindAltTitleChips(altTitles: List<String>) {
+			val group = binding.chipGroupAltTitles
+			group.isVisible = altTitles.isNotEmpty()
+			if (altTitles == boundAltTitles) return
+			boundAltTitles = altTitles
+			group.removeAllViews()
+			if (altTitles.isEmpty()) return
+			val context = group.context
+			val inflater = LayoutInflater.from(context)
+			val onSurface = context.getThemeColor(materialR.attr.colorOnSurface)
+			val textTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(onSurface, 224))
+			val iconTint = ColorStateList.valueOf(ColorUtils.setAlphaComponent(onSurface, 199))
+			val chipBg = ColorStateList.valueOf(
+				ColorUtils.setAlphaComponent(context.getThemeColor(materialR.attr.colorSurfaceContainerHighest), 180),
+			)
+			val chipStroke = ColorStateList.valueOf(ColorUtils.setAlphaComponent(onSurface, 40))
+			for (altTitle in altTitles) {
+				val chip = inflater.inflate(
+					R.layout.chip_scrobbling_alt_title,
+					group,
+					false,
+				) as Chip
+				chip.text = altTitle
+				chip.contentDescription = getString(R.string.tracker_copy_alternative_title)
+				chip.setTextColor(textTint)
+				chip.chipIconTint = iconTint
+				chip.chipBackgroundColor = chipBg
+				chip.chipStrokeColor = chipStroke
+				chip.setOnClickListener {
+					copyTitleToClipboard(altTitle, R.string.tracker_copy_alternative_title)
+				}
+				group.addView(chip)
+			}
+		}
+
+		private fun copyTitleToClipboard(title: String, labelResId: Int) {
+			val context = binding.root.context
+			context.copyToClipboard(getString(labelResId), title)
+			Toast.makeText(context, R.string.tracker_title_copied, Toast.LENGTH_SHORT).show()
+		}
+
 		private fun onMenuItemClick(itemId: Int): Boolean {
 			val info = boundInfo ?: return false
 			when (itemId) {
@@ -525,5 +641,6 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 
 	private companion object {
 		const val DESCRIPTION_COLLAPSED_LINES = 3
+		const val HIGHLIGHT_ALPHA = 115
 	}
 }

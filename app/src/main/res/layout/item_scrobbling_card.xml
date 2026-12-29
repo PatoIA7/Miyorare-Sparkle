@@ -120,36 +120,63 @@
 				app:iconTint="?attr/colorOnSurface" />
 		</LinearLayout>
 
-		<org.koitharu.kotatsu.core.ui.widgets.SelectableTextView
-			android:id="@+id/textView_title"
+		<LinearLayout
+			android:id="@+id/row_title"
 			android:layout_width="0dp"
 			android:layout_height="wrap_content"
 			android:layout_marginStart="12dp"
 			android:layout_marginTop="4dp"
-			android:textAppearance="?attr/textAppearanceTitleMedium"
-			android:textColor="?attr/colorOnSurface"
-			android:textIsSelectable="true"
-			android:textStyle="bold"
+			android:gravity="top"
+			android:orientation="horizontal"
 			app:layout_constraintEnd_toEndOf="parent"
 			app:layout_constraintStart_toEndOf="@id/imageView_cover"
-			app:layout_constraintTop_toBottomOf="@id/row_service_header"
-			tools:text="@tools:sample/lorem[7]" />
+			app:layout_constraintTop_toBottomOf="@id/row_service_header">
 
-		<org.koitharu.kotatsu.core.ui.widgets.SelectableTextView
-			android:id="@+id/textView_alt_titles"
+			<TextView
+				android:id="@+id/textView_title"
+				android:layout_width="0dp"
+				android:layout_height="wrap_content"
+				android:layout_weight="1"
+				android:textAppearance="?attr/textAppearanceTitleMedium"
+				android:textColor="?attr/colorOnSurface"
+				android:textStyle="bold"
+				tools:text="@tools:sample/lorem[7]" />
+
+			<com.google.android.material.button.MaterialButton
+				android:id="@+id/button_copy_title"
+				style="?attr/materialIconButtonStyle"
+				android:layout_width="28dp"
+				android:layout_height="28dp"
+				android:layout_marginStart="4dp"
+				android:alpha="0.78"
+				android:contentDescription="@string/tracker_copy_title"
+				android:insetLeft="0dp"
+				android:insetTop="0dp"
+				android:insetRight="0dp"
+				android:insetBottom="0dp"
+				android:minWidth="0dp"
+				android:minHeight="0dp"
+				android:padding="5dp"
+				app:icon="@drawable/ic_content_copy"
+				app:iconGravity="textStart"
+				app:iconPadding="0dp"
+				app:iconSize="16dp"
+				app:iconTint="?attr/colorOnSurface" />
+		</LinearLayout>
+
+		<com.google.android.material.chip.ChipGroup
+			android:id="@+id/chipGroup_alt_titles"
 			android:layout_width="0dp"
 			android:layout_height="wrap_content"
 			android:layout_marginStart="12dp"
-			android:layout_marginTop="4dp"
-			android:lineSpacingMultiplier="1.15"
-			android:textAppearance="?attr/textAppearanceBodySmall"
-			android:textColor="?attr/colorOnSurfaceVariant"
-			android:textIsSelectable="true"
+			android:layout_marginTop="6dp"
 			android:visibility="gone"
+			app:chipSpacingHorizontal="6dp"
+			app:chipSpacingVertical="4dp"
 			app:layout_constraintEnd_toEndOf="parent"
 			app:layout_constraintStart_toEndOf="@id/imageView_cover"
-			app:layout_constraintTop_toBottomOf="@id/textView_title"
-			tools:text="Alt Title 1 · Alt Title 2"
+			app:layout_constraintTop_toBottomOf="@id/row_title"
+			app:singleSelection="false"
 			tools:visibility="visible" />
 
 	</androidx.constraintlayout.widget.ConstraintLayout>

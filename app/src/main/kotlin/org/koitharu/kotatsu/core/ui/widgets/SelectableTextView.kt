@@ -168,6 +168,13 @@ class SelectableTextView @JvmOverloads constructor(
 		Selection.selectAll(spannableText)
 	}
 
+	fun clearSelection() {
+		(text as? Spannable)?.let { Selection.removeSelection(it) }
+		activeActionMode?.finish()
+		activeActionMode = null
+		clearFocus()
+	}
+
 	private inner class FloatingSelectionCallback : ActionMode.Callback2() {
 
 		override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
