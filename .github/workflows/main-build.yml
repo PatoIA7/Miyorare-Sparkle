@@ -173,7 +173,7 @@ jobs:
         KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
       run: |
         set -euo pipefail
-        ./gradlew assembleRelease --max-workers=2 --no-daemon --stacktrace \
+        ./gradlew assembleRelease --max-workers=4 --no-daemon --stacktrace \
           -PMIYORARE_ABI_ARM64_ONLY=true \
           -PRELEASE_STORE_FILE=../release.jks \
           -PRELEASE_STORE_PASSWORD="$KEYSTORE_PASSWORD" \
