@@ -1716,7 +1716,7 @@ internal fun ExpressiveBackdrop(
 			model = request,
 			imageLoader = imageLoader,
 			contentDescription = null,
-			alignment = if (material?.style == MangaDetailsVisualStyle.CINEMATIC) Alignment.TopCenter else Alignment.Center,
+			alignment = Alignment.Center,
 			contentScale = ContentScale.Crop,
 			colorFilter = artworkTint,
 			modifier = Modifier

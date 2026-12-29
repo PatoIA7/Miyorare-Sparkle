@@ -1666,7 +1666,7 @@
     <string name="details_recommendations_failed">Recommendations could not be loaded</string>
 
     <string name="manga_details_styles">Manga Details Style</string>
-    <string name="manga_details_styles_browse">Browse 11 styles</string>
+    <string name="manga_details_styles_browse">Browse 6 styles</string>
     <string name="manga_details_style_current_preview">Current preview</string>
     <string name="manga_details_styles_instruction">Choose a style to preview. Apply it when you’re ready.</string>
     <string name="manga_details_style_applied">Applied</string>
@@ -1684,14 +1684,9 @@
     <string name="manga_details_style_classic">Classic</string>
     <string name="manga_details_style_signature">Signature — Ambient Glass</string>
     <string name="manga_details_style_aurora">Aurora — Prism Glass</string>
-    <string name="manga_details_style_titanium">Titanium — Metallic Depth</string>
     <string name="manga_details_style_obsidian">Obsidian — Sculpted Surface</string>
-    <string name="manga_details_style_cinematic">Cinematic — Immersive Artwork</string>
     <string name="manga_details_style_manga_ink">Manga Ink — Japanese Editorial</string>
-    <string name="manga_details_style_nexus">Nexus — Cyber Interface</string>
     <string name="manga_details_style_royal">Royal — Luxury Edition</string>
-    <string name="manga_details_style_atelier">Atelier — Collector’s Edition</string>
-    <string name="manga_details_style_bloom">Bloom — Organic Expressive</string>
     <string name="manga_details_style_sample_favourite">Favourite</string>
     <string name="manga_details_style_classic_description">Original appearance</string>
     <string name="manga_details_style_sample_stats">32 chapters · 53 min</string>

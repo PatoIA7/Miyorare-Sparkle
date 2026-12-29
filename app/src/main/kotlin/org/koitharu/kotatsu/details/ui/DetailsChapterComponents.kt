@@ -1041,11 +1041,7 @@ internal fun InlineChapterHeader(
 	}
 	val toolbarAccent = accent
 	val manageSurface = LocalMangaDetailsMaterial.current?.takeIf {
-		when (it.style) {
-			MangaDetailsVisualStyle.AURORA, MangaDetailsVisualStyle.BLOOM,
-			MangaDetailsVisualStyle.CINEMATIC, MangaDetailsVisualStyle.NEXUS -> true
-			else -> false
-		}
+		it.style == MangaDetailsVisualStyle.AURORA
 	}
 	val manageBackground = if (manageSurface == null) Modifier else
 		Modifier.background(manageSurface.surface, RoundedCornerShape(8.dp))

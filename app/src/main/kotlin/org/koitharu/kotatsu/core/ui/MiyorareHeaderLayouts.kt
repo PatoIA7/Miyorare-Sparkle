@@ -1401,10 +1401,9 @@ class MiyorareDetailsHeaderAppBarLayout @JvmOverloads constructor(
 		val material = detailsMaterial ?: return
 		val density = resources.displayMetrics.density
 		val (roundness, orientation) = when (material.style) {
-			MangaDetailsVisualStyle.AURORA, MangaDetailsVisualStyle.BLOOM -> 22f to GradientDrawable.Orientation.TL_BR
-			MangaDetailsVisualStyle.MANGA_INK, MangaDetailsVisualStyle.NEXUS -> 8f to GradientDrawable.Orientation.LEFT_RIGHT
-			MangaDetailsVisualStyle.ROYAL, MangaDetailsVisualStyle.ATELIER -> 12f to GradientDrawable.Orientation.LEFT_RIGHT
-			MangaDetailsVisualStyle.TITANIUM -> 16f to GradientDrawable.Orientation.BL_TR
+			MangaDetailsVisualStyle.AURORA -> 22f to GradientDrawable.Orientation.TL_BR
+			MangaDetailsVisualStyle.MANGA_INK -> 8f to GradientDrawable.Orientation.LEFT_RIGHT
+			MangaDetailsVisualStyle.ROYAL -> 12f to GradientDrawable.Orientation.LEFT_RIGHT
 			else -> 18f to GradientDrawable.Orientation.TOP_BOTTOM
 		}
 		val glint = lerp(material.surface, material.decoration, if (material.dark) 0.17f else 0.20f)
