@@ -1,7 +1,5 @@
 package org.koitharu.kotatsu.discovery.ui
 
-import androidx.annotation.DrawableRes
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,9 +29,6 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
-import org.koitharu.kotatsu.readerjourney.domain.ReaderAchievementId
-import org.koitharu.kotatsu.readerjourney.domain.ReaderAchievementMetric
-import org.koitharu.kotatsu.readerjourney.domain.ReaderAchievementRarity
 import java.text.NumberFormat
 import java.util.Locale
 import java.util.concurrent.TimeUnit
@@ -101,44 +96,6 @@ internal fun formatColor(format: HomeReadingFormat, primary: Color, tertiary: Co
 	HomeReadingFormat.MANGA -> primary
 	HomeReadingFormat.NOVELS -> Color(0xFF4DD0E1)
 	HomeReadingFormat.DOUJINS -> tertiary
-}
-
-internal val ReaderAchievementId.descRes: Int
-	@StringRes get() = when (this) {
-		ReaderAchievementId.FIRST_CHAPTER -> R.string.reader_journey_achievement_first_chapter_desc
-		ReaderAchievementId.CHAPTERS_100 -> R.string.reader_journey_achievement_chapters_100_desc
-		ReaderAchievementId.CHAPTERS_1000 -> R.string.reader_journey_achievement_chapters_1000_desc
-		ReaderAchievementId.FIRST_NOVEL -> R.string.reader_journey_achievement_first_novel_desc
-		ReaderAchievementId.TITLES_10 -> R.string.reader_journey_achievement_titles_10_desc
-		ReaderAchievementId.TITLES_50 -> R.string.reader_journey_achievement_titles_50_desc
-		ReaderAchievementId.STREAK_7 -> R.string.reader_journey_achievement_streak_7_desc
-		ReaderAchievementId.STREAK_30 -> R.string.reader_journey_achievement_streak_30_desc
-		ReaderAchievementId.STREAK_100 -> R.string.reader_journey_achievement_streak_100_desc
-	}
-
-internal val ReaderAchievementId.xpReward: Int
-	get() = when (rarity) {
-		ReaderAchievementRarity.COMMON -> 50
-		ReaderAchievementRarity.UNCOMMON -> 100
-		ReaderAchievementRarity.RARE -> 250
-		ReaderAchievementRarity.EPIC -> 500
-		ReaderAchievementRarity.LEGENDARY -> 1_000
-	}
-
-@DrawableRes
-internal fun ReaderAchievementId.iconRes(): Int = when (metric) {
-	ReaderAchievementMetric.CHAPTERS -> R.drawable.ic_book_page
-	ReaderAchievementMetric.NOVEL_CHAPTERS -> R.drawable.ic_novel_book
-	ReaderAchievementMetric.TITLES -> R.drawable.ic_star_rate
-	ReaderAchievementMetric.LONGEST_STREAK -> R.drawable.ic_local_fire
-}
-
-@StringRes
-internal fun ReaderAchievementMetric.unitLabelRes(): Int = when (this) {
-	ReaderAchievementMetric.CHAPTERS -> R.string.home_hub_unit_chapters
-	ReaderAchievementMetric.NOVEL_CHAPTERS -> R.string.home_hub_unit_novel_chapters
-	ReaderAchievementMetric.TITLES -> R.string.home_hub_unit_titles
-	ReaderAchievementMetric.LONGEST_STREAK -> R.string.home_hub_unit_days
 }
 
 @Composable

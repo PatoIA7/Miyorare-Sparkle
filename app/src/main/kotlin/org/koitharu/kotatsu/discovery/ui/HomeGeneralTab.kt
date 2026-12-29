@@ -63,10 +63,8 @@ import coil3.request.crossfade
 import coil3.size.Size as CoilSize
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.parsers.model.Manga
-import org.koitharu.kotatsu.readerjourney.domain.ReaderAchievementProgress
 import org.koitharu.kotatsu.readerjourney.domain.ReaderProfileSettings
 import org.koitharu.kotatsu.stats.domain.ReadingStats
-import org.koitharu.kotatsu.stats.ui.titleRes as achievementTitleRes
 import kotlin.math.roundToInt
 
 @Composable
@@ -112,7 +110,6 @@ fun HomeGeneralTab(
 	imageLoader: ImageLoader,
 	bottomInset: Dp,
 	onOpenShowcase: () -> Unit,
-	onOpenAchievements: () -> Unit,
 	onOpenStatistics: () -> Unit,
 	onOpenCalendar: () -> Unit,
 	onMangaClick: (Manga) -> Unit,
@@ -159,14 +156,12 @@ fun HomeGeneralTab(
 			)
 		}
 
-		// 4) Annual Goal & Achievements Section
-		item(key = "annual_goal_achievements", contentType = "general_goal_achievements") {
-			AnnualGoalAndAchievementsCard(
+		// 4) Annual Reading Goal Section
+		item(key = "annual_goal", contentType = "general_goal") {
+			AnnualGoalCard(
 				completedCount = snapshot.annualCompletedCount,
 				goalTarget = profile.annualGoal,
-				achievements = stats.achievements,
 				onEditGoal = { showGoalDialog = true },
-				onOpenAchievements = onOpenAchievements,
 			)
 		}
 
@@ -632,12 +627,10 @@ private fun UpcomingReleasesCard(
 }
 
 @Composable
-private fun AnnualGoalAndAchievementsCard(
+private fun AnnualGoalCard(
 	completedCount: Int,
 	goalTarget: Int,
-	achievements: List<ReaderAchievementProgress>,
 	onEditGoal: () -> Unit,
-	onOpenAchievements: () -> Unit,
 ) {
 	val cs = MaterialTheme.colorScheme
 	val safeTarget = goalTarget.coerceAtLeast(1)
@@ -647,201 +640,88 @@ private fun AnnualGoalAndAchievementsCard(
 	val percent = remember(fraction) { (fraction * 100f).roundToInt() }
 	val remaining = remember(completedCount, safeTarget) { (safeTarget - completedCount).coerceAtLeast(0) }
 
-	val unlockedSorted = remember(achievements) {
-		achievements.filter { it.isUnlocked }.sortedByDescending { it.unlockedAt ?: 0L }
-	}
-	val recentThree = remember(unlockedSorted) { unlockedSorted.take(3) }
-	val extraUnlocked = remember(unlockedSorted, recentThree) {
-		(unlockedSorted.size - recentThree.size).coerceAtLeast(0)
-	}
-
+	// Editable Annual Reading Goal Card
 	Column(
-		modifier = Modifier.fillMaxWidth(),
-		verticalArrangement = Arrangement.spacedBy(12.dp),
+		modifier = Modifier
+			.fillMaxWidth()
+			.summaryCardSurface()
+			.clickable(onClick = onEditGoal)
+			.padding(16.dp),
+		verticalArrangement = Arrangement.spacedBy(10.dp),
 	) {
-		// Editable Annual Reading Goal Card
-		Column(
-			modifier = Modifier
-				.fillMaxWidth()
-				.summaryCardSurface()
-				.clickable(onClick = onEditGoal)
-				.padding(16.dp),
-			verticalArrangement = Arrangement.spacedBy(10.dp),
+		Row(
+			modifier = Modifier.fillMaxWidth(),
+			horizontalArrangement = Arrangement.SpaceBetween,
+			verticalAlignment = Alignment.CenterVertically,
 		) {
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				horizontalArrangement = Arrangement.SpaceBetween,
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-					Text(
-						text = stringResource(R.string.home_hub_annual_reading_goal),
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.Bold,
-						color = cs.onSurface,
-					)
-					Text(
-						text = stringResource(R.string.home_hub_annual_goal_subtitle),
-						style = MaterialTheme.typography.labelSmall,
-						color = cs.onSurfaceVariant,
-					)
-				}
-				Box(
-					modifier = Modifier
-						.size(34.dp)
-						.clip(CircleShape)
-						.background(cs.surfaceContainerHigh),
-					contentAlignment = Alignment.Center,
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_edit),
-						contentDescription = stringResource(R.string.home_hub_edit_goal_cd),
-						tint = cs.onSurface,
-						modifier = Modifier.size(16.dp),
-					)
-				}
-			}
-
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				horizontalArrangement = Arrangement.SpaceBetween,
-				verticalAlignment = Alignment.Bottom,
-			) {
+			Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
 				Text(
-					text = stringResource(R.string.home_hub_annual_goal_progress, completedCount, safeTarget),
-					style = MaterialTheme.typography.titleLarge,
-					fontWeight = FontWeight.Bold,
-					color = cs.onSurface,
-				)
-				Text(
-					text = "$percent%",
-					style = MaterialTheme.typography.titleMedium,
-					fontWeight = FontWeight.Bold,
-					color = cs.primary,
-				)
-			}
-
-			LinearProgressIndicator(
-				progress = { fraction },
-				modifier = Modifier
-					.fillMaxWidth()
-					.height(8.dp)
-					.clip(RoundedCornerShape(50)),
-				color = cs.primary,
-				trackColor = cs.onSurface.copy(alpha = 0.14f),
-				strokeCap = StrokeCap.Round,
-			)
-
-			Text(
-				text = if (remaining == 0) {
-					stringResource(R.string.home_hub_annual_goal_reached)
-				} else {
-					stringResource(R.string.home_hub_annual_goal_remaining, remaining)
-				},
-				style = MaterialTheme.typography.labelMedium,
-				color = cs.onSurfaceVariant,
-			)
-		}
-
-		// Recent Achievements Row
-		Column(
-			modifier = Modifier
-				.fillMaxWidth()
-				.summaryCardSurface()
-				.padding(16.dp),
-			verticalArrangement = Arrangement.spacedBy(12.dp),
-		) {
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				horizontalArrangement = Arrangement.SpaceBetween,
-				verticalAlignment = Alignment.CenterVertically,
-			) {
-				Text(
-					text = stringResource(R.string.home_hub_recent_achievements),
+					text = stringResource(R.string.home_hub_annual_reading_goal),
 					style = MaterialTheme.typography.titleMedium,
 					fontWeight = FontWeight.Bold,
 					color = cs.onSurface,
 				)
 				Text(
-					text = stringResource(R.string.home_hub_see_all),
-					style = MaterialTheme.typography.labelMedium,
-					fontWeight = FontWeight.SemiBold,
+					text = stringResource(R.string.home_hub_annual_goal_subtitle),
+					style = MaterialTheme.typography.labelSmall,
 					color = cs.onSurfaceVariant,
-					modifier = Modifier
-						.clip(RoundedCornerShape(50))
-						.clickable(onClick = onOpenAchievements)
-						.padding(horizontal = 8.dp, vertical = 4.dp),
 				)
 			}
-
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(10.dp),
+			Box(
+				modifier = Modifier
+					.size(34.dp)
+					.clip(CircleShape)
+					.background(cs.surfaceContainerHigh),
+				contentAlignment = Alignment.Center,
 			) {
-				if (recentThree.isEmpty()) {
-					Text(
-						text = stringResource(R.string.home_hub_recent_achievements_empty),
-						style = MaterialTheme.typography.bodySmall,
-						color = cs.onSurfaceVariant,
-						modifier = Modifier.weight(1f),
-					)
-				} else {
-					recentThree.forEach { badge ->
-						Column(
-							modifier = Modifier
-								.weight(1f)
-								.summaryInsetSurface(shape = RoundedCornerShape(14.dp))
-								.clickable(onClick = onOpenAchievements)
-								.padding(vertical = 10.dp, horizontal = 6.dp),
-							horizontalAlignment = Alignment.CenterHorizontally,
-							verticalArrangement = Arrangement.spacedBy(6.dp),
-						) {
-							Box(
-								modifier = Modifier
-									.size(36.dp)
-									.clip(CircleShape)
-									.background(cs.primaryContainer),
-								contentAlignment = Alignment.Center,
-							) {
-								Icon(
-									painter = painterResource(badge.id.iconRes()),
-									contentDescription = null,
-									tint = cs.onPrimaryContainer,
-									modifier = Modifier.size(18.dp),
-								)
-							}
-							Text(
-								text = stringResource(badge.id.achievementTitleRes),
-								style = MaterialTheme.typography.labelSmall,
-								fontWeight = FontWeight.SemiBold,
-								color = cs.onSurface,
-								maxLines = 1,
-								overflow = TextOverflow.Ellipsis,
-								textAlign = TextAlign.Center,
-							)
-						}
-					}
-				}
-
-				Box(
-					modifier = Modifier
-						.heightIn(min = 74.dp)
-						.clip(RoundedCornerShape(14.dp))
-						.background(cs.surfaceContainerHigh)
-						.clickable(onClick = onOpenAchievements)
-						.padding(horizontal = 14.dp),
-					contentAlignment = Alignment.Center,
-				) {
-					Text(
-						text = if (extraUnlocked > 0) "+$extraUnlocked" else stringResource(R.string.home_hub_all),
-						style = MaterialTheme.typography.labelLarge,
-						fontWeight = FontWeight.Bold,
-						color = cs.onSurface,
-					)
-				}
+				Icon(
+					painter = painterResource(R.drawable.ic_edit),
+					contentDescription = stringResource(R.string.home_hub_edit_goal_cd),
+					tint = cs.onSurface,
+					modifier = Modifier.size(16.dp),
+				)
 			}
 		}
+
+		Row(
+			modifier = Modifier.fillMaxWidth(),
+			horizontalArrangement = Arrangement.SpaceBetween,
+			verticalAlignment = Alignment.Bottom,
+		) {
+			Text(
+				text = stringResource(R.string.home_hub_annual_goal_progress, completedCount, safeTarget),
+				style = MaterialTheme.typography.titleLarge,
+				fontWeight = FontWeight.Bold,
+				color = cs.onSurface,
+			)
+			Text(
+				text = "$percent%",
+				style = MaterialTheme.typography.titleMedium,
+				fontWeight = FontWeight.Bold,
+				color = cs.primary,
+			)
+		}
+
+		LinearProgressIndicator(
+			progress = { fraction },
+			modifier = Modifier
+				.fillMaxWidth()
+				.height(8.dp)
+				.clip(RoundedCornerShape(50)),
+			color = cs.primary,
+			trackColor = cs.onSurface.copy(alpha = 0.14f),
+			strokeCap = StrokeCap.Round,
+		)
+
+		Text(
+			text = if (remaining == 0) {
+				stringResource(R.string.home_hub_annual_goal_reached)
+			} else {
+				stringResource(R.string.home_hub_annual_goal_remaining, remaining)
+			},
+			style = MaterialTheme.typography.labelMedium,
+			color = cs.onSurfaceVariant,
+		)
 	}
 }
 

@@ -36,7 +36,6 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -60,7 +59,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
@@ -103,9 +101,7 @@ import org.koitharu.kotatsu.list.domain.ListSortOrder
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.readerjourney.domain.ReaderAchievementId
 import org.koitharu.kotatsu.readerjourney.domain.ReaderJourneyCosmeticLoadout
-import org.koitharu.kotatsu.readerjourney.domain.ReaderJourneyRules
 import org.koitharu.kotatsu.readerjourney.domain.ReaderProfileSettings
-import org.koitharu.kotatsu.readerjourney.ui.titleRes as rankTitleRes
 import org.koitharu.kotatsu.stats.domain.ReadingStats
 import org.koitharu.kotatsu.stats.domain.StatsContentScope
 import org.koitharu.kotatsu.stats.domain.StatsMatureMode
@@ -123,7 +119,6 @@ private enum class HomeSummaryTab(@androidx.annotation.StringRes val labelRes: I
 	GENERAL(R.string.home_hub_tab_general),
 	STATISTICS(R.string.home_hub_tab_statistics),
 	SHOWCASE(R.string.home_hub_tab_showcase),
-	ACHIEVEMENTS(R.string.home_hub_tab_achievements),
 }
 
 @Composable
@@ -330,7 +325,6 @@ fun HomeHubScreen(
 									imageLoader = imageLoader,
 									bottomInset = bottomInset,
 									onOpenShowcase = { summaryTab = HomeSummaryTab.SHOWCASE },
-									onOpenAchievements = { summaryTab = HomeSummaryTab.ACHIEVEMENTS },
 									onOpenStatistics = { summaryTab = HomeSummaryTab.STATISTICS },
 									onOpenCalendar = { showCalendarSheet = true },
 									onMangaClick = onMangaClick,
@@ -358,13 +352,6 @@ fun HomeHubScreen(
 									onSetPodiumSlot = onSetShowcasePodiumSlot,
 									onResetPodium = onResetShowcasePodium,
 									modifier = Modifier.fillMaxSize(),
-								)
-							}
-
-							HomeSummaryTab.ACHIEVEMENTS -> {
-								HomeAchievementsTab(
-									stats = stats,
-									bottomInset = bottomInset,
 								)
 							}
 						}
@@ -470,13 +457,11 @@ private fun ProfileHubHeader(
 	val context = LocalContext.current
 	val density = LocalDensity.current
 	val cs = MaterialTheme.colorScheme
-	val progress = remember(stats.lifetimeXp) { ReaderJourneyRules.progress(stats.lifetimeXp) }
 	val selectedTitle = remember(profile.selectedTitle, stats.achievements) {
 		profile.selectedTitle
 			?.takeIf { selected -> stats.achievements.any { it.id == selected && it.isUnlocked } }
 	}
 	val titleText = selectedTitle?.let { stringResource(it.achievementTitleRes) }
-		?: stringResource(progress.rank.rankTitleRes)
 	val displayName = profile.displayName.ifBlank { stringResource(R.string.home_hub_default_reader_name) }
 	val streakDays = stats.currentStreak
 
@@ -613,11 +598,11 @@ private fun ProfileHubHeader(
 			}
 		}
 
-		// Name, Title pill, Streak badge, Level + XP progress bar
+		// Name, Streak badge, and optional profile title pill
 		Column(
 			modifier = Modifier
 				.fillMaxWidth()
-				.padding(horizontal = 16.dp, vertical = 8.dp),
+				.padding(horizontal = 16.dp, vertical = 10.dp),
 			verticalArrangement = Arrangement.spacedBy(8.dp),
 		) {
 			Row(
@@ -658,12 +643,8 @@ private fun ProfileHubHeader(
 				}
 			}
 
-			// Active Reader Title pill + XP summary aligned side-by-side without clipping
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(10.dp),
-			) {
+			// Optional Active Reader Title pill
+			if (titleText != null) {
 				Text(
 					text = titleText,
 					style = MaterialTheme.typography.labelMedium,
@@ -677,44 +658,6 @@ private fun ProfileHubHeader(
 							accent = cs.primary,
 						)
 						.padding(horizontal = 10.dp, vertical = 5.dp),
-				)
-				Spacer(modifier = Modifier.weight(1f))
-				val xpLabel = progress.xpForNextLevel?.let { next ->
-					"${progress.xpIntoLevel} / $next XP"
-				} ?: "${progress.lifetimeXp} XP"
-				Text(
-					text = xpLabel,
-					style = MaterialTheme.typography.labelMedium,
-					color = cs.onSurfaceVariant,
-					maxLines = 1,
-					modifier = Modifier.padding(vertical = 2.dp),
-				)
-			}
-
-			// Level + XP progress bar
-			Column(
-				modifier = Modifier
-					.fillMaxWidth()
-					.padding(bottom = 4.dp),
-				verticalArrangement = Arrangement.spacedBy(5.dp),
-			) {
-				Text(
-					text = stringResource(R.string.home_hub_level_format, progress.level),
-					style = MaterialTheme.typography.labelMedium,
-					fontWeight = FontWeight.Bold,
-					color = cs.onSurface,
-					maxLines = 1,
-					modifier = Modifier.padding(horizontal = 2.dp),
-				)
-				LinearProgressIndicator(
-					progress = { progress.levelFraction },
-					modifier = Modifier
-						.fillMaxWidth()
-						.height(6.dp)
-						.clip(RoundedCornerShape(50)),
-					color = cs.primary,
-					trackColor = cs.surfaceContainerHighest.copy(alpha = 0.65f),
-					strokeCap = StrokeCap.Round,
 				)
 			}
 		}

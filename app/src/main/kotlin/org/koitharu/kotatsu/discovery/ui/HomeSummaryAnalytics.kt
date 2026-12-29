@@ -12,12 +12,6 @@ enum class HomeSummaryTimeframe(@StringRes val labelRes: Int) {
 	ALL_TIME(R.string.home_hub_timeframe_all),
 }
 
-enum class HomeAchievementFilter(@StringRes val labelRes: Int) {
-	ALL(R.string.home_hub_all),
-	UNLOCKED(R.string.home_hub_filter_unlocked),
-	LOCKED(R.string.home_hub_filter_locked),
-}
-
 enum class HomeReadingFormat(@StringRes val labelRes: Int) {
 	MANGA(R.string.home_hub_format_manga),
 	NOVELS(R.string.home_hub_format_novels),
