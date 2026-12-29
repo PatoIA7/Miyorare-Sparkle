@@ -114,10 +114,13 @@ import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
 import org.koitharu.kotatsu.details.ui.resolveChapterPersonalKey
 import org.koitharu.kotatsu.details.ui.shouldApplyDetailsPilotGlass
+import org.koitharu.kotatsu.core.ui.model.MangaOverride
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroup
 import org.koitharu.kotatsu.favourites.groups.tracking.LibraryGroupTracking
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.model.MangaTag
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 
 private data class AggregatedGroupTag(
 	val normalizedKey: String,
@@ -169,6 +172,7 @@ fun LibraryGroupDetailsScreen(
 	onRestoreExcludedChapters: () -> Unit,
 	onSetChapterSubtitle: (Long, Long, String?) -> Unit,
 	onSetMemberSubtitle: (Long, String?) -> Unit,
+	onAuthorClick: (String) -> Unit = {},
 	onTagClick: (MangaTag) -> Unit,
 	onDeleteGroup: () -> Unit,
 ) {
@@ -203,6 +207,7 @@ fun LibraryGroupDetailsScreen(
 			onRestoreExcludedChapters = onRestoreExcludedChapters,
 			onSetChapterSubtitle = onSetChapterSubtitle,
 			onSetMemberSubtitle = onSetMemberSubtitle,
+			onAuthorClick = onAuthorClick,
 			onTagClick = onTagClick,
 			onDeleteGroup = onDeleteGroup,
 		)
@@ -263,6 +268,7 @@ private fun GroupExpressiveContent(
 	onRestoreExcludedChapters: () -> Unit,
 	onSetChapterSubtitle: (Long, Long, String?) -> Unit,
 	onSetMemberSubtitle: (Long, String?) -> Unit,
+	onAuthorClick: (String) -> Unit,
 	onTagClick: (MangaTag) -> Unit,
 	onDeleteGroup: () -> Unit,
 ) {
@@ -459,12 +465,43 @@ private fun GroupExpressiveContent(
 	}
 	val heroDetails = remember<MangaDetails?>(heroManga, group) {
 		heroManga?.let {
+			val authorOverride = group.author?.takeIf { a -> a.isNotBlank() }
+			val artistOverride = group.artist?.takeIf { a -> a.isNotBlank() }
 			MangaDetails(
 				manga = it,
 				localManga = null,
-				override = null,
+				override = if (authorOverride != null || artistOverride != null) {
+					MangaOverride(
+						coverUrl = null,
+						title = null,
+						contentRating = null,
+						author = authorOverride,
+						artist = artistOverride,
+						description = null,
+					)
+				} else {
+					null
+				},
 				description = group.description,
 				isLoaded = true,
+			)
+		}
+	}
+	val heroScrobblings = remember(state.tracking, smartCoverUrl, group.id) {
+		state.tracking.map { item ->
+			ScrobblingInfo(
+				scrobbler = item.service,
+				mangaId = group.id,
+				targetId = item.targetId,
+				status = parseScrobblingStatus(item.status),
+				chapter = item.progress,
+				totalChapters = 0,
+				comment = item.comment,
+				rating = item.rating,
+				title = item.targetTitle,
+				coverUrl = smartCoverUrl.orEmpty(),
+				description = null,
+				externalUrl = item.targetUrl.orEmpty(),
 			)
 		}
 	}
@@ -525,18 +562,18 @@ private fun GroupExpressiveContent(
 		)
 	}
 
-	val dummyActions = remember(group.id) {
+	val dummyActions = remember(group.id, onManageTracking, onAuthorClick) {
 		DetailsExpressiveActions(
 			onCoverClick = { showCoverPickerDialog = true },
 			onTitleClick = {},
-			onSourceClick = {},
+			onSourceClick = { showSources = true },
 			onLocalClick = {},
 			onFavoriteClick = {},
 			onFavoriteLongClick = {},
-			onAuthorClick = {},
+			onAuthorClick = onAuthorClick,
 			onTagClick = { _: MangaTag -> },
-			onScrobblingMore = {},
-			onScrobblingCardClick = {},
+			onScrobblingMore = onManageTracking,
+			onScrobblingCardClick = { onManageTracking() },
 			onRelatedMore = {},
 			onRelatedClick = {},
 			onRelatedMangaClick = {},
@@ -626,9 +663,11 @@ private fun GroupExpressiveContent(
 								state.members.size,
 								state.members.size,
 							),
+							scrobblings = heroScrobblings,
 							accent = accentColor,
 							imageLoader = imageLoader,
 							coverUrl = smartCoverUrl,
+							hazeState = hazeState,
 							actions = dummyActions,
 						)
 					}
@@ -1915,4 +1954,9 @@ private fun SourceEntriesSheet(
 			}
 		}
 	}
+}
+
+private fun parseScrobblingStatus(raw: String?): ScrobblingStatus? {
+	val normalized = raw?.trim()?.uppercase(Locale.ROOT) ?: return null
+	return ScrobblingStatus.entries.firstOrNull { it.name == normalized }
 }

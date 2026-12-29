@@ -47,7 +47,9 @@ import org.koitharu.kotatsu.core.ui.dialog.setChoiceHeading
 import org.koitharu.kotatsu.core.util.ext.tryLaunch
 import org.koitharu.kotatsu.databinding.FragmentLibraryGroupDetailsBinding
 import org.koitharu.kotatsu.details.ui.ChapterPersonalEditor
+import org.koitharu.kotatsu.details.ui.DetailsTextActionKind
 import org.koitharu.kotatsu.details.ui.model.ChapterListItem
+import org.koitharu.kotatsu.details.ui.showDetailsTextActions
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.reader.ui.ReaderState
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
@@ -148,6 +150,16 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 						onRestoreExcludedChapters = viewModel::restoreExcludedChapters,
 						onSetChapterSubtitle = viewModel::setChapterSubtitle,
 						onSetMemberSubtitle = viewModel::setMemberSubtitle,
+						onAuthorClick = { author ->
+							val template = state.members.firstOrNull()?.manga ?: return@LibraryGroupDetailsScreen
+							showDetailsTextActions(
+								context = requireContext(),
+								router = router,
+								manga = template,
+								text = author,
+								kind = DetailsTextActionKind.AUTHOR,
+							)
+						},
 						onTagClick = { tag -> router.showTagDialog(tag) },
 						onDeleteGroup = ::confirmDeleteGroup,
 					)

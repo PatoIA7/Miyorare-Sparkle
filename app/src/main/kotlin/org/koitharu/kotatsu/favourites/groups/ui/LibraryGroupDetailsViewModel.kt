@@ -134,6 +134,11 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 		mangaDataRepository.observeOverridesTrigger(emitInitialState = false)
 			.onEach { refreshOverrides() }
 			.launchIn(viewModelScope)
+		trackingRepository.observe(groupId)
+			.onEach { tracking ->
+				_state.update { current -> current.copy(tracking = tracking) }
+			}
+			.launchIn(viewModelScope)
 	}
 
 	/** Refresh only saved progress when returning from Reader; do not reload all member chapters. */
