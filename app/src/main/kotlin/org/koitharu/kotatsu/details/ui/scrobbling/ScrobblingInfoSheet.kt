@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.details.ui.scrobbling
 
 import android.content.DialogInterface
+import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.os.Bundle
 import android.text.InputType
@@ -247,11 +248,19 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 		private var draftStatus: ScrobblingStatus? = null
 		private var draftChapter: Int = 0
 		private var isBinding = false
+		private var isDescriptionExpanded = false
 		private var menu: PopupMenu? = null
 
 		init {
 			buildStatusChips()
+			binding.textViewTitle.disableMagnifier = true
+			binding.textViewAltTitles.disableMagnifier = true
+			binding.textViewDescription.disableMagnifier = true
 			binding.textViewDescription.movementMethod = LinkMovementMethodCompat.getInstance()
+			binding.textViewDescription.setOnClickListener {
+				isDescriptionExpanded = !isDescriptionExpanded
+				binding.textViewDescription.maxLines = if (isDescriptionExpanded) Int.MAX_VALUE else DESCRIPTION_COLLAPSED_LINES
+			}
 			binding.ratingBar.onRatingChangeListener = { stars ->
 				if (!isBinding) {
 					draftRatingStars = stars
@@ -411,7 +420,14 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 		}
 
 		private fun buildStatusChips() {
-			val inflater = LayoutInflater.from(binding.chipGroupStatus.context)
+			val context = binding.chipGroupStatus.context
+			val inflater = LayoutInflater.from(context)
+			val onSurface = context.getThemeColor(materialR.attr.colorOnSurface)
+			val onSecondaryContainer = context.getThemeColor(materialR.attr.colorOnSecondaryContainer)
+			val chipTextTint = ColorStateList(
+				arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+				intArrayOf(onSecondaryContainer, onSurface),
+			)
 			for (status in ScrobblingStatus.entries) {
 				val chip = inflater.inflate(
 					R.layout.chip_scrobbling_status,
@@ -422,6 +438,8 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 				chip.tag = status
 				chip.setText(status.labelResId)
 				chip.setChipIconResource(status.iconResId)
+				chip.setTextColor(chipTextTint)
+				chip.chipIconTint = chipTextTint
 				binding.chipGroupStatus.addView(chip)
 			}
 			binding.chipGroupStatus.setOnCheckedStateChangeListener { _, checkedIds ->
@@ -432,10 +450,19 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 		}
 
 		private fun updateChapterDisplay() {
+			val context = binding.root.context
 			val total = boundInfo?.totalChapters ?: 0
+			val onSurface = context.getThemeColor(materialR.attr.colorOnSurface)
+			val iconTint = ColorStateList.valueOf(onSurface)
 			binding.textViewChapterProgress.text = formatChapterProgress(draftChapter, total)
-			binding.buttonChapterMinus.isEnabled = draftChapter > 0
-			binding.buttonChapterPlus.isEnabled = total <= 0 || draftChapter < total
+			val canDecrement = draftChapter > 0
+			val canIncrement = total <= 0 || draftChapter < total
+			binding.buttonChapterMinus.isEnabled = canDecrement
+			binding.buttonChapterMinus.iconTint = iconTint
+			binding.buttonChapterMinus.alpha = if (canDecrement) 1f else 0.38f
+			binding.buttonChapterPlus.isEnabled = canIncrement
+			binding.buttonChapterPlus.iconTint = iconTint
+			binding.buttonChapterPlus.alpha = if (canIncrement) 1f else 0.38f
 		}
 
 		private fun hasChanges(info: ScrobblingInfo): Boolean {
@@ -446,10 +473,27 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 		}
 
 		private fun updateSaveButtonState() {
+			val context = binding.root.context
 			val info = boundInfo ?: return
 			val dirty = hasChanges(info)
 			binding.buttonSave.isEnabled = dirty
-			binding.buttonSave.alpha = if (dirty) 1f else 0.55f
+			if (dirty) {
+				binding.buttonSave.backgroundTintList = ColorStateList.valueOf(
+					context.getThemeColor(androidx.appcompat.R.attr.colorPrimary),
+				)
+				binding.buttonSave.setTextColor(
+					context.getThemeColor(materialR.attr.colorOnPrimary),
+				)
+				binding.buttonSave.alpha = 1f
+			} else {
+				binding.buttonSave.backgroundTintList = ColorStateList.valueOf(
+					context.getThemeColor(materialR.attr.colorSecondaryContainer),
+				)
+				binding.buttonSave.setTextColor(
+					context.getThemeColor(materialR.attr.colorOnSecondaryContainer),
+				)
+				binding.buttonSave.alpha = 0.78f
+			}
 		}
 
 		private fun onMenuItemClick(itemId: Int): Boolean {
@@ -477,5 +521,9 @@ class ScrobblingInfoSheet : BaseAdaptiveSheet<SheetScrobblingBinding>() {
 			}
 			return true
 		}
+	}
+
+	private companion object {
+		const val DESCRIPTION_COLLAPSED_LINES = 3
 	}
 }
