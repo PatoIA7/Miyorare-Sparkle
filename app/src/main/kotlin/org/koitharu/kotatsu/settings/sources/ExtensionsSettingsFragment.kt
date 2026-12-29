@@ -93,13 +93,6 @@ class ExtensionsSettingsFragment : BaseComposeSettingsFragment(R.string.settings
 					onChooseInstallerMethod = ::showInstallerMethodDialog,
 					onOpenCatalog = { router.openSourcesCatalog(isExternalOnly = true) },
 					onOpenStores = router::openExtensionStores,
-					onOpenMiyorareSourcePacks = {
-						(requireActivity() as SettingsActivity).openFragment(
-							MiyorareSourcePacksSettingsFragment::class.java,
-							args = null,
-							isFromRoot = false,
-						)
-					},
 					onOpenKotatsuParsers = {
 						(requireActivity() as SettingsActivity).openFragment(
 							KotatsuParsersSettingsFragment::class.java,
@@ -238,7 +231,6 @@ private fun ExtensionsScreen(
 	onChooseInstallerMethod: () -> Unit,
 	onOpenCatalog: () -> Unit,
 	onOpenStores: () -> Unit,
-	onOpenMiyorareSourcePacks: () -> Unit,
 	onOpenKotatsuParsers: () -> Unit,
 	onOpenTsukiPlugins: () -> Unit,
 	onOpenBrokenSourcesMigration: () -> Unit,
@@ -299,15 +291,6 @@ private fun ExtensionsScreen(
 				title = stringResource(R.string.sources_section_library).uppercase(),
 				connectedModernRows = true,
 			) {
-				item { pos ->
-					NavigationSettingsItem(
-						title = stringResource(R.string.miyorare_source_packs_manage),
-						subtitle = stringResource(R.string.miyorare_source_packs_manage_summary),
-						icon = R.drawable.ic_stacks,
-						shape = pos.shape,
-						onClick = onOpenMiyorareSourcePacks,
-					)
-				}
 				item { pos ->
 					NavigationSettingsItem(
 						title = stringResource(R.string.manage_extensions),

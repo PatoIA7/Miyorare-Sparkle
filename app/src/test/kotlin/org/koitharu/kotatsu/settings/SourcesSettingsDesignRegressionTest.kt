@@ -30,7 +30,7 @@ class SourcesSettingsDesignRegressionTest {
     fun `all original actions and installer-dependent update behavior remain wired`() {
         val screen = source("kotlin/org/koitharu/kotatsu/settings/sources/ExtensionsSettingsFragment.kt")
         listOf(
-            "onOpenMiyorareSourcePacks", "onOpenCatalog", "onOpenStores",
+            "onOpenCatalog", "onOpenStores",
             "onOpenKotatsuParsers", "onOpenTsukiPlugins", "onOpenBrokenSourcesMigration",
             "onChooseInstallerMethod",
         ).forEach { action -> assertTrue(screen.contains("onClick = $action")) }

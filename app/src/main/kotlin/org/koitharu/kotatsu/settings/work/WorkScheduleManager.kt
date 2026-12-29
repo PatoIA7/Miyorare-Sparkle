@@ -17,7 +17,6 @@ import org.koitharu.kotatsu.suggestions.ui.SuggestionsWorker
 import org.koitharu.kotatsu.sync.data.SyncSettings
 import org.koitharu.kotatsu.sync.work.SyncWorker
 import org.koitharu.kotatsu.tracker.work.TrackWorker
-import org.koitharu.kotatsu.tsuki.MiyorareSourcePackUpdateWorker
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -31,7 +30,6 @@ class WorkScheduleManager @Inject constructor(
 	private val backupScheduler: PeriodicalBackupWorker.Scheduler,
 	private val syncScheduler: SyncWorker.Scheduler,
 	private val extensionUpdateScheduler: ExtensionUpdateWorker.Scheduler,
-	private val sourcePackUpdateScheduler: MiyorareSourcePackUpdateWorker.Scheduler,
 	private val kotatsuRuntimeUpdateScheduler: KotatsuRuntimeUpdateWorker.Scheduler,
 	private val kotatsuRuntimePreferences: KotatsuRuntimePreferences,
 	@ApplicationContext private val context: Context,
@@ -76,16 +74,6 @@ class WorkScheduleManager @Inject constructor(
 						extensionUpdateScheduler.startNow()
 					}
 				}
-
-				// Official Source Packs are internal JARs and do not depend on Package Installer or
-				// Shizuku. They follow the user's existing extension auto-update/notification policy.
-				val sourcePackEnabled = isSourcePackUpdateWorkerNeeded()
-				updateWorker(sourcePackUpdateScheduler, sourcePackEnabled, force = false)
-				if (sourcePackEnabled) {
-					processLifecycleScope.launch(Dispatchers.Default) {
-						sourcePackUpdateScheduler.startNow()
-					}
-				}
 			}
 		}
 	}
@@ -124,12 +112,6 @@ class WorkScheduleManager @Inject constructor(
 				extensionUpdateScheduler.startNow()
 			}
 
-			val sourcePackUpdatesEnabled = isSourcePackUpdateWorkerNeeded()
-			updateWorkerImpl(sourcePackUpdateScheduler, sourcePackUpdatesEnabled, force = false)
-			if (sourcePackUpdatesEnabled) {
-				sourcePackUpdateScheduler.startNow()
-			}
-
 			val runtimeUpdatesEnabled = kotatsuRuntimePreferences.isAutoUpdateEnabled
 			updateWorkerImpl(kotatsuRuntimeUpdateScheduler, runtimeUpdatesEnabled, force = false)
 			if (runtimeUpdatesEnabled) {
@@ -150,11 +132,6 @@ class WorkScheduleManager @Inject constructor(
 			(settings.isAutoUpdateExtensionsEnabled && settings.isShizukuInstallerEnabled) ||
 			settings.isExtensionUpdateNotificationsEnabled ||
 			LnPluginManager.hasInstalledPlugins(context)
-
-	// Official Miyorare Source Packs are installed into app-private storage, so they can safely use
-	// the same user policy without requiring Shizuku or Android Package Installer confirmation.
-	private fun isSourcePackUpdateWorkerNeeded(): Boolean =
-		settings.isAutoUpdateExtensionsEnabled || settings.isExtensionUpdateNotificationsEnabled
 
 	private fun updateWorker(scheduler: PeriodicWorkScheduler, isEnabled: Boolean, force: Boolean) {
 		processLifecycleScope.launch(Dispatchers.Default) {

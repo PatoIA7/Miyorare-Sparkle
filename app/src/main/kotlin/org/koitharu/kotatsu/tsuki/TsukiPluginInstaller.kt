@@ -49,21 +49,8 @@ class TsukiPluginInstaller @Inject constructor(
 		val sha256: String?,
 	)
 
-	private data class MiyorarePackRelease(
-		val tag: String,
-		val repository: String,
-		val releases: List<RemoteRelease>,
-		val compatibilitySnapshotId: String? = null,
-		val compatibilityFarmCommit: String? = null,
-	)
-
-	private data class PreviousPlugin(
-		val descriptor: TsukiPluginDescriptor,
-		val jar: File,
-	)
-
 	fun isStageAvailable(provider: TsukiPluginProvider): Boolean = when (provider) {
-		TsukiPluginProvider.MIYORARE,
+		TsukiPluginProvider.MIYORARE -> false
 		TsukiPluginProvider.UMA,
 		TsukiPluginProvider.GEKKOUSHI,
 		TsukiPluginProvider.CUSTOM,
@@ -72,95 +59,30 @@ class TsukiPluginInstaller @Inject constructor(
 
 	suspend fun latestRelease(provider: TsukiPluginProvider): RemoteRelease = withContext(Dispatchers.IO) {
 		require(provider != TsukiPluginProvider.MIYORARE) {
-			"Miyorare has multiple official packs; select a plugin id"
+			"Miyorare Source Packs have been removed"
 		}
 		val config = requireNotNull(knownProvider(provider)) { "No official repository for $provider" }
 		requireStageAvailable(config)
 		fetchLatestRelease(config)
 	}
 
-	fun officialMiyorarePacks(): List<MiyorareOfficialSourcePack> = MiyorareOfficialSourcePacks.packs
-
-	/** Representative release for callers that only need version/availability information. */
-	suspend fun latestMiyorareRelease(pluginId: String): RemoteRelease = withContext(Dispatchers.IO) {
-		val pack = requireNotNull(MiyorareOfficialSourcePacks.find(pluginId)) {
-			"Unknown official Miyorare source pack: $pluginId"
-		}
-		fetchLatestMiyorarePackRelease(pack).releases.first()
-	}
-
-	/** Official Miyorare shards are updated only through their logical ID/EN pack button. */
 	fun supportsRemoteUpdate(plugin: TsukiPluginDescriptor): Boolean =
 		plugin.provider != TsukiPluginProvider.MIYORARE &&
 			isStageAvailable(plugin.provider) && configForPlugin(plugin) != null
 
 	suspend fun checkForUpdate(plugin: TsukiPluginDescriptor): RemoteRelease? = withContext(Dispatchers.IO) {
 		if (!isStageAvailable(plugin.provider)) return@withContext null
-		if (plugin.provider == TsukiPluginProvider.MIYORARE) {
-			val pack = MiyorareOfficialSourcePacks.findByInstalledPluginId(plugin.pluginId) ?: return@withContext null
-			val latest = runCatching { fetchLatestMiyorarePackRelease(pack) }.getOrNull() ?: return@withContext null
-			if (miyorareReleaseIsOlderThanInstalled(pack, latest)) return@withContext null
-			return@withContext latest.releases.first().takeUnless { miyorarePackIsCurrent(pack, latest) }
-		}
 		val config = configForPlugin(plugin) ?: return@withContext null
 		val latest = fetchLatestRelease(config)
 		latest.takeUnless { release -> releaseMatches(plugin, release) }
 	}
 
-	/** True when the logical official pack is missing or any required shard differs from latest. */
-	suspend fun hasMiyorarePackUpdate(pluginId: String): Boolean = withContext(Dispatchers.IO) {
-		val pack = requireNotNull(MiyorareOfficialSourcePacks.find(pluginId)) {
-			"Unknown official Miyorare source pack: $pluginId"
-		}
-		val latest = runCatching { fetchLatestMiyorarePackRelease(pack) }.getOrNull() ?: return@withContext false
-		!miyorareReleaseIsOlderThanInstalled(pack, latest) && !miyorarePackIsCurrent(pack, latest)
-	}
-
-	/**
-	 * One-tap first-party install/update path. The release list is fetched exactly once; an already
-	 * current pack returns null without downloading JARs. If no compatible sealed release exists,
-	 * an already installed last-known-good pack is left untouched.
-	 */
-	suspend fun installOrUpdateMiyorare(pluginId: String): TsukiPluginDescriptor? = withContext(Dispatchers.IO) {
-		val pack = requireNotNull(MiyorareOfficialSourcePacks.find(pluginId)) {
-			"Unknown official Miyorare source pack: $pluginId"
-		}
-		val release = try {
-			fetchLatestMiyorarePackRelease(pack)
-		} catch (error: Exception) {
-			if (isMiyorarePackInstalled(pack)) return@withContext null
-			throw error
-		}
-		if (miyorareReleaseIsOlderThanInstalled(pack, release) || miyorarePackIsCurrent(pack, release)) {
-			return@withContext null
-		}
-		requireMiyorareNotDowngrade(pack, release)
-		val installed = installMiyorarePack(pack, release)
-		installed.firstOrNull { it.pluginId == pack.pluginId } ?: installed.first()
-	}
-
 	suspend fun installLatest(provider: TsukiPluginProvider): TsukiPluginDescriptor = withContext(Dispatchers.IO) {
 		require(provider != TsukiPluginProvider.MIYORARE) {
-			"Miyorare has multiple official packs; select a plugin id"
+			"Miyorare Source Packs have been removed"
 		}
 		val config = requireNotNull(knownProvider(provider)) { "No official repository for $provider" }
 		installFromConfig(config)
-	}
-
-	/**
-	 * Installs one logical Miyorare pack from independent UMA + Gekkoushi JARs. Already-installed
-	 * legacy one-JAR packs are upgraded in place because the UMA shard keeps the logical plugin id.
-	 * All new shard bytes are downloaded and validated before the first installed plugin is replaced. If a later
-	 * shard commit fails, every already-replaced shard is rolled back to its previous JAR/state.
-	 */
-	suspend fun installLatestMiyorare(pluginId: String): TsukiPluginDescriptor = withContext(Dispatchers.IO) {
-		val pack = requireNotNull(MiyorareOfficialSourcePacks.find(pluginId)) {
-			"Unknown official Miyorare source pack: $pluginId"
-		}
-		val release = fetchLatestMiyorarePackRelease(pack)
-		requireMiyorareNotDowngrade(pack, release)
-		val installed = installMiyorarePack(pack, release)
-		installed.firstOrNull { it.pluginId == pack.pluginId } ?: installed.first()
 	}
 
 	/** Install the single JAR asset from a public GitHub repository's latest release. */
@@ -170,16 +92,6 @@ class TsukiPluginInstaller @Inject constructor(
 
 	/** Manual update/reinstall using the exact remote origin already persisted for this plugin. */
 	suspend fun installLatest(plugin: TsukiPluginDescriptor): TsukiPluginDescriptor = withContext(Dispatchers.IO) {
-		if (plugin.provider == TsukiPluginProvider.MIYORARE) {
-			val pack = requireNotNull(MiyorareOfficialSourcePacks.findByInstalledPluginId(plugin.pluginId)) {
-				"Unknown official Miyorare source pack: ${plugin.pluginId}"
-			}
-			val release = fetchLatestMiyorarePackRelease(pack)
-			requireMiyorareNotDowngrade(pack, release)
-			return@withContext installMiyorarePack(pack, release)
-				.firstOrNull { it.pluginId == plugin.pluginId }
-				?: error("Updated Miyorare pack did not contain ${plugin.pluginId}")
-		}
 		val config = requireNotNull(configForPlugin(plugin)) { "Plugin has no supported remote repository" }
 		installFromConfig(config)
 	}
@@ -217,135 +129,6 @@ class TsukiPluginInstaller @Inject constructor(
 			return installDownloadedRelease(config, release, temp)
 		} finally {
 			temp.delete()
-		}
-	}
-
-	@WorkerThread
-	private fun installMiyorarePack(
-		pack: MiyorareOfficialSourcePack,
-		release: MiyorarePackRelease,
-	): List<TsukiPluginDescriptor> {
-		require(release.releases.size == pack.shards.size) { "Official Miyorare shard release is incomplete" }
-		val configs = pack.shards.map { shard -> miyorareShardConfig(pack, shard, release.repository) }
-		val staged = configs.map { config ->
-			File.createTempFile("tsuki-${config.pluginId}-stage-", ".jar", context.cacheDir)
-		}
-		val snapshots = LinkedHashMap<String, PreviousPlugin?>()
-		val installedNow = ArrayList<String>(configs.size)
-		try {
-			// Fail before touching installed state if either network asset, checksum, or plugin container is bad.
-			for (index in staged.indices) {
-				downloadRelease(release.releases[index], staged[index])
-			}
-
-			for (config in configs) {
-				val previous = pluginManager.findPlugin(TsukiPluginProvider.MIYORARE, config.pluginId)
-				val previousJar = previous?.let(pluginManager::pluginJar)
-				snapshots[config.pluginId] = if (previous != null && previousJar != null && previousJar.isFile) {
-					val copy = File.createTempFile("tsuki-${config.pluginId}-rollback-", ".jar", context.cacheDir)
-					previousJar.copyTo(copy, overwrite = true)
-					PreviousPlugin(previous, copy)
-				} else {
-					null
-				}
-			}
-
-			val result = ArrayList<TsukiPluginDescriptor>(configs.size)
-			for (index in configs.indices) {
-				val installed = installDownloadedRelease(
-					config = configs[index],
-					release = release.releases[index],
-					file = staged[index],
-					compatibilitySnapshotId = release.compatibilitySnapshotId,
-					compatibilityFarmCommit = release.compatibilityFarmCommit,
-				)
-				installedNow += configs[index].pluginId
-				result += installed
-			}
-			return result
-		} catch (error: Throwable) {
-			for (pluginId in installedNow.asReversed()) {
-				val snapshot = snapshots[pluginId]
-				if (snapshot == null) {
-					runCatching { pluginManager.remove(TsukiPluginProvider.MIYORARE, pluginId) }
-					continue
-				}
-				runCatching {
-					val old = snapshot.descriptor
-					pluginManager.installLocalJar(
-						sourceFile = snapshot.jar,
-						request = TsukiPluginManager.InstallRequest(
-							pluginId = old.pluginId,
-							displayName = old.displayName,
-							provider = old.provider,
-							origin = old.origin,
-							version = old.version,
-							compatibilitySnapshotId = old.compatibilitySnapshotId,
-							compatibilityFarmCommit = old.compatibilityFarmCommit,
-						),
-					)
-					val states = old.sources.associate { source ->
-						TsukiSourceIdentity(old.provider, old.pluginId, source.name) to
-							(source.name in old.enabledSourceNames)
-					}
-					pluginManager.setSourceStates(states)
-					when (old.state) {
-						TsukiPluginState.ENABLED -> pluginManager.setEnabled(old.provider, old.pluginId, true)
-						TsukiPluginState.DISABLED -> pluginManager.setEnabled(old.provider, old.pluginId, false)
-						TsukiPluginState.BROKEN -> pluginManager.markPluginBroken(
-							old.provider,
-							old.pluginId,
-							old.failureReason,
-						)
-					}
-				}
-			}
-			throw error
-		} finally {
-			staged.forEach(File::delete)
-			snapshots.values.filterNotNull().forEach { it.jar.delete() }
-		}
-	}
-
-	private fun miyorarePackIsCurrent(
-		pack: MiyorareOfficialSourcePack,
-		release: MiyorarePackRelease,
-	): Boolean {
-		val installed = pluginManager.getPlugins().filter { it.provider == TsukiPluginProvider.MIYORARE }
-		return pack.shards.indices.all { index ->
-			val shard = pack.shards[index]
-			val current = installed.firstOrNull { it.pluginId == shard.pluginId } ?: return@all false
-			releaseMatches(current, release.releases[index])
-		}
-	}
-
-	private fun isMiyorarePackInstalled(pack: MiyorareOfficialSourcePack): Boolean =
-		pluginManager.getPlugins().any { plugin ->
-			plugin.provider == TsukiPluginProvider.MIYORARE &&
-				MiyorareOfficialSourcePacks.findByInstalledPluginId(plugin.pluginId)?.pluginId == pack.pluginId
-		}
-
-	private fun miyorareReleaseIsOlderThanInstalled(
-		pack: MiyorareOfficialSourcePack,
-		release: MiyorarePackRelease,
-	): Boolean {
-		val remoteVersion = MiyorareOfficialSourcePacks.versionFromTag(release.tag) ?: return false
-		return pluginManager.getPlugins()
-			.asSequence()
-			.filter { plugin ->
-				plugin.provider == TsukiPluginProvider.MIYORARE &&
-					MiyorareOfficialSourcePacks.findByInstalledPluginId(plugin.pluginId)?.pluginId == pack.pluginId
-			}
-			.mapNotNull { plugin -> MiyorareOfficialSourcePacks.versionFromTag(plugin.version) }
-			.any { installedVersion -> installedVersion > remoteVersion }
-	}
-
-	private fun requireMiyorareNotDowngrade(
-		pack: MiyorareOfficialSourcePack,
-		release: MiyorarePackRelease,
-	) {
-		require(!miyorareReleaseIsOlderThanInstalled(pack, release)) {
-			"Refusing to downgrade ${pack.displayName} to older release ${release.tag}"
 		}
 	}
 
@@ -399,133 +182,8 @@ class TsukiPluginInstaller @Inject constructor(
 		throw lastFailure ?: IllegalStateException("No release repository is configured")
 	}
 
-	/**
-	 * Resolve the newest official release that is both compatible with this app and sealed.
-	 * Higher incompatible or malformed candidates are ignored rather than overriding an older,
-	 * compatible immutable release. If none exists, callers preserve installed LKG state.
-	 */
-	@WorkerThread
-	private fun fetchLatestMiyorarePackRelease(pack: MiyorareOfficialSourcePack): MiyorarePackRelease {
-		val repository = MiyorareOfficialSourcePacks.REPOSITORY
-		var lastFailure: Exception? = null
-		for ((_, root) in fetchStablePrefixedReleaseRoots(repository)) {
-			try {
-				parseCompatibleMiyorarePackRelease(pack, repository, root)?.let { return it }
-			} catch (error: Exception) {
-				lastFailure = error
-			}
-		}
-		throw lastFailure ?: IllegalStateException("No compatible sealed official Miyorare source-pack release is published")
-	}
-
-	@WorkerThread
-	private fun parseCompatibleMiyorarePackRelease(
-		pack: MiyorareOfficialSourcePack,
-		repository: String,
-		root: JSONObject,
-	): MiyorarePackRelease? {
-		val tag = root.getString("tag_name").trim().also { require(it.isNotEmpty()) }
-		val assets = releaseAssetsByName(root)
-		val manifestAsset = requireNotNull(assets[MiyorareSourcePackReleasePolicy.RELEASE_MANIFEST_ASSET]) {
-			"Release $tag is missing ${MiyorareSourcePackReleasePolicy.RELEASE_MANIFEST_ASSET}"
-		}
-		val manifestBytes = fetchReleaseMetadataAsset(repository, tag, manifestAsset)
-		val manifest = MiyorareSourcePackReleasePolicy.parseManifest(manifestBytes, tag)
-		if (!MiyorareSourcePackReleasePolicy.isCompatible(manifest, BuildConfig.VERSION_CODE)) return null
-
-		val lockAsset = requireNotNull(assets[MiyorareSourcePackReleasePolicy.RELEASE_LOCK_ASSET]) {
-			"Release $tag is not sealed"
-		}
-		val checksumAsset = requireNotNull(assets[MiyorareSourcePackReleasePolicy.RELEASE_LOCK_SHA256_ASSET]) {
-			"Release $tag is missing release-lock checksum"
-		}
-		val lockBytes = fetchReleaseMetadataAsset(repository, tag, lockAsset)
-		val checksumBytes = fetchReleaseMetadataAsset(repository, tag, checksumAsset)
-		val releaseAssetMetadata = assets.values.map { asset ->
-			MiyorareSourcePackReleasePolicy.ReleaseAssetMetadata(
-				name = asset.getString("name"),
-				size = asset.optLong("size", -1L),
-				sha256 = MiyorareOfficialSourcePacks.normalizeSha256Digest(asset.optString("digest")),
-			)
-		}
-		MiyorareSourcePackReleasePolicy.verifyReleaseLock(
-			lockBytes = lockBytes,
-			checksumBytes = checksumBytes,
-			manifestBytes = manifestBytes,
-			expectedTag = tag,
-			releaseAssets = releaseAssetMetadata,
-		)
-
-		val manifestPack = requireNotNull(manifest.packs[pack.pluginId]) {
-			"Release $tag does not contain ${pack.displayName}"
-		}
-		val shardBindings = manifestPack.shards.associateBy { it.assetName }
-		val releases = pack.shards.map { shard ->
-			val binding = requireNotNull(shardBindings[shard.assetName]) {
-				"Release $tag is missing manifest binding for ${shard.assetName}"
-			}
-			val remote = parseRelease(miyorareShardConfig(pack, shard, repository), root)
-			require(remote.size == binding.size) { "Manifest size mismatch for ${shard.assetName}" }
-			require(remote.sha256.equals(binding.sha256, ignoreCase = true)) {
-				"Manifest SHA-256 mismatch for ${shard.assetName}"
-			}
-			remote
-		}
-		val snapshot = manifest.compatibilitySnapshot
-		return MiyorarePackRelease(
-			tag = tag,
-			repository = repository,
-			releases = releases,
-			compatibilitySnapshotId = snapshot?.id,
-			compatibilityFarmCommit = snapshot?.farmCommit,
-		)
-	}
-
-	private fun releaseAssetsByName(root: JSONObject): Map<String, JSONObject> {
-		val array = root.getJSONArray("assets")
-		val result = LinkedHashMap<String, JSONObject>(array.length())
-		for (index in 0 until array.length()) {
-			val asset = array.getJSONObject(index)
-			val name = asset.getString("name").trim().also { require(it.isNotEmpty()) }
-			require(result.put(name, asset) == null) { "Duplicate release asset: $name" }
-		}
-		return result
-	}
-
-	@WorkerThread
-	private fun fetchReleaseMetadataAsset(repository: String, tag: String, asset: JSONObject): ByteArray {
-		val name = asset.getString("name").trim().also { require(it.isNotEmpty()) }
-		val size = asset.optLong("size", -1L)
-		require(size in 1..MAX_RELEASE_METADATA_BYTES) { "Release metadata asset has invalid size: $name" }
-		val url = asset.getString("browser_download_url")
-		val prefix = "https://github.com/$repository/releases/download/$tag/"
-		require(url.startsWith(prefix) && url.substringAfterLast('/') == name) {
-			"Unexpected Source Pack metadata download origin"
-		}
-		val expectedDigest = requireNotNull(
-			MiyorareOfficialSourcePacks.normalizeSha256Digest(asset.optString("digest")),
-		) { "Source Pack metadata asset is missing a valid GitHub SHA-256 digest: $name" }
-		val request = Request.Builder().url(url).build()
-		httpClient.newCall(request).execute().use { response ->
-			require(response.isSuccessful) { "Source Pack metadata download returned HTTP ${response.code}" }
-			val contentLength = response.body.contentLength()
-			if (contentLength >= 0) require(contentLength == size) { "Source Pack metadata size changed: $name" }
-			val bytes = readBounded(response.body.byteStream(), MAX_RELEASE_METADATA_BYTES)
-			require(bytes.size.toLong() == size) { "Source Pack metadata download was truncated: $name" }
-			require(MiyorareSourcePackReleasePolicy.sha256Hex(bytes) == expectedDigest) {
-				"Source Pack metadata SHA-256 does not match GitHub release: $name"
-			}
-			return bytes
-		}
-	}
-
-	private fun releaseAssetNames(root: JSONObject): Set<String> = releaseAssetsByName(root).keys
-
 	@WorkerThread
 	private fun fetchLatestReleaseFromRepository(config: ProviderConfig): RemoteRelease {
-		if (config.releaseTagPrefix != null) {
-			return parseRelease(config, fetchLatestPrefixedReleaseRoot(config.repository))
-		}
 		val request = Request.Builder()
 			.url("https://api.github.com/repos/${config.repository}/releases/latest")
 			.header("Accept", "application/vnd.github+json")
@@ -537,40 +195,8 @@ class TsukiPluginInstaller @Inject constructor(
 		}
 	}
 
-	@WorkerThread
-	private fun fetchStablePrefixedReleaseRoots(repository: String): List<Pair<SourcePackVersion, JSONObject>> {
-		val request = Request.Builder()
-			.url("https://api.github.com/repos/$repository/releases?per_page=30")
-			.header("Accept", "application/vnd.github+json")
-			.header("X-GitHub-Api-Version", "2022-11-28")
-			.build()
-		httpClient.newCall(request).execute().use { response ->
-			require(response.isSuccessful) { "GitHub returned HTTP ${response.code}" }
-			val releases = JSONArray(response.body.string())
-			val candidates = ArrayList<Pair<SourcePackVersion, JSONObject>>()
-			for (i in 0 until releases.length()) {
-				val release = releases.getJSONObject(i)
-				if (release.optBoolean("draft") || release.optBoolean("prerelease")) continue
-				val tag = release.optString("tag_name")
-				val version = MiyorareOfficialSourcePacks.versionFromTag(tag) ?: continue
-				candidates += version to release
-			}
-			return candidates.sortedByDescending { it.first }
-		}
-	}
-
-	@WorkerThread
-	private fun fetchLatestPrefixedReleaseRoot(repository: String): JSONObject =
-		fetchStablePrefixedReleaseRoots(repository).firstOrNull()?.second
-			?: error("No stable official Miyorare source-pack release is published yet")
-
 	private fun parseRelease(config: ProviderConfig, root: JSONObject): RemoteRelease {
 		val tag = root.getString("tag_name").trim().also { require(it.isNotEmpty()) }
-		config.releaseTagPrefix?.let { prefix ->
-			require(tag.startsWith(prefix) && MiyorareOfficialSourcePacks.versionFromTag(tag) != null) {
-				"Unexpected official source-pack release tag: $tag"
-			}
-		}
 		val assets = root.getJSONArray("assets")
 		val candidates = ArrayList<JSONObject>()
 		for (i in 0 until assets.length()) {
@@ -597,16 +223,10 @@ class TsukiPluginInstaller @Inject constructor(
 		require(url.startsWith("https://github.com/${config.repository}/releases/download/$tag/")) {
 			"Unexpected plugin download origin"
 		}
-		val digest = if (config.requireSha256) {
-			MiyorareOfficialSourcePacks.normalizeSha256Digest(asset.optString("digest")).also {
-				require(it != null) { "Official Miyorare source pack is missing a valid GitHub SHA-256 digest" }
-			}
-		} else {
-			asset.optString("digest")
-				.takeIf { it.startsWith("sha256:", ignoreCase = true) }
-				?.substringAfter(':')
-				?.lowercase(Locale.ROOT)
-		}
+		val digest = asset.optString("digest")
+			.takeIf { it.startsWith("sha256:", ignoreCase = true) }
+			?.substringAfter(':')
+			?.lowercase(Locale.ROOT)
 		return RemoteRelease(config.provider, tag, name, url, size, digest)
 	}
 
@@ -746,20 +366,6 @@ class TsukiPluginInstaller @Inject constructor(
 		.take(64)
 		.ifBlank { "custom" }
 
-	private fun miyorareShardConfig(
-		pack: MiyorareOfficialSourcePack,
-		shard: MiyorareOfficialSourceShard,
-		repository: String,
-	): ProviderConfig = ProviderConfig(
-		provider = TsukiPluginProvider.MIYORARE,
-		pluginId = shard.pluginId,
-		displayName = shard.displayName,
-		repository = repository,
-		assetName = shard.assetName,
-		releaseTagPrefix = MiyorareOfficialSourcePacks.RELEASE_TAG_PREFIX,
-		requireSha256 = true,
-	)
-
 	private fun knownProvider(provider: TsukiPluginProvider): ProviderConfig? = when (provider) {
 		TsukiPluginProvider.MIYORARE -> null
 		TsukiPluginProvider.UMA -> ProviderConfig(
@@ -785,8 +391,6 @@ class TsukiPluginInstaller @Inject constructor(
 		val displayName: String,
 		val repository: String,
 		val assetName: String?,
-		val releaseTagPrefix: String? = null,
-		val requireSha256: Boolean = false,
 		val fallbackRepositories: List<String> = emptyList(),
 	) {
 		val repositoryUrl: String
@@ -795,6 +399,5 @@ class TsukiPluginInstaller @Inject constructor(
 
 	private companion object {
 		const val MAX_PLUGIN_BYTES = 32L * 1024L * 1024L
-		const val MAX_RELEASE_METADATA_BYTES = 2L * 1024L * 1024L
 	}
 }

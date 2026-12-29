@@ -264,7 +264,6 @@ class SettingsSearchHelper @Inject constructor(
 
         section(R.string.settings_sources_extensions, R.drawable.ic_manga_source, "extensions") { sectionCrumbs ->
             group(sectionCrumbs, R.string.sources_section_library) { crumbs ->
-                addItem("miyorare_source_packs", R.string.miyorare_source_packs_manage, R.string.miyorare_source_packs_manage_summary, crumbs, ExtensionsSettingsFragment::class.java)
                 addItem("sources_catalog", R.string.manage_extensions, R.string.manage_extensions_summary, crumbs, ExtensionsSettingsFragment::class.java)
                 addItem("extension_stores", R.string.manage_stores, R.string.manage_stores_summary, crumbs, ExtensionsSettingsFragment::class.java)
                 addItem("kotatsu_parsers", R.string.kotatsu_parsers, R.string.kotatsu_parsers_summary, crumbs, KotatsuParsersSettingsFragment::class.java)

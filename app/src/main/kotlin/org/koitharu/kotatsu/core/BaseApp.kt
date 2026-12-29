@@ -50,7 +50,6 @@ import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
 import org.koitharu.kotatsu.parsers.util.suspendlazy.getOrNull
 import org.koitharu.kotatsu.settings.sources.catalog.EXTENSION_APK_PREFIX
 import org.koitharu.kotatsu.settings.work.WorkScheduleManager
-import org.koitharu.kotatsu.tsuki.EhentaiSessionManager
 import org.koitharu.kotatsu.widget.common.WidgetThemeWatcher
 
 @dagger.hilt.android.migration.CustomInject
@@ -97,9 +96,6 @@ open class BaseApp : Application(), Configuration.Provider {
 	@LocalStorageChanges
 	lateinit var localStorageChanges: MutableSharedFlow<LocalManga?>
 
-	@Inject
-	lateinit var ehentaiSessionManager: EhentaiSessionManager
-
 	private val widgetThemeWatcher by lazy { WidgetThemeWatcher(this) }
 
 	override val workManagerConfiguration: Configuration
@@ -134,10 +130,6 @@ open class BaseApp : Application(), Configuration.Provider {
 		setupActivityLifecycleCallbacks()
 		appLogger.initialize()
 		cleanupDownloadedExtensionApks()
-		processLifecycleScope.launch(Dispatchers.IO) {
-			// Credentials are restored silently from app-private encrypted storage; never log values.
-			runCatching { ehentaiSessionManager.prepareForRuntime() }
-		}
 		processLifecycleScope.launch {
 			ACRA.errorReporter.putCustomData("isOriginalApp", appValidator.isOriginalApp.getOrNull().toString())
 			ACRA.errorReporter.putCustomData("isMiui", RomCompat.isMiui.getOrNull().toString())

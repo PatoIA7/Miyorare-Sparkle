@@ -68,9 +68,7 @@ class TsukiPluginManager @Inject constructor(
 			blockSearch(source.plugin.storageKey)
 			return@synchronized null
 		}
-		val official = source.plugin.provider == TsukiPluginProvider.MIYORARE &&
-			MiyorareOfficialSourcePacks.findByInstalledPluginId(source.pluginId) != null
-		if (!source.isEnabled && !(allowHiddenOfficial && official)) return@synchronized null
+		if (!source.isEnabled) return@synchronized null
 		searchCatalog.track(source.name, SourceRevisionCatalog.Candidate(source, SearchIdentity(
 			source.plugin.runtimeGeneration, source.plugin.sha256, source.descriptor, source.isEnabled,
 		)))

@@ -16,9 +16,7 @@ import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.util.levenshteinDistance
 import org.koitharu.kotatsu.parsers.util.runCatchingCancellable
-import org.koitharu.kotatsu.tsuki.MiyorareOfficialSourcePacks
 import org.koitharu.kotatsu.tsuki.TsukiPluginManager
-import org.koitharu.kotatsu.tsuki.model.TsukiPluginProvider
 import java.util.concurrent.atomic.AtomicInteger
 import javax.inject.Inject
 import kotlin.math.max
@@ -49,31 +47,7 @@ class YokaiStyleMigrationSearchUseCase @Inject constructor(
 
 	suspend fun sourcePool(mangaId: Long): MigrationSourcePool {
 		val seed = loadSeed(mangaId)
-		val base = alternativesUseCase.getMigrationSourcePool(seed, excludeCurrent = false)
-		if (seed.isNovelContent) return base
-
-		// Explore/global search intentionally exposes only explicitly enabled Tsuki sources. Migration
-		// needs a slightly wider view for official Miyorare packs: an installed usable source must stay
-		// selectable even when it is hidden from the normal catalog. Keep third-party Tsuki providers
-		// on their existing explicit-enabled semantics and preserve the normal NSFW/content-domain gates.
-		val officialMiyorareSources = tsukiPluginManager.getAvailableSources()
-			.asSequence()
-			.filter { source ->
-				source.plugin.provider == TsukiPluginProvider.MIYORARE &&
-					MiyorareOfficialSourcePacks.findByInstalledPluginId(source.plugin.pluginId) != null
-			}
-			.filter { source -> source.isNovelContentSource == seed.isNovelContent }
-			.filterNot { source ->
-				appSettings.isNsfwContentDisabled && source.descriptor.contentType.equals("HENTAI", ignoreCase = true)
-			}
-			.map { it as MangaSource }
-			.toList()
-
-		return base.copy(
-			allSources = (base.allSources + officialMiyorareSources)
-				.distinctBy(MangaSource::name)
-				.sortedBy(MangaSource::name),
-		)
+		return alternativesUseCase.getMigrationSourcePool(seed, excludeCurrent = false)
 	}
 
 	suspend operator fun invoke(
