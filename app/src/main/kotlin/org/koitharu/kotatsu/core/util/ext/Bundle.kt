@@ -10,7 +10,6 @@ import android.os.Parcelable
 import androidx.core.content.IntentCompat
 import androidx.core.os.ParcelCompat
 import androidx.lifecycle.SavedStateHandle
-import org.koitharu.kotatsu.parsers.util.toArraySet
 import java.io.Serializable
 import java.util.EnumSet
 
@@ -79,7 +78,7 @@ fun Parcel.writeStringSet(set: Set<String>?) {
 }
 
 fun Parcel.readStringSet(): Set<String> {
-	return this.createStringArray()?.toArraySet().orEmpty()
+	return this.createStringArray()?.toCollection(LinkedHashSet()).orEmpty()
 }
 
 fun <T> SavedStateHandle.require(key: String): T {

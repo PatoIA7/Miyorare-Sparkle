@@ -78,6 +78,7 @@ import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.prefs.MangaDetailsVisualStyle
 import org.koitharu.kotatsu.core.model.getTitle
 import org.koitharu.kotatsu.core.model.isLocal
+import org.koitharu.kotatsu.core.model.resolveMangaCreators
 import org.koitharu.kotatsu.core.model.titleResId
 import org.koitharu.kotatsu.core.parser.favicon.faviconUri
 import dev.chrisbanes.haze.HazeState
@@ -605,23 +606,13 @@ private fun CreatorMetaText(
 	compactExpanded: Boolean = false,
 	onOverflowChanged: (Boolean) -> Unit = {},
 ) {
-	val authors = manga.authors
-		.map { it.trim() }
-		.filter { it.isNotEmpty() }
-		.distinct()
-	val artist = details?.artist?.trim()?.takeIf { it.isNotEmpty() }
-	val artistMatchesAuthor = artist != null && authors.any { it.equals(artist, ignoreCase = true) }
-	val creatorText = when {
-		authors.isNotEmpty() && artistMatchesAuthor ->
-			stringResource(R.string.details_creator_story_art, authors.joinToString(", "))
-		authors.isNotEmpty() && artist != null ->
-			stringResource(R.string.details_creator_split, authors.joinToString(", "), artist)
-		authors.isNotEmpty() -> authors.joinToString(", ")
-		artist != null -> stringResource(R.string.details_creator_art, artist)
-		else -> null
-	}
-	val clickTarget = authors.firstOrNull() ?: artist
-	if (creatorText == null || clickTarget == null) {
+	val creators = resolveMangaCreators(
+		rawAuthors = manga.authors,
+		explicitArtist = details?.artist,
+	)
+	val author = creators.author
+	val artist = creators.artist
+	if (author == null && artist == null) {
 		if (!centered && !compactExpanded) {
 			val creatorLineHeight = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() }
 			Spacer(Modifier.height(5.dp + creatorLineHeight))
@@ -629,17 +620,73 @@ private fun CreatorMetaText(
 		return
 	}
 
+	var authorOverflow by remember(author, compactExpanded) { mutableStateOf(false) }
+	var artistOverflow by remember(artist, compactExpanded) { mutableStateOf(false) }
+
 	Spacer(Modifier.height(5.dp))
+	Column(
+		modifier = Modifier.fillMaxWidth(),
+		horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
+		verticalArrangement = Arrangement.spacedBy(4.dp),
+	) {
+		if (author != null) {
+			CreatorMetaRow(
+				name = author,
+				iconRes = R.drawable.ic_edit,
+				centered = centered,
+				accent = accent,
+				compactExpanded = compactExpanded,
+				onClick = { actions.onAuthorClick(author) },
+				onOverflowChanged = { hasOverflow ->
+					authorOverflow = hasOverflow
+					if (!compactExpanded) onOverflowChanged(authorOverflow || artistOverflow)
+				},
+			)
+		}
+		if (artist != null) {
+			CreatorMetaRow(
+				name = artist,
+				iconRes = R.drawable.ic_palette,
+				centered = centered,
+				accent = accent,
+				compactExpanded = compactExpanded,
+				onClick = { actions.onAuthorClick(artist) },
+				onOverflowChanged = { hasOverflow ->
+					artistOverflow = hasOverflow
+					if (!compactExpanded) onOverflowChanged(authorOverflow || artistOverflow)
+				},
+			)
+		}
+	}
+}
+
+@Composable
+private fun CreatorMetaRow(
+	name: String,
+	iconRes: Int,
+	centered: Boolean,
+	accent: Color,
+	compactExpanded: Boolean,
+	onClick: () -> Unit,
+	onOverflowChanged: (Boolean) -> Unit,
+) {
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clickable { actions.onAuthorClick(clickTarget) },
+			.clickable(onClick = onClick),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
 	) {
+		Icon(
+			painter = painterResource(iconRes),
+			contentDescription = null,
+			tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+			modifier = Modifier.size(14.dp),
+		)
+		Spacer(Modifier.width(6.dp))
 		if (centered) {
 			Text(
-				text = creatorText,
+				text = name,
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.Medium,
 				color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
@@ -649,7 +696,7 @@ private fun CreatorMetaText(
 			)
 		} else {
 			Text(
-				text = creatorText,
+				text = name,
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.Medium,
 				color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),

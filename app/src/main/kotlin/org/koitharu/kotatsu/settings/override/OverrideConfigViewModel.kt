@@ -18,6 +18,7 @@ import okio.buffer
 import okio.sink
 import org.koitharu.kotatsu.core.db.MangaDatabase
 import org.koitharu.kotatsu.core.model.parcelable.ParcelableManga
+import org.koitharu.kotatsu.core.model.resolveMangaCreators
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.ui.BaseViewModel
@@ -143,10 +144,15 @@ class OverrideConfigViewModel @Inject constructor(
 				coverUrl = draftOverride.coverUrl?.cachedFile(),
 			)
 			val savedOverride = dataRepository.setOverride(sourceManga, override)
+			val sourceCreators = resolveMangaCreators(sourceManga.authors)
+			val trimmedAuthor = author?.trim()?.takeIf { it.isNotEmpty() }
+			val trimmedArtist = artist?.trim()?.takeIf {
+				it.isNotEmpty() && !it.equals(trimmedAuthor, ignoreCase = true)
+			}
 			database.getPreferencesDao().updateExtendedOverrides(
 				mangaId = sourceManga.id,
-				author = author.normalizedAgainst(sourceManga.authors.joinToString(", ")),
-				artist = artist?.trim()?.takeIf { it.isNotEmpty() },
+				author = trimmedAuthor.normalizedAgainst(sourceCreators.author.orEmpty()),
+				artist = trimmedArtist.normalizedAgainst(sourceCreators.artist.orEmpty()),
 				description = description.normalizedAgainst(sourceManga.description.orEmpty()),
 			)
 			deleteStaleCachedCover(previousCover, savedOverride?.coverUrl)

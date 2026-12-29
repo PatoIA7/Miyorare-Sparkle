@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.details.data
 import androidx.core.net.toUri
 import org.koitharu.kotatsu.core.model.getLocale
 import org.koitharu.kotatsu.core.model.isLocal
+import org.koitharu.kotatsu.core.model.resolveMangaCreators
 import org.koitharu.kotatsu.core.model.withMergedBranches
 import org.koitharu.kotatsu.core.model.withOverride
 import org.koitharu.kotatsu.core.ui.model.MangaOverride
@@ -51,7 +52,7 @@ data class MangaDetails(
             ?: if (isOfficialExhentai && !full) ExhentaiTitlePolicy.compactTitle(manga.title) else manga.title
 
     val artist: String?
-        get() = override?.artist?.trim()?.takeIf { it.isNotEmpty() }
+        get() = resolveMangaCreators(mergedManga.authors, override?.artist).artist
 
     val displayDescription: CharSequence?
         get() = override?.description?.takeIf { it.isNotBlank() } ?: description ?: manga.description

@@ -16,6 +16,7 @@ import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.flow.filterNotNull
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.model.resolveMangaCreators
 import org.koitharu.kotatsu.core.ui.BaseActivity
 import org.koitharu.kotatsu.core.ui.dialog.setChoiceHeading
 import org.koitharu.kotatsu.core.ui.model.MangaOverride
@@ -239,16 +240,21 @@ class OverrideConfigActivity : BaseActivity<ActivityOverrideEditBinding>(), View
 	private fun onDataChanged(data: Pair<Manga, MangaOverride>) {
 		val (manga, override) = data
 		originalTitle = manga.title
-		val sourceAuthor = manga.authors.joinToString(", ")
+		val sourceCreators = resolveMangaCreators(manga.authors)
+		val effectiveCreators = resolveMangaCreators(
+			rawAuthors = if (!override.author.isNullOrEmpty()) listOf(override.author) else manga.authors,
+			explicitArtist = override.artist,
+		)
 		viewBinding.imageViewCover.setImageAsync(override.coverUrl.ifNullOrEmpty { manga.coverUrl }, manga)
 		viewBinding.layoutName.placeholderText = manga.title
-		viewBinding.layoutAuthor.placeholderText = sourceAuthor.takeIf { it.isNotBlank() }
+		viewBinding.layoutAuthor.placeholderText = sourceCreators.author
+		viewBinding.layoutArtist.placeholderText = sourceCreators.artist
 		if (!metadataEditedByUser) {
 			isApplyingMetadata = true
 			try {
 				viewBinding.editName.setText(override.title.ifNullOrEmpty { manga.title })
-				viewBinding.editAuthor.setText(override.author.ifNullOrEmpty { sourceAuthor })
-				viewBinding.editArtist.setText(override.artist)
+				viewBinding.editAuthor.setText(effectiveCreators.author.orEmpty())
+				viewBinding.editArtist.setText(effectiveCreators.artist.orEmpty())
 				viewBinding.editDescription.setText(override.description.ifNullOrEmpty { manga.description?.toString() })
 			} finally {
 				isApplyingMetadata = false

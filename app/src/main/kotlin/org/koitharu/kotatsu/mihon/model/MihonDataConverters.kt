@@ -6,6 +6,7 @@ import eu.kanade.tachiyomi.source.model.Page
 import eu.kanade.tachiyomi.source.model.SChapter
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.source.online.HttpSource
+import org.koitharu.kotatsu.core.model.resolveMangaCreators
 import org.koitharu.kotatsu.parsers.model.ContentRating
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
@@ -72,8 +73,12 @@ fun SManga.toManga(
 			else -> null
 		},
 		authors = buildSet {
-			safeAuthor?.takeIf { it.isNotBlank() }?.let(::add)
-			safeArtist?.takeIf { it.isNotBlank() && it != safeAuthor }?.let(::add)
+			val normalizedAuthor = safeAuthor?.trim()?.takeIf { it.isNotEmpty() }
+			val normalizedArtist = safeArtist?.trim()?.takeIf {
+				it.isNotEmpty() && !it.equals(normalizedAuthor, ignoreCase = true)
+			}
+			normalizedAuthor?.let(::add)
+			normalizedArtist?.let(::add)
 		},
 		description = safeDescription,
 		chapters = chapters,
@@ -82,14 +87,15 @@ fun SManga.toManga(
 }
 
 fun Manga.toSManga(): SManga {
+	val creators = resolveMangaCreators(this.authors)
 	return SManga.create().apply {
 		// Mihon persists and returns the source-owned URL unchanged. Re-normalizing it here breaks
 		// sources that intentionally use absolute URLs, non-HTTP schemes, or opaque identifiers.
 		this.url = this@toSManga.url
 		this.title = this@toSManga.title
 		this.altTitles = this@toSManga.altTitles.toList()
-		this.author = this@toSManga.authors.firstOrNull()
-		this.artist = this@toSManga.authors.drop(1).firstOrNull()
+		this.author = creators.author
+		this.artist = creators.artist
 		this.description = this@toSManga.description
 		this.genre = this@toSManga.tags.joinToString(", ") { it.title }
 		this.status = when (this@toSManga.state) {
