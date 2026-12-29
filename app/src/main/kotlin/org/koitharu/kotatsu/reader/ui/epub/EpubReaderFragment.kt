@@ -791,8 +791,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	private fun switchReadingMode() {
 		if (chapters.isEmpty()) return
 		val locator = currentLocator()
-		// Switching from Scroll to LTR/RTL presents a new actual page.
-		if (isPagedMode) autoPageOpenedPending = true
 		viewBinding?.root?.removeCallbacks(rebuildRunnable)
 		reflowLocator = null
 		paginationKey = null
@@ -911,8 +909,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 			registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
 				override fun onPageSelected(position: Int) {
 					if (!restoring) {
-						// Ignore a delayed initial callback or the same page after a reflow.
-						if (observedPagePosition >= 0 && position != observedPagePosition) autoPageOpenedPending = true
 						notifyProgress()
 						extendPageWindow(position)
 					}
@@ -945,9 +941,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 		pager.post {
 			restoring = false
 			observedPagePosition = pager.currentItem
-			// Rendering/reflow must not count as a new page visit in the same chapter.
-			val openedChapter = pages.getOrNull(pager.currentItem)?.chapter?.let(chapters::getOrNull)?.id
-			if (openedChapter != null && openedChapter != autoPageLastChapterId) autoPageOpenedPending = true
 			notifyProgress()
 			extendPageWindow(pager.currentItem)
 		}
@@ -1524,7 +1517,6 @@ class EpubReaderFragment : BaseReaderFragment<FragmentReaderEpubBinding>() {
 	}
 
 	private fun goTo(locator: Locator, smooth: Boolean = false) {
-		if (isPagedMode && currentLocator().clamped() != locator.clamped()) autoPageOpenedPending = true
 		lastLocator = locator.clamped()
 		if (pagerView != null) {
 			val chapter = chapters.getOrNull(lastLocator.chapter)
