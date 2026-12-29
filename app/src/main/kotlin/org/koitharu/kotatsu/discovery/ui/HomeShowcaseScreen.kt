@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.annotation.StringRes
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -78,6 +79,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Size
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
@@ -484,11 +486,16 @@ private fun ShowcaseWorkCarousel(
 		if (items.isEmpty()) {
 			ShowcaseCategoryEmptyCard()
 		} else {
+			val visibleItems = remember(items) { items.take(SHOWCASE_PAGE_SIZE) }
 			LazyRow(
 				contentPadding = PaddingValues(horizontal = 16.dp),
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
 			) {
-				items(items.take(SHOWCASE_PAGE_SIZE), key = { it.manga.id }) { item ->
+				items(
+					items = visibleItems,
+					key = { it.manga.id },
+					contentType = { "showcase_work_card" },
+				) { item ->
 					ShowcaseWorkCard(
 						item = item,
 						showChapterCount = showChapterCount,
@@ -512,7 +519,17 @@ private fun ShowcaseWorkCard(
 ) {
 	val cs = MaterialTheme.colorScheme
 	val context = LocalContext.current
+	val density = LocalDensity.current
 	val cardShape = RoundedCornerShape(16.dp)
+	val coverWidthPx = with(density) { 122.dp.roundToPx() }
+	val coverHeightPx = with(density) { 174.dp.roundToPx() }
+	val coverRequest = remember(context, item.manga.coverUrl, coverWidthPx, coverHeightPx) {
+		ImageRequest.Builder(context)
+			.data(item.manga.coverUrl)
+			.size(Size(coverWidthPx, coverHeightPx))
+			.crossfade(true)
+			.build()
+	}
 
 	Column(
 		modifier = modifier
@@ -527,10 +544,7 @@ private fun ShowcaseWorkCard(
 				.showcaseSurface(shape = cardShape),
 		) {
 			AsyncImage(
-				model = ImageRequest.Builder(context)
-					.data(item.manga.coverUrl)
-					.crossfade(true)
-					.build(),
+				model = coverRequest,
 				imageLoader = imageLoader,
 				contentDescription = item.manga.title,
 				contentScale = ContentScale.Crop,
@@ -657,11 +671,27 @@ private fun ShowcaseAuthorsCarousel(
 		if (authors.isEmpty()) {
 			ShowcaseCategoryEmptyCard()
 		} else {
+			val density = LocalDensity.current
+			val avatarSizePx = with(density) { 64.dp.roundToPx() }
+			val visibleAuthors = remember(authors) { authors.take(SHOWCASE_PAGE_SIZE) }
 			LazyRow(
 				contentPadding = PaddingValues(horizontal = 16.dp),
 				horizontalArrangement = Arrangement.spacedBy(14.dp),
 			) {
-				items(authors.take(SHOWCASE_PAGE_SIZE), key = { it.name }) { author ->
+				items(
+					items = visibleAuthors,
+					key = { it.name },
+					contentType = { "showcase_author_card" },
+				) { author ->
+					val avatarRequest = remember(context, author.avatarCoverUrl, avatarSizePx) {
+						author.avatarCoverUrl?.takeIf { it.isNotBlank() }?.let { url ->
+							ImageRequest.Builder(context)
+								.data(url)
+								.size(Size(avatarSizePx, avatarSizePx))
+								.crossfade(true)
+								.build()
+						}
+					}
 					Column(
 						modifier = Modifier
 							.width(78.dp)
@@ -687,12 +717,9 @@ private fun ShowcaseAuthorsCarousel(
 								),
 							contentAlignment = Alignment.Center,
 						) {
-							if (!author.avatarCoverUrl.isNullOrBlank()) {
+							if (avatarRequest != null) {
 								AsyncImage(
-									model = ImageRequest.Builder(context)
-										.data(author.avatarCoverUrl)
-										.crossfade(true)
-										.build(),
+									model = avatarRequest,
 									imageLoader = imageLoader,
 									contentDescription = author.name,
 									contentScale = ContentScale.Crop,
@@ -926,11 +953,18 @@ private fun PodiumSlotColumn(
 						shape = coverShape,
 					),
 			) {
-				AsyncImage(
-					model = ImageRequest.Builder(context)
+				val density = LocalDensity.current
+				val podiumWidthPx = with(density) { (if (isCenter) 136.dp else 112.dp).roundToPx() }
+				val podiumHeightPx = with(density) { (if (isCenter) 200.dp else 165.dp).roundToPx() }
+				val podiumRequest = remember(context, entry.item.manga.coverUrl, podiumWidthPx, podiumHeightPx) {
+					ImageRequest.Builder(context)
 						.data(entry.item.manga.coverUrl)
+						.size(Size(podiumWidthPx, podiumHeightPx))
 						.crossfade(true)
-						.build(),
+						.build()
+				}
+				AsyncImage(
+					model = podiumRequest,
 					imageLoader = imageLoader,
 					contentDescription = entry.item.manga.title,
 					contentScale = ContentScale.Crop,
@@ -1125,16 +1159,48 @@ private fun EditShowcaseSheet(
 				modifier = Modifier.fillMaxWidth(),
 			)
 
-			val needle = query.trim().lowercase()
+			val density = LocalDensity.current
+			val authorAvatarPx = with(density) { 40.dp.roundToPx() }
+			val workThumbWidthPx = with(density) { 38.dp.roundToPx() }
+			val workThumbHeightPx = with(density) { 52.dp.roundToPx() }
+			val needle = remember(query) { query.trim().lowercase() }
+			val filteredAuthors = remember(state.allAuthors, needle) {
+				state.allAuthors.filter {
+					needle.isEmpty() || it.name.lowercase().contains(needle)
+				}
+			}
+			val targetWorkList = remember(category, state.manga, state.novels, state.doujinsAndOneShots) {
+				when (category) {
+					ShowcaseEditCategory.MANGA -> state.manga
+					ShowcaseEditCategory.NOVELS -> state.novels
+					ShowcaseEditCategory.DOUJINS -> state.doujinsAndOneShots
+					ShowcaseEditCategory.AUTHORS -> emptyList()
+				}
+			}
+			val filteredWorks = remember(targetWorkList, needle) {
+				targetWorkList.filter {
+					needle.isEmpty() || it.manga.title.lowercase().contains(needle)
+				}
+			}
 			LazyColumn(
 				modifier = Modifier.weight(1f, fill = false),
 				verticalArrangement = Arrangement.spacedBy(6.dp),
 			) {
 				if (category == ShowcaseEditCategory.AUTHORS) {
-					val filtered = state.allAuthors.filter {
-						needle.isEmpty() || it.name.lowercase().contains(needle)
-					}
-					items(filtered, key = { it.name }) { author ->
+					items(
+						items = filteredAuthors,
+						key = { it.name },
+						contentType = { "edit_author_row" },
+					) { author ->
+						val avatarRequest = remember(context, author.avatarCoverUrl, authorAvatarPx) {
+							author.avatarCoverUrl?.takeIf { it.isNotBlank() }?.let { url ->
+								ImageRequest.Builder(context)
+									.data(url)
+									.size(Size(authorAvatarPx, authorAvatarPx))
+									.crossfade(true)
+									.build()
+							}
+						}
 						Row(
 							modifier = Modifier
 								.fillMaxWidth()
@@ -1151,12 +1217,9 @@ private fun EditShowcaseSheet(
 									.background(cs.surfaceContainerHigh),
 								contentAlignment = Alignment.Center,
 							) {
-								if (!author.avatarCoverUrl.isNullOrBlank()) {
+								if (avatarRequest != null) {
 									AsyncImage(
-										model = ImageRequest.Builder(context)
-											.data(author.avatarCoverUrl)
-											.crossfade(true)
-											.build(),
+										model = avatarRequest,
 										imageLoader = imageLoader,
 										contentDescription = author.name,
 										contentScale = ContentScale.Crop,
@@ -1204,16 +1267,18 @@ private fun EditShowcaseSheet(
 						}
 					}
 				} else {
-					val targetList = when (category) {
-						ShowcaseEditCategory.MANGA -> state.manga
-						ShowcaseEditCategory.NOVELS -> state.novels
-						ShowcaseEditCategory.DOUJINS -> state.doujinsAndOneShots
-						ShowcaseEditCategory.AUTHORS -> emptyList()
-					}
-					val filtered = targetList.filter {
-						needle.isEmpty() || it.manga.title.lowercase().contains(needle)
-					}
-					items(filtered, key = { it.manga.id }) { item ->
+					items(
+						items = filteredWorks,
+						key = { it.manga.id },
+						contentType = { "edit_work_row" },
+					) { item ->
+						val coverRequest = remember(context, item.manga.coverUrl, workThumbWidthPx, workThumbHeightPx) {
+							ImageRequest.Builder(context)
+								.data(item.manga.coverUrl)
+								.size(Size(workThumbWidthPx, workThumbHeightPx))
+								.crossfade(true)
+								.build()
+						}
 						Row(
 							modifier = Modifier
 								.fillMaxWidth()
@@ -1224,10 +1289,7 @@ private fun EditShowcaseSheet(
 							horizontalArrangement = Arrangement.spacedBy(12.dp),
 						) {
 							AsyncImage(
-								model = ImageRequest.Builder(context)
-									.data(item.manga.coverUrl)
-									.crossfade(true)
-									.build(),
+								model = coverRequest,
 								imageLoader = imageLoader,
 								contentDescription = item.manga.title,
 								contentScale = ContentScale.Crop,
@@ -1417,16 +1479,32 @@ private fun ChangeTop3Sheet(
 				modifier = Modifier.fillMaxWidth(),
 			)
 
-			val needle = query.trim().lowercase()
-			val filtered = state.allWorks.filter {
-				needle.isEmpty() || it.manga.title.lowercase().contains(needle)
+			val density = LocalDensity.current
+			val thumbWidthPx = with(density) { 36.dp.roundToPx() }
+			val thumbHeightPx = with(density) { 50.dp.roundToPx() }
+			val needle = remember(query) { query.trim().lowercase() }
+			val filtered = remember(state.allWorks, needle) {
+				state.allWorks.filter {
+					needle.isEmpty() || it.manga.title.lowercase().contains(needle)
+				}
 			}
 			LazyColumn(
 				modifier = Modifier.weight(1f, fill = false),
 				verticalArrangement = Arrangement.spacedBy(4.dp),
 			) {
-				items(filtered, key = { it.manga.id }) { item ->
+				items(
+					items = filtered,
+					key = { it.manga.id },
+					contentType = { "podium_work_row" },
+				) { item ->
 					val isSelected = item.manga.id == selectedMangaId
+					val coverRequest = remember(context, item.manga.coverUrl, thumbWidthPx, thumbHeightPx) {
+						ImageRequest.Builder(context)
+							.data(item.manga.coverUrl)
+							.size(Size(thumbWidthPx, thumbHeightPx))
+							.crossfade(true)
+							.build()
+					}
 					Row(
 						modifier = Modifier
 							.fillMaxWidth()
@@ -1438,10 +1516,7 @@ private fun ChangeTop3Sheet(
 						horizontalArrangement = Arrangement.spacedBy(12.dp),
 					) {
 						AsyncImage(
-							model = ImageRequest.Builder(context)
-								.data(item.manga.coverUrl)
-								.crossfade(true)
-								.build(),
+							model = coverRequest,
 							imageLoader = imageLoader,
 							contentDescription = item.manga.title,
 							contentScale = ContentScale.Crop,
@@ -1568,7 +1643,11 @@ private fun ShowcaseSeeAllSheet(
 				if (state.allAuthors.isEmpty()) {
 					ShowcaseCategoryEmptyCard(modifier = Modifier.padding(bottom = 16.dp))
 				} else {
-					val visibleAuthors = state.allAuthors.take(visibleLimit)
+					val density = LocalDensity.current
+					val avatarSizePx = with(density) { 64.dp.roundToPx() }
+					val visibleAuthors = remember(state.allAuthors, visibleLimit) {
+						state.allAuthors.take(visibleLimit)
+					}
 					val hasMoreAuthors = state.allAuthors.size > visibleAuthors.size
 					LazyVerticalGrid(
 						columns = GridCells.Fixed(3),
@@ -1576,7 +1655,20 @@ private fun ShowcaseSeeAllSheet(
 						horizontalArrangement = Arrangement.spacedBy(10.dp),
 						contentPadding = PaddingValues(bottom = 16.dp),
 					) {
-						items(visibleAuthors, key = { it.name }) { author ->
+						items(
+							items = visibleAuthors,
+							key = { it.name },
+							contentType = { "see_all_author_card" },
+						) { author ->
+							val avatarRequest = remember(context, author.avatarCoverUrl, avatarSizePx) {
+								author.avatarCoverUrl?.takeIf { it.isNotBlank() }?.let { url ->
+									ImageRequest.Builder(context)
+										.data(url)
+										.size(Size(avatarSizePx, avatarSizePx))
+										.crossfade(true)
+										.build()
+								}
+							}
 							Column(
 								modifier = Modifier
 									.clip(RoundedCornerShape(14.dp))
@@ -1594,12 +1686,9 @@ private fun ShowcaseSeeAllSheet(
 										.showcaseSurface(shape = CircleShape),
 									contentAlignment = Alignment.Center,
 								) {
-									if (!author.avatarCoverUrl.isNullOrBlank()) {
+									if (avatarRequest != null) {
 										AsyncImage(
-											model = ImageRequest.Builder(context)
-												.data(author.avatarCoverUrl)
-												.crossfade(true)
-												.build(),
+											model = avatarRequest,
 											imageLoader = imageLoader,
 											contentDescription = author.name,
 											contentScale = ContentScale.Crop,
@@ -1620,7 +1709,11 @@ private fun ShowcaseSeeAllSheet(
 							}
 						}
 						if (hasMoreAuthors) {
-							item(span = { GridItemSpan(maxLineSpan) }, key = "load_more_authors") {
+							item(
+								span = { GridItemSpan(maxLineSpan) },
+								key = "load_more_authors",
+								contentType = "load_more_button",
+							) {
 								LoadMoreShowcaseButton(
 									onClick = { visibleLimit += SHOWCASE_PAGE_SIZE },
 								)
@@ -1629,16 +1722,20 @@ private fun ShowcaseSeeAllSheet(
 					}
 				}
 			} else {
-				val workItems = when (type) {
-					ShowcaseSeeAllType.MANGA -> state.manga
-					ShowcaseSeeAllType.NOVELS -> state.novels
-					ShowcaseSeeAllType.DOUJINS -> state.doujinsAndOneShots
-					ShowcaseSeeAllType.AUTHORS -> emptyList()
+				val workItems = remember(type, state.manga, state.novels, state.doujinsAndOneShots) {
+					when (type) {
+						ShowcaseSeeAllType.MANGA -> state.manga
+						ShowcaseSeeAllType.NOVELS -> state.novels
+						ShowcaseSeeAllType.DOUJINS -> state.doujinsAndOneShots
+						ShowcaseSeeAllType.AUTHORS -> emptyList()
+					}
 				}
 				if (workItems.isEmpty()) {
 					ShowcaseCategoryEmptyCard(modifier = Modifier.padding(bottom = 16.dp))
 				} else {
-					val visibleWorks = workItems.take(visibleLimit)
+					val visibleWorks = remember(workItems, visibleLimit) {
+						workItems.take(visibleLimit)
+					}
 					val hasMoreWorks = workItems.size > visibleWorks.size
 					LazyVerticalGrid(
 						columns = GridCells.Fixed(3),
@@ -1646,7 +1743,11 @@ private fun ShowcaseSeeAllSheet(
 						horizontalArrangement = Arrangement.spacedBy(10.dp),
 						contentPadding = PaddingValues(bottom = 16.dp),
 					) {
-						items(visibleWorks, key = { it.manga.id }) { item ->
+						items(
+							items = visibleWorks,
+							key = { it.manga.id },
+							contentType = { "see_all_work_card" },
+						) { item ->
 							ShowcaseWorkCard(
 								item = item,
 								showChapterCount = type != ShowcaseSeeAllType.DOUJINS,
@@ -1655,7 +1756,11 @@ private fun ShowcaseSeeAllSheet(
 							)
 						}
 						if (hasMoreWorks) {
-							item(span = { GridItemSpan(maxLineSpan) }, key = "load_more_works") {
+							item(
+								span = { GridItemSpan(maxLineSpan) },
+								key = "load_more_works",
+								contentType = "load_more_button",
+							) {
 								LoadMoreShowcaseButton(
 									onClick = { visibleLimit += SHOWCASE_PAGE_SIZE },
 								)
@@ -1718,10 +1823,12 @@ private fun AuthorWorksBottomSheet(
 			}
 			.sortedByDescending { it.readingTimeMs }
 	}
-	val totalReadingLabel = author.readingTimeLabel
-		?: org.koitharu.kotatsu.discovery.domain.formatShowcaseReadingTime(
-			authorWorks.sumOf { it.readingTimeMs },
-		)
+	val totalReadingLabel = remember(author.readingTimeLabel, authorWorks) {
+		author.readingTimeLabel
+			?: org.koitharu.kotatsu.discovery.domain.formatShowcaseReadingTime(
+				authorWorks.sumOf { it.readingTimeMs },
+			)
+	}
 
 	ModalBottomSheet(
 		onDismissRequest = onDismiss,
@@ -1800,11 +1907,25 @@ private fun AuthorWorksBottomSheet(
 					textAlign = TextAlign.Center,
 				)
 			} else {
+				val density = LocalDensity.current
+				val thumbWidthPx = with(density) { 48.dp.roundToPx() }
+				val thumbHeightPx = with(density) { 68.dp.roundToPx() }
 				LazyColumn(
 					verticalArrangement = Arrangement.spacedBy(10.dp),
 					contentPadding = PaddingValues(bottom = 16.dp),
 				) {
-					items(authorWorks, key = { it.manga.id }) { item ->
+					items(
+						items = authorWorks,
+						key = { it.manga.id },
+						contentType = { "author_work_row" },
+					) { item ->
+						val coverRequest = remember(context, item.manga.coverUrl, thumbWidthPx, thumbHeightPx) {
+							ImageRequest.Builder(context)
+								.data(item.manga.coverUrl)
+								.size(Size(thumbWidthPx, thumbHeightPx))
+								.crossfade(true)
+								.build()
+						}
 						Row(
 							modifier = Modifier
 								.fillMaxWidth()
@@ -1815,10 +1936,7 @@ private fun AuthorWorksBottomSheet(
 							horizontalArrangement = Arrangement.spacedBy(12.dp),
 						) {
 							AsyncImage(
-								model = ImageRequest.Builder(context)
-									.data(item.manga.coverUrl)
-									.crossfade(true)
-									.build(),
+								model = coverRequest,
 								imageLoader = imageLoader,
 								contentDescription = item.manga.title,
 								contentScale = ContentScale.Crop,

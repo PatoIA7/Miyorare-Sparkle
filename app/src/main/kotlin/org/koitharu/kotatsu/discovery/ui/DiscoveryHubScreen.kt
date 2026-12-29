@@ -100,7 +100,7 @@ fun DiscoveryHubScreen(
 			contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = bottomContentPadding),
 			verticalArrangement = Arrangement.spacedBy(18.dp),
 		) {
-			item(key = "header") {
+			item(key = "header", contentType = "catalog_header") {
 				Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 					CatalogHomeHeader(
 						service = state.request.service,
@@ -143,13 +143,13 @@ fun DiscoveryHubScreen(
 			}
 
 			if (status == DiscoveryHomeStatus.CACHED_REFRESHING || status == DiscoveryHomeStatus.CACHED_ERROR || status == DiscoveryHomeStatus.PARTIAL) {
-				item(key = "status") {
+				item(key = "status", contentType = "catalog_status") {
 					CatalogStatusBanner(status, state.failure, state.request.service, onRefresh)
 				}
 			}
 
 			if (state.request.service == ScrobblerService.MANGABAKA && account.authorized) {
-				item(key = "mangabaka_personal") {
+				item(key = "mangabaka_personal", contentType = "mangabaka_personal") {
 					MangaBakaPersonalHomeContent(
 						state = mangaBakaPersonal,
 						knownTracking = knownTracking,
@@ -163,12 +163,18 @@ fun DiscoveryHubScreen(
 			}
 
 			if (status == DiscoveryHomeStatus.FULL_ERROR) {
-				state.failure?.let { error -> item(key = "error") { CatalogFeedback(error, state.request.service, onRefresh) } }
+				state.failure?.let { error ->
+					item(key = "error", contentType = "catalog_error") {
+						CatalogFeedback(error, state.request.service, onRefresh)
+					}
+				}
 			}
-			if (status == DiscoveryHomeStatus.LOADING) item(key = "loading") { CatalogHomeLoading() }
+			if (status == DiscoveryHomeStatus.LOADING) {
+				item(key = "loading", contentType = "catalog_loading") { CatalogHomeLoading() }
+			}
 
 			if (spotlight != null && status != DiscoveryHomeStatus.LOADING && status != DiscoveryHomeStatus.FULL_ERROR) {
-				item(key = "spotlight") {
+				item(key = "spotlight", contentType = "catalog_spotlight") {
 					Box {
 						CatalogSpotlight(spotlight, imageLoader, onClick = { onItem(spotlight.item.key) })
 						spotlight.item.key.remoteId.toLongOrNull()?.let { knownTracking[it] }?.let {
@@ -178,8 +184,14 @@ fun DiscoveryHubScreen(
 				}
 			}
 
-			items(sections, key = { "${it.key.kind}_${it.key.type}" }) { section ->
-				val visibleItems = visibleDiscoveryRailItems(section, spotlight)
+			items(
+				items = sections,
+				key = { "${it.key.kind}_${it.key.type}" },
+				contentType = { "catalog_section" },
+			) { section ->
+				val visibleItems = remember(section, spotlight) {
+					visibleDiscoveryRailItems(section, spotlight)
+				}
 				Column(
 					verticalArrangement = Arrangement.spacedBy(8.dp),
 					modifier = Modifier.testTag("catalog_section_${section.key.kind}_${section.key.type}"),
@@ -188,7 +200,11 @@ fun DiscoveryHubScreen(
 					if (section.failure != null) CatalogSectionFailure(onRefresh)
 					if (visibleItems.isNotEmpty()) {
 						LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-							itemsIndexed(visibleItems, key = { _, item -> item.key.stableId }) { _, item ->
+							itemsIndexed(
+								items = visibleItems,
+								key = { _, item -> item.key.stableId },
+								contentType = { _, _ -> "catalog_card" },
+							) { _, item ->
 								CatalogTrackedCard(
 									item = item,
 									imageLoader = imageLoader,
@@ -206,7 +222,7 @@ fun DiscoveryHubScreen(
 			}
 
 			if (state.request.service == ScrobblerService.MANGABAKA) {
-				item(key = "mangabaka_explore") {
+				item(key = "mangabaka_explore", contentType = "mangabaka_explore") {
 					MangaBakaExploreByType(
 						state = mangaBakaPersonal,
 						filter = state.request.filter,
@@ -220,12 +236,12 @@ fun DiscoveryHubScreen(
 			}
 
 			if (status == DiscoveryHomeStatus.EMPTY) {
-				item(key = "empty") {
+				item(key = "empty", contentType = "catalog_empty") {
 					Text(stringResource(R.string.hub_empty), modifier = Modifier.padding(24.dp).testTag("catalog_empty"))
 				}
 			}
 
-			item(key = "footer") {
+			item(key = "footer", contentType = "catalog_footer") {
 				TextButton(onClick = onAttribution, modifier = Modifier.heightIn(min = 48.dp)) {
 					Text(stringResource(R.string.hub_attribution, catalogProviderName(state.request.service)))
 				}

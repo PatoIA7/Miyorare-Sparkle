@@ -24,6 +24,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -71,13 +72,18 @@ internal fun MangaBakaPersonalHomeContent(
 		}
 
 		if (state.library.isNotEmpty()) {
+			val visibleLibrary = remember(state.library) { state.library.take(MANGABAKA_HOME_LIBRARY_LIMIT) }
 			Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 				MangaBakaPersonalSectionHeader(
 					title = stringResource(R.string.hub_mangabaka_my_library),
 					onSeeAll = onLibrarySeeAll,
 				)
 				LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-					items(state.library.take(MANGABAKA_HOME_LIBRARY_LIMIT), key = { it.item.key.stableId }) { libraryItem ->
+					items(
+						items = visibleLibrary,
+						key = { it.item.key.stableId },
+						contentType = { "catalog_card" },
+					) { libraryItem ->
 						CatalogTrackedCard(
 							item = libraryItem.item,
 							imageLoader = imageLoader,
@@ -108,7 +114,11 @@ internal fun MangaBakaPersonalHomeContent(
 					color = MaterialTheme.colorScheme.onSurfaceVariant,
 				)
 				LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-					items(state.recommendations, key = { it.key.stableId }) { item ->
+					items(
+						items = state.recommendations,
+						key = { it.key.stableId },
+						contentType = { "catalog_card" },
+					) { item ->
 						CatalogTrackedCard(
 							item = item,
 							imageLoader = imageLoader,
@@ -142,6 +152,9 @@ internal fun MangaBakaExploreByType(
 	onSeeAll: (MangaBakaExploreType) -> Unit,
 	modifier: Modifier = Modifier,
 ) {
+	val visibleTypes = remember(filter) {
+		MangaBakaExploreType.entries.filter { it.isVisibleFor(filter) }
+	}
 	Column(
 		verticalArrangement = Arrangement.spacedBy(8.dp),
 		modifier = modifier.fillMaxWidth().testTag("mangabaka_explore_by_type"),
@@ -151,7 +164,7 @@ internal fun MangaBakaExploreByType(
 			onSeeAll = state.selectedType?.let { type -> { onSeeAll(type) } },
 		)
 		FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-			MangaBakaExploreType.entries.filter { it.isVisibleFor(filter) }.forEach { type ->
+			visibleTypes.forEach { type ->
 				FilterChip(
 					selected = state.selectedType == type,
 					onClick = { onExploreType(type) },
@@ -173,7 +186,11 @@ internal fun MangaBakaExploreByType(
 				color = MaterialTheme.colorScheme.onSurfaceVariant,
 			)
 			state.exploreItems.isNotEmpty() -> LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-				items(state.exploreItems, key = { it.key.stableId }) { item ->
+				items(
+					items = state.exploreItems,
+					key = { it.key.stableId },
+					contentType = { "catalog_card" },
+				) { item ->
 					CatalogTrackedCard(
 						item = item,
 						imageLoader = imageLoader,

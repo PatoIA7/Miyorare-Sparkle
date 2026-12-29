@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +71,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Size
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
@@ -409,7 +411,9 @@ private fun StatisticsJourneyCard(
 					fontWeight = FontWeight.SemiBold,
 					color = cs.onSurface,
 				)
-				val weekDuration = snapshot.last7Days.sumOf { it.durationMs }
+				val weekDuration = remember(snapshot.last7Days) {
+					snapshot.last7Days.sumOf { it.durationMs }
+				}
 				Text(
 					text = formatDurationCompact(weekDuration),
 					style = MaterialTheme.typography.labelMedium,
@@ -465,8 +469,8 @@ private fun WeeklyBarChart(
 	chartHeight: Dp,
 ) {
 	val cs = MaterialTheme.colorScheme
-	val maxVal = bars.maxOfOrNull { it.durationMs }?.coerceAtLeast(1L) ?: 1L
-	val hasData = bars.any { it.durationMs > 0L }
+	val maxVal = remember(bars) { bars.maxOfOrNull { it.durationMs }?.coerceAtLeast(1L) ?: 1L }
+	val hasData = remember(bars) { bars.any { it.durationMs > 0L } }
 
 	Row(
 		modifier = Modifier
@@ -614,15 +618,20 @@ private fun ShowcasePreviewRow(
 		) {
 			if (row.coverUrls.isNotEmpty()) {
 				val avatarSize = 30.dp
+				val avatarSizePx = with(LocalDensity.current) { avatarSize.roundToPx() }
 				val overlap = 10.dp
 				val totalWidth = avatarSize + (avatarSize - overlap) * (row.coverUrls.size - 1)
 				Box(modifier = Modifier.width(totalWidth).height(avatarSize)) {
 					row.coverUrls.forEachIndexed { idx, url ->
-						AsyncImage(
-							model = ImageRequest.Builder(context)
+						val imageRequest = remember(context, url, avatarSizePx) {
+							ImageRequest.Builder(context)
 								.data(url)
+								.size(Size(avatarSizePx, avatarSizePx))
 								.crossfade(true)
-								.build(),
+								.build()
+						}
+						AsyncImage(
+							model = imageRequest,
 							imageLoader = imageLoader,
 							contentDescription = null,
 							contentScale = ContentScale.Crop,
@@ -747,8 +756,18 @@ private fun UpcomingReleasesCard(
 				)
 			}
 		} else {
+			val density = LocalDensity.current
+			val coverWidthPx = with(density) { 44.dp.roundToPx() }
+			val coverHeightPx = with(density) { 60.dp.roundToPx() }
 			Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 				releases.forEach { release ->
+					val coverRequest = remember(context, release.manga.coverUrl, coverWidthPx, coverHeightPx) {
+						ImageRequest.Builder(context)
+							.data(release.manga.coverUrl)
+							.size(Size(coverWidthPx, coverHeightPx))
+							.crossfade(true)
+							.build()
+					}
 					Row(
 						modifier = Modifier
 							.fillMaxWidth()
@@ -759,10 +778,7 @@ private fun UpcomingReleasesCard(
 						horizontalArrangement = Arrangement.spacedBy(12.dp),
 					) {
 						AsyncImage(
-							model = ImageRequest.Builder(context)
-								.data(release.manga.coverUrl)
-								.crossfade(true)
-								.build(),
+							model = coverRequest,
 							imageLoader = imageLoader,
 							contentDescription = release.manga.title,
 							contentScale = ContentScale.Crop,
@@ -1162,7 +1178,8 @@ private fun ReadingDnaCard(
 		}
 
 		// Segmented horizontal format bar
-		val totalPct = formats.sumOf { it.percentage }
+		val totalPct = remember(formats) { formats.sumOf { it.percentage } }
+		val positiveFormats = remember(formats) { formats.filter { it.percentage > 0 } }
 		Row(
 			modifier = Modifier
 				.fillMaxWidth()
@@ -1171,7 +1188,7 @@ private fun ReadingDnaCard(
 				.background(cs.onSurface.copy(alpha = 0.10f)),
 		) {
 			if (totalPct > 0) {
-				formats.filter { it.percentage > 0 }.forEach { bucket ->
+				positiveFormats.forEach { bucket ->
 					Box(
 						modifier = Modifier
 							.weight(bucket.percentage.toFloat().coerceAtLeast(1f))
@@ -1396,10 +1413,12 @@ private fun ReadingDistributionCard(
 	modifier: Modifier = Modifier,
 ) {
 	val cs = MaterialTheme.colorScheme
-	val totalDuration = formats.sumOf { it.durationMs }
-	val totalPct = formats.sumOf { it.percentage }
+	val totalDuration = remember(formats) { formats.sumOf { it.durationMs } }
+	val totalPct = remember(formats) { formats.sumOf { it.percentage } }
 	val trackColor = cs.onSurface.copy(alpha = 0.12f)
-	val segmentColors = formats.map { formatColor(it.format, cs.primary, cs.tertiary) }
+	val segmentColors = remember(formats, cs.primary, cs.tertiary) {
+		formats.map { formatColor(it.format, cs.primary, cs.tertiary) }
+	}
 
 	Column(
 		modifier = modifier
@@ -1570,7 +1589,7 @@ private fun WeeklyAndHourlyActivityCard(
 	modifier: Modifier = Modifier,
 ) {
 	val cs = MaterialTheme.colorScheme
-	val peakDay = weeklyActivity.firstOrNull { it.isPeak && it.durationMs > 0L }
+	val peakDay = remember(weeklyActivity) { weeklyActivity.firstOrNull { it.isPeak && it.durationMs > 0L } }
 
 	Column(
 		modifier = modifier
@@ -1639,8 +1658,8 @@ private fun WeeklyAndHourlyActivityCard(
 				)
 			}
 
-			val maxHour = hourlyActivity.hourDurationsMs.maxOrNull()?.coerceAtLeast(1L) ?: 1L
-			val hasHourly = hourlyActivity.hourDurationsMs.any { it > 0L }
+			val maxHour = remember(hourlyActivity) { hourlyActivity.hourDurationsMs.maxOrNull()?.coerceAtLeast(1L) ?: 1L }
+			val hasHourly = remember(hourlyActivity) { hourlyActivity.hourDurationsMs.any { it > 0L } }
 			Row(
 				modifier = Modifier
 					.fillMaxWidth()
@@ -1697,7 +1716,7 @@ fun HomeAchievementsTab(
 	var filter by rememberSaveable { mutableStateOf(HomeAchievementFilter.ALL) }
 
 	val allAchievements = stats.achievements
-	val unlockedCount = allAchievements.count { it.isUnlocked }
+	val unlockedCount = remember(allAchievements) { allAchievements.count { it.isUnlocked } }
 	val totalCount = allAchievements.size.coerceAtLeast(1)
 	val overallFraction = unlockedCount.toFloat() / totalCount.toFloat()
 

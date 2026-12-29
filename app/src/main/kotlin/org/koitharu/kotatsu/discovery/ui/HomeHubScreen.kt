@@ -64,6 +64,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
@@ -77,12 +78,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Size
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.Flow
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.FavouriteCategory
@@ -314,8 +318,8 @@ fun HomeHubScreen(
 								headerHeightPx = size.height.toFloat()
 							}
 						}
-						.offset(y = with(density) { headerOffsetPx.toDp() })
-						.alpha(1f - collapseFraction * 0.65f),
+						.offset { IntOffset(0, headerOffsetPx.roundToInt()) }
+						.graphicsLayer { alpha = 1f - collapseFraction * 0.65f },
 				)
 			}
 
@@ -534,10 +538,13 @@ private fun ProfileHubHeader(
 	modifier: Modifier = Modifier,
 ) {
 	val context = LocalContext.current
+	val density = LocalDensity.current
 	val cs = MaterialTheme.colorScheme
 	val progress = remember(stats.lifetimeXp) { ReaderJourneyRules.progress(stats.lifetimeXp) }
-	val selectedTitle = profile.selectedTitle
-		?.takeIf { selected -> stats.achievements.any { it.id == selected && it.isUnlocked } }
+	val selectedTitle = remember(profile.selectedTitle, stats.achievements) {
+		profile.selectedTitle
+			?.takeIf { selected -> stats.achievements.any { it.id == selected && it.isUnlocked } }
+	}
 	val titleText = selectedTitle?.let { stringResource(it.achievementTitleRes) }
 		?: stringResource(progress.rank.rankTitleRes)
 	val displayName = profile.displayName.ifBlank { stringResource(R.string.home_hub_default_reader_name) }
@@ -545,6 +552,27 @@ private fun ProfileHubHeader(
 
 	val bannerHeight = 132.dp
 	val avatarSize = 80.dp
+	val bannerHeightPx = with(density) { bannerHeight.roundToPx() }
+	val bannerWidthPx = context.resources.displayMetrics.widthPixels.coerceAtMost(1080)
+	val avatarSizePx = with(density) { avatarSize.roundToPx() }
+	val bannerRequest = remember(context, profile.bannerUri, bannerWidthPx, bannerHeightPx) {
+		profile.bannerUri?.takeIf { it.isNotBlank() }?.let { uri ->
+			ImageRequest.Builder(context)
+				.data(uri)
+				.size(Size(bannerWidthPx, bannerHeightPx))
+				.crossfade(true)
+				.build()
+		}
+	}
+	val avatarRequest = remember(context, profile.avatarUri, avatarSizePx) {
+		profile.avatarUri?.takeIf { it.isNotBlank() }?.let { uri ->
+			ImageRequest.Builder(context)
+				.data(uri)
+				.size(Size(avatarSizePx, avatarSizePx))
+				.crossfade(true)
+				.build()
+		}
+	}
 
 	Column(modifier = modifier.background(cs.background)) {
 		Box(modifier = Modifier.fillMaxWidth().height(bannerHeight + avatarSize / 2)) {
@@ -563,12 +591,9 @@ private fun ProfileHubHeader(
 						),
 					),
 			) {
-				if (!profile.bannerUri.isNullOrBlank()) {
+				if (bannerRequest != null) {
 					AsyncImage(
-						model = ImageRequest.Builder(context)
-							.data(profile.bannerUri)
-							.crossfade(true)
-							.build(),
+						model = bannerRequest,
 						imageLoader = imageLoader,
 						contentDescription = stringResource(R.string.home_hub_profile_banner_cd),
 						contentScale = ContentScale.Crop,
@@ -600,12 +625,9 @@ private fun ProfileHubHeader(
 					.border(2.5.dp, cs.background, CircleShape),
 				contentAlignment = Alignment.Center,
 			) {
-				if (!profile.avatarUri.isNullOrBlank()) {
+				if (avatarRequest != null) {
 					AsyncImage(
-						model = ImageRequest.Builder(context)
-							.data(profile.avatarUri)
-							.crossfade(true)
-							.build(),
+						model = avatarRequest,
 						imageLoader = imageLoader,
 						contentDescription = stringResource(R.string.home_hub_profile_avatar_cd),
 						contentScale = ContentScale.Crop,
@@ -1045,9 +1067,32 @@ private fun EditLocalProfileSheet(
 	onPickAvatar: (Uri?) -> Unit,
 ) {
 	val context = LocalContext.current
+	val density = LocalDensity.current
 	val cs = MaterialTheme.colorScheme
 	val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 	var nameInput by remember(profile.displayName) { mutableStateOf(profile.displayName) }
+
+	val bannerPreviewWidthPx = context.resources.displayMetrics.widthPixels.coerceAtMost(960)
+	val bannerPreviewHeightPx = with(density) { 92.dp.roundToPx() }
+	val avatarPreviewSizePx = with(density) { 64.dp.roundToPx() }
+	val bannerPreviewRequest = remember(context, profile.bannerUri, bannerPreviewWidthPx, bannerPreviewHeightPx) {
+		profile.bannerUri?.takeIf { it.isNotBlank() }?.let { uri ->
+			ImageRequest.Builder(context)
+				.data(uri)
+				.size(Size(bannerPreviewWidthPx, bannerPreviewHeightPx))
+				.crossfade(true)
+				.build()
+		}
+	}
+	val avatarPreviewRequest = remember(context, profile.avatarUri, avatarPreviewSizePx) {
+		profile.avatarUri?.takeIf { it.isNotBlank() }?.let { uri ->
+			ImageRequest.Builder(context)
+				.data(uri)
+				.size(Size(avatarPreviewSizePx, avatarPreviewSizePx))
+				.crossfade(true)
+				.build()
+		}
+	}
 
 	val bannerLauncher = rememberLauncherForActivityResult(
 		contract = ActivityResultContracts.PickVisualMedia(),
@@ -1102,12 +1147,9 @@ private fun EditLocalProfileSheet(
 						},
 					contentAlignment = Alignment.Center,
 				) {
-					if (!profile.bannerUri.isNullOrBlank()) {
+					if (bannerPreviewRequest != null) {
 						AsyncImage(
-							model = ImageRequest.Builder(context)
-								.data(profile.bannerUri)
-								.crossfade(true)
-								.build(),
+							model = bannerPreviewRequest,
 							imageLoader = imageLoader,
 							contentDescription = stringResource(R.string.home_hub_banner_preview_cd),
 							contentScale = ContentScale.Crop,
@@ -1146,12 +1188,9 @@ private fun EditLocalProfileSheet(
 						},
 					contentAlignment = Alignment.Center,
 				) {
-					if (!profile.avatarUri.isNullOrBlank()) {
+					if (avatarPreviewRequest != null) {
 						AsyncImage(
-							model = ImageRequest.Builder(context)
-								.data(profile.avatarUri)
-								.crossfade(true)
-								.build(),
+							model = avatarPreviewRequest,
 							imageLoader = imageLoader,
 							contentDescription = stringResource(R.string.home_hub_avatar_preview_cd),
 							contentScale = ContentScale.Crop,
