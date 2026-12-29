@@ -6,7 +6,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,10 +27,8 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -79,7 +76,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.size.Size
+import coil3.size.Size as CoilSize
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
@@ -138,7 +135,7 @@ private fun Modifier.showcaseSurface(
 }
 
 @Composable
-fun HomeShowcaseScreen(
+fun HomeShowcaseTab(
 	state: HomeShowcaseState,
 	imageLoader: ImageLoader,
 	bottomInset: Dp,
@@ -156,94 +153,111 @@ fun HomeShowcaseScreen(
 	var seeAllType by rememberSaveable { mutableStateOf<ShowcaseSeeAllType?>(null) }
 	var selectedAuthorName by rememberSaveable { mutableStateOf<String?>(null) }
 
-	Column(
-		modifier = modifier
-			.fillMaxSize()
-			.verticalScroll(rememberScrollState())
-			.padding(top = 8.dp, bottom = bottomInset + SHOWCASE_BOTTOM_CLEARANCE),
+	LazyColumn(
+		modifier = modifier.fillMaxSize(),
+		contentPadding = PaddingValues(
+			top = 8.dp,
+			bottom = bottomInset + SHOWCASE_BOTTOM_CLEARANCE,
+		),
 		verticalArrangement = Arrangement.spacedBy(20.dp),
 	) {
 		// Showcase header + Edit Showcase pill button
-		ShowcaseHeader(
-			onEditClick = { showEditSheet = true },
-			modifier = Modifier
-				.fillMaxWidth()
-				.padding(horizontal = 16.dp),
-		)
-
-		if (state.isLoading) {
-			Box(
-				modifier = Modifier
-					.fillMaxWidth()
-					.height(220.dp),
-				contentAlignment = Alignment.Center,
-			) {
-				CircularProgressIndicator(color = cs.onSurface)
-			}
-		} else if (state.isEmpty) {
-			ShowcaseEmptyCard(
+		item(key = "showcase_header", contentType = "showcase_header") {
+			ShowcaseHeader(
+				onEditClick = { showEditSheet = true },
 				modifier = Modifier
 					.fillMaxWidth()
 					.padding(horizontal = 16.dp),
 			)
-		} else {
-			// Featured Manga carousel
-			ShowcaseWorkCarousel(
-				title = stringResource(R.string.home_hub_featured_manga),
-				items = state.manga,
-				showChapterCount = true,
-				imageLoader = imageLoader,
-				onSeeAll = { seeAllType = ShowcaseSeeAllType.MANGA },
-				onMangaClick = onMangaClick,
-			)
+		}
 
-			// Featured Novels carousel
-			ShowcaseWorkCarousel(
-				title = stringResource(R.string.home_hub_featured_novels),
-				items = state.novels,
-				showChapterCount = true,
-				imageLoader = imageLoader,
-				onSeeAll = { seeAllType = ShowcaseSeeAllType.NOVELS },
-				onMangaClick = onMangaClick,
-			)
-
-			// Featured Doujins & One-shots carousel
-			ShowcaseWorkCarousel(
-				title = stringResource(R.string.home_hub_featured_doujins),
-				items = state.doujinsAndOneShots,
-				showChapterCount = false,
-				imageLoader = imageLoader,
-				onSeeAll = { seeAllType = ShowcaseSeeAllType.DOUJINS },
-				onMangaClick = onMangaClick,
-			)
-
-			// Favorite Authors carousel
-			ShowcaseAuthorsCarousel(
-				authors = state.authors,
-				imageLoader = imageLoader,
-				onSeeAll = { seeAllType = ShowcaseSeeAllType.AUTHORS },
-				onAuthorClick = { showEditSheet = true },
-				onAuthorLongClick = { author -> selectedAuthorName = author.name },
-			)
-
-			// Podium / All-Time Top 3 centerpiece
-			if (state.podium.isNotEmpty()) {
-				ShowcasePodiumCard(
-					entries = state.podium,
-					imageLoader = imageLoader,
-					onMangaClick = onMangaClick,
-					onSlotLongPress = { rank ->
-						initialPodiumRank = rank
-						showPodiumSheet = true
-					},
-					onChangeTop3Click = {
-						initialPodiumRank = 1
-						showPodiumSheet = true
-					},
+		if (state.isLoading) {
+			item(key = "showcase_loading", contentType = "showcase_loading") {
+				Box(
+					modifier = Modifier
+						.fillMaxWidth()
+						.height(220.dp),
+					contentAlignment = Alignment.Center,
+				) {
+					CircularProgressIndicator(color = cs.onSurface)
+				}
+			}
+		} else if (state.isEmpty) {
+			item(key = "showcase_empty", contentType = "showcase_empty") {
+				ShowcaseEmptyCard(
 					modifier = Modifier
 						.fillMaxWidth()
 						.padding(horizontal = 16.dp),
 				)
+			}
+		} else {
+			// Featured Manga carousel
+			item(key = "carousel_manga", contentType = "showcase_work_carousel") {
+				ShowcaseWorkCarousel(
+					title = stringResource(R.string.home_hub_featured_manga),
+					items = state.manga,
+					showChapterCount = true,
+					imageLoader = imageLoader,
+					onSeeAll = { seeAllType = ShowcaseSeeAllType.MANGA },
+					onMangaClick = onMangaClick,
+				)
+			}
+
+			// Featured Novels carousel
+			item(key = "carousel_novels", contentType = "showcase_work_carousel") {
+				ShowcaseWorkCarousel(
+					title = stringResource(R.string.home_hub_featured_novels),
+					items = state.novels,
+					showChapterCount = true,
+					imageLoader = imageLoader,
+					onSeeAll = { seeAllType = ShowcaseSeeAllType.NOVELS },
+					onMangaClick = onMangaClick,
+				)
+			}
+
+			// Featured Doujins & One-shots carousel
+			item(key = "carousel_doujins", contentType = "showcase_work_carousel") {
+				ShowcaseWorkCarousel(
+					title = stringResource(R.string.home_hub_featured_doujins),
+					items = state.doujinsAndOneShots,
+					showChapterCount = false,
+					imageLoader = imageLoader,
+					onSeeAll = { seeAllType = ShowcaseSeeAllType.DOUJINS },
+					onMangaClick = onMangaClick,
+				)
+			}
+
+			// Favorite Authors carousel
+			item(key = "carousel_authors", contentType = "showcase_authors_carousel") {
+				ShowcaseAuthorsCarousel(
+					authors = state.authors,
+					imageLoader = imageLoader,
+					onSeeAll = { seeAllType = ShowcaseSeeAllType.AUTHORS },
+					onAuthorClick = { showEditSheet = true },
+					onAuthorLongClick = { author -> selectedAuthorName = author.name },
+				)
+			}
+
+			// Podium / All-Time Top 3 centerpiece
+			if (state.podium.isNotEmpty()) {
+				item(key = "showcase_podium", contentType = "showcase_podium") {
+					ShowcasePodiumCard(
+						entries = state.podium,
+						imageLoader = imageLoader,
+						onMangaClick = onMangaClick,
+						onSlotLongPress = { rank ->
+							initialPodiumRank = rank
+							showPodiumSheet = true
+						},
+						onChangeTop3Click = {
+							initialPodiumRank = 1
+							showPodiumSheet = true
+						},
+						modifier = Modifier
+							.fillMaxWidth()
+							.padding(horizontal = 16.dp),
+					)
+				}
 			}
 		}
 	}
@@ -289,7 +303,9 @@ fun HomeShowcaseScreen(
 	}
 
 	selectedAuthorName?.let { authorName ->
-		val selectedAuthor = state.allAuthors.firstOrNull { it.name == authorName }
+		val selectedAuthor = remember(state.allAuthors, authorName) {
+			state.allAuthors.firstOrNull { it.name == authorName }
+		}
 		if (selectedAuthor != null) {
 			AuthorWorksBottomSheet(
 				author = selectedAuthor,
@@ -526,7 +542,7 @@ private fun ShowcaseWorkCard(
 	val coverRequest = remember(context, item.manga.coverUrl, coverWidthPx, coverHeightPx) {
 		ImageRequest.Builder(context)
 			.data(item.manga.coverUrl)
-			.size(Size(coverWidthPx, coverHeightPx))
+			.size(CoilSize(coverWidthPx, coverHeightPx))
 			.crossfade(true)
 			.build()
 	}
@@ -687,7 +703,7 @@ private fun ShowcaseAuthorsCarousel(
 						author.avatarCoverUrl?.takeIf { it.isNotBlank() }?.let { url ->
 							ImageRequest.Builder(context)
 								.data(url)
-								.size(Size(avatarSizePx, avatarSizePx))
+								.size(CoilSize(avatarSizePx, avatarSizePx))
 								.crossfade(true)
 								.build()
 						}
@@ -763,7 +779,7 @@ private fun ShowcasePodiumCard(
 	modifier: Modifier = Modifier,
 ) {
 	val cs = MaterialTheme.colorScheme
-	val byRank = entries.associateBy { it.rank }
+	val byRank = remember(entries) { entries.associateBy { it.rank } }
 	val first = byRank[1]
 	val second = byRank[2]
 	val third = byRank[3]
@@ -959,7 +975,7 @@ private fun PodiumSlotColumn(
 				val podiumRequest = remember(context, entry.item.manga.coverUrl, podiumWidthPx, podiumHeightPx) {
 					ImageRequest.Builder(context)
 						.data(entry.item.manga.coverUrl)
-						.size(Size(podiumWidthPx, podiumHeightPx))
+						.size(CoilSize(podiumWidthPx, podiumHeightPx))
 						.crossfade(true)
 						.build()
 				}
@@ -1111,13 +1127,16 @@ private fun EditShowcaseSheet(
 			}
 
 			// Category chips
-			Row(
-				modifier = Modifier
-					.fillMaxWidth()
-					.horizontalScroll(rememberScrollState()),
+			val editCategories = remember { ShowcaseEditCategory.entries }
+			LazyRow(
+				modifier = Modifier.fillMaxWidth(),
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 			) {
-				ShowcaseEditCategory.entries.forEach { cat ->
+				items(
+					items = editCategories,
+					key = { it.name },
+					contentType = { "edit_category_chip" },
+				) { cat ->
 					val selected = cat == category
 					FilterChip(
 						selected = selected,
@@ -1196,7 +1215,7 @@ private fun EditShowcaseSheet(
 							author.avatarCoverUrl?.takeIf { it.isNotBlank() }?.let { url ->
 								ImageRequest.Builder(context)
 									.data(url)
-									.size(Size(authorAvatarPx, authorAvatarPx))
+									.size(CoilSize(authorAvatarPx, authorAvatarPx))
 									.crossfade(true)
 									.build()
 							}
@@ -1275,7 +1294,7 @@ private fun EditShowcaseSheet(
 						val coverRequest = remember(context, item.manga.coverUrl, workThumbWidthPx, workThumbHeightPx) {
 							ImageRequest.Builder(context)
 								.data(item.manga.coverUrl)
-								.size(Size(workThumbWidthPx, workThumbHeightPx))
+								.size(CoilSize(workThumbWidthPx, workThumbHeightPx))
 								.crossfade(true)
 								.build()
 						}
@@ -1364,8 +1383,12 @@ private fun ChangeTop3Sheet(
 	val context = LocalContext.current
 	val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 	var selectedRank by rememberSaveable { mutableIntStateOf(initialRank.coerceIn(1, 3)) }
-	val existingEntry = state.podium.firstOrNull { it.rank == selectedRank }
-	val existingOverride = state.overrides.podiumOverrides[selectedRank]
+	val existingEntry = remember(state.podium, selectedRank) {
+		state.podium.firstOrNull { it.rank == selectedRank }
+	}
+	val existingOverride = remember(state.overrides.podiumOverrides, selectedRank) {
+		state.overrides.podiumOverrides[selectedRank]
+	}
 	var selectedMangaId by remember(selectedRank, existingOverride?.mangaId, existingEntry?.item?.manga?.id) {
 		mutableStateOf(existingOverride?.mangaId ?: existingEntry?.item?.manga?.id)
 	}
@@ -1501,7 +1524,7 @@ private fun ChangeTop3Sheet(
 					val coverRequest = remember(context, item.manga.coverUrl, thumbWidthPx, thumbHeightPx) {
 						ImageRequest.Builder(context)
 							.data(item.manga.coverUrl)
-							.size(Size(thumbWidthPx, thumbHeightPx))
+							.size(CoilSize(thumbWidthPx, thumbHeightPx))
 							.crossfade(true)
 							.build()
 					}
@@ -1664,7 +1687,7 @@ private fun ShowcaseSeeAllSheet(
 								author.avatarCoverUrl?.takeIf { it.isNotBlank() }?.let { url ->
 									ImageRequest.Builder(context)
 										.data(url)
-										.size(Size(avatarSizePx, avatarSizePx))
+										.size(CoilSize(avatarSizePx, avatarSizePx))
 										.crossfade(true)
 										.build()
 								}
@@ -1922,7 +1945,7 @@ private fun AuthorWorksBottomSheet(
 						val coverRequest = remember(context, item.manga.coverUrl, thumbWidthPx, thumbHeightPx) {
 							ImageRequest.Builder(context)
 								.data(item.manga.coverUrl)
-								.size(Size(thumbWidthPx, thumbHeightPx))
+								.size(CoilSize(thumbWidthPx, thumbHeightPx))
 								.crossfade(true)
 								.build()
 						}

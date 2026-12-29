@@ -1790,7 +1790,6 @@
     <!-- Home Hub & Profile -->
     <string name="home_hub_mode_summary">Resumen</string>
     <string name="home_hub_tab_general">General</string>
-    <string name="home_hub_tab_trending">Tendencias</string>
     <string name="home_hub_tab_statistics">Estadísticas</string>
     <string name="home_hub_tab_showcase">Vitrina</string>
     <string name="home_hub_tab_achievements">Logros</string>

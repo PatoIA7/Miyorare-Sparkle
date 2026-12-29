@@ -1733,7 +1733,6 @@
     <!-- Home Hub & Profile -->
     <string name="home_hub_mode_summary">Summary</string>
     <string name="home_hub_tab_general">General</string>
-    <string name="home_hub_tab_trending">Trending</string>
     <string name="home_hub_tab_statistics">Statistics</string>
     <string name="home_hub_tab_showcase">Showcase</string>
     <string name="home_hub_tab_achievements">Achievements</string>

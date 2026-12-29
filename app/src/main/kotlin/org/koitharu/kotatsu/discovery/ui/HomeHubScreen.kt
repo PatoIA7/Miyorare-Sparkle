@@ -8,7 +8,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,10 +26,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -42,7 +41,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -57,7 +55,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -76,7 +73,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -85,9 +81,8 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.size.Size
+import coil3.size.Size as CoilSize
 import kotlin.math.roundToInt
-import kotlinx.coroutines.flow.Flow
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.model.MangaNovelSection
@@ -99,16 +94,8 @@ import org.koitharu.kotatsu.details.domain.FavouriteReleasePredictionsUseCase
 import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
 import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
 import org.koitharu.kotatsu.details.ui.prediction.ChapterReleasePredictionRoute
-import org.koitharu.kotatsu.discovery.domain.CatalogAccountState
-import org.koitharu.kotatsu.discovery.domain.CatalogFilter
-import org.koitharu.kotatsu.discovery.domain.CatalogSectionKey
-import org.koitharu.kotatsu.discovery.domain.CatalogTrackingEntry
-import org.koitharu.kotatsu.discovery.domain.DiscoveryHubState
 import org.koitharu.kotatsu.discovery.domain.HomeShowcaseState
-import org.koitharu.kotatsu.discovery.domain.MangaBakaExploreType
-import org.koitharu.kotatsu.discovery.domain.MangaBakaPersonalHomeState
 import org.koitharu.kotatsu.discovery.domain.ShowcaseFormat
-import org.koitharu.kotatsu.discovery.domain.TrackerCatalogKey
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.history.ui.NativeHistoryUiState
 import org.koitharu.kotatsu.list.domain.ListFilterOption
@@ -119,7 +106,6 @@ import org.koitharu.kotatsu.readerjourney.domain.ReaderJourneyCosmeticLoadout
 import org.koitharu.kotatsu.readerjourney.domain.ReaderJourneyRules
 import org.koitharu.kotatsu.readerjourney.domain.ReaderProfileSettings
 import org.koitharu.kotatsu.readerjourney.ui.titleRes as rankTitleRes
-import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.stats.domain.ReadingStats
 import org.koitharu.kotatsu.stats.domain.StatsContentScope
 import org.koitharu.kotatsu.stats.domain.StatsMatureMode
@@ -135,7 +121,6 @@ enum class HomeHubMode(@androidx.annotation.StringRes val labelRes: Int) {
 
 private enum class HomeSummaryTab(@androidx.annotation.StringRes val labelRes: Int) {
 	GENERAL(R.string.home_hub_tab_general),
-	TRENDING(R.string.home_hub_tab_trending),
 	STATISTICS(R.string.home_hub_tab_statistics),
 	SHOWCASE(R.string.home_hub_tab_showcase),
 	ACHIEVEMENTS(R.string.home_hub_tab_achievements),
@@ -143,32 +128,7 @@ private enum class HomeSummaryTab(@androidx.annotation.StringRes val labelRes: I
 
 @Composable
 fun HomeHubScreen(
-	// Discovery / Trending state
-	discoveryState: DiscoveryHubState,
-	services: List<ScrobblerService>,
 	imageLoader: ImageLoader,
-	onProvider: (ScrobblerService) -> Unit,
-	onFilter: (CatalogFilter) -> Unit,
-	onRefresh: () -> Unit,
-	onSearch: () -> Unit,
-	onItem: (TrackerCatalogKey) -> Unit,
-	onSection: (CatalogSectionKey) -> Unit,
-	onAttribution: () -> Unit,
-	scrollRequests: Flow<Unit>,
-	showLocalSearch: Boolean,
-	account: CatalogAccountState,
-	knownTracking: Map<Long, CatalogTrackingEntry>,
-	mangaBakaPersonal: MangaBakaPersonalHomeState,
-	onAccountLogin: () -> Unit,
-	onAccountProfile: () -> Unit,
-	onAccountMyList: () -> Unit,
-	onAccountManage: () -> Unit,
-	onAccountLogout: () -> Unit,
-	onMangaBakaPersonalRetry: () -> Unit,
-	onMangaBakaReconnect: () -> Unit,
-	onMangaBakaLibrarySeeAll: () -> Unit,
-	onMangaBakaExploreType: (MangaBakaExploreType) -> Unit,
-	onMangaBakaExploreSeeAll: (MangaBakaExploreType) -> Unit,
 	// Profile & Reader Journey state
 	stats: ReadingStats,
 	statsLoading: Boolean,
@@ -378,36 +338,6 @@ fun HomeHubScreen(
 								)
 							}
 
-							HomeSummaryTab.TRENDING -> {
-								DiscoveryHubScreen(
-									state = discoveryState,
-									services = services,
-									imageLoader = imageLoader,
-									onProvider = onProvider,
-									onFilter = onFilter,
-									onRefresh = onRefresh,
-									onSearch = onSearch,
-									onItem = onItem,
-									onSection = onSection,
-									onAttribution = onAttribution,
-									scrollRequests = scrollRequests,
-									showLocalSearch = showLocalSearch,
-									account = account,
-									knownTracking = knownTracking,
-									mangaBakaPersonal = mangaBakaPersonal,
-									onAccountLogin = onAccountLogin,
-									onAccountProfile = onAccountProfile,
-									onAccountMyList = onAccountMyList,
-									onAccountManage = onAccountManage,
-									onAccountLogout = onAccountLogout,
-									onMangaBakaPersonalRetry = onMangaBakaPersonalRetry,
-									onMangaBakaReconnect = onMangaBakaReconnect,
-									onMangaBakaLibrarySeeAll = onMangaBakaLibrarySeeAll,
-									onMangaBakaExploreType = onMangaBakaExploreType,
-									onMangaBakaExploreSeeAll = onMangaBakaExploreSeeAll,
-								)
-							}
-
 							HomeSummaryTab.STATISTICS -> {
 								HomeStatisticsTab(
 									snapshot = summarySnapshot,
@@ -418,7 +348,7 @@ fun HomeHubScreen(
 							}
 
 							HomeSummaryTab.SHOWCASE -> {
-								HomeShowcaseScreen(
+								HomeShowcaseTab(
 									state = showcaseState,
 									imageLoader = imageLoader,
 									bottomInset = bottomInset,
@@ -559,7 +489,7 @@ private fun ProfileHubHeader(
 		profile.bannerUri?.takeIf { it.isNotBlank() }?.let { uri ->
 			ImageRequest.Builder(context)
 				.data(uri)
-				.size(Size(bannerWidthPx, bannerHeightPx))
+				.size(CoilSize(bannerWidthPx, bannerHeightPx))
 				.crossfade(true)
 				.build()
 		}
@@ -568,7 +498,7 @@ private fun ProfileHubHeader(
 		profile.avatarUri?.takeIf { it.isNotBlank() }?.let { uri ->
 			ImageRequest.Builder(context)
 				.data(uri)
-				.size(Size(avatarSizePx, avatarSizePx))
+				.size(CoilSize(avatarSizePx, avatarSizePx))
 				.crossfade(true)
 				.build()
 		}
@@ -1020,13 +950,17 @@ private fun HomeSummarySubTabs(
 	modifier: Modifier = Modifier,
 ) {
 	val cs = MaterialTheme.colorScheme
-	Row(
-		modifier = modifier
-			.horizontalScroll(rememberScrollState())
-			.padding(horizontal = 16.dp),
+	val tabs = remember { HomeSummaryTab.entries }
+	LazyRow(
+		modifier = modifier,
+		contentPadding = PaddingValues(horizontal = 16.dp),
 		horizontalArrangement = Arrangement.spacedBy(8.dp),
 	) {
-		HomeSummaryTab.entries.forEach { tab ->
+		items(
+			items = tabs,
+			key = { it.name },
+			contentType = { "summary_sub_tab" },
+		) { tab ->
 			val isSelected = tab == selected
 			val shape = RoundedCornerShape(50)
 			Box(
@@ -1079,7 +1013,7 @@ private fun EditLocalProfileSheet(
 		profile.bannerUri?.takeIf { it.isNotBlank() }?.let { uri ->
 			ImageRequest.Builder(context)
 				.data(uri)
-				.size(Size(bannerPreviewWidthPx, bannerPreviewHeightPx))
+				.size(CoilSize(bannerPreviewWidthPx, bannerPreviewHeightPx))
 				.crossfade(true)
 				.build()
 		}
@@ -1088,7 +1022,7 @@ private fun EditLocalProfileSheet(
 		profile.avatarUri?.takeIf { it.isNotBlank() }?.let { uri ->
 			ImageRequest.Builder(context)
 				.data(uri)
-				.size(Size(avatarPreviewSizePx, avatarPreviewSizePx))
+				.size(CoilSize(avatarPreviewSizePx, avatarPreviewSizePx))
 				.crossfade(true)
 				.build()
 		}

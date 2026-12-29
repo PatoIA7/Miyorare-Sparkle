@@ -34,7 +34,6 @@ import androidx.lifecycle.repeatOnLifecycle
 import coil3.ImageLoader
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.search.SearchBar
-import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -48,18 +47,15 @@ import org.koitharu.kotatsu.core.nav.router
 import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 import org.koitharu.kotatsu.core.ui.util.ReversibleActionObserver
 import org.koitharu.kotatsu.core.util.ShareHelper
-import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
 import org.koitharu.kotatsu.core.util.ext.observeEvent
 import org.koitharu.kotatsu.history.ui.HistoryListViewModel
 import org.koitharu.kotatsu.list.domain.ListFilterOption
 import org.koitharu.kotatsu.main.ui.MainActivity
-import org.koitharu.kotatsu.main.ui.hasSharedSearchBar
 import org.koitharu.kotatsu.main.ui.installSharedSearchBarOwner
 import org.koitharu.kotatsu.main.ui.ownsSharedSearchBar
 import org.koitharu.kotatsu.main.ui.releaseSharedSearchBarOwner
 import org.koitharu.kotatsu.main.ui.updateSharedSearchBarHint
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
-import org.koitharu.kotatsu.scrobbling.common.ui.ScrobblerAuthHelper
 import org.koitharu.kotatsu.settings.compose.MiyorareTheme
 import org.koitharu.kotatsu.stats.domain.YearInReview
 import org.koitharu.kotatsu.stats.share.YearInReviewShareCard
@@ -69,7 +65,6 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class DiscoveryHubFragment : Fragment() {
 	@Inject lateinit var imageLoader: ImageLoader
-	@Inject lateinit var scrobblerAuthHelper: ScrobblerAuthHelper
 	private val viewModel by viewModels<DiscoveryHubViewModel>()
 	private val statsViewModel by viewModels<StatsViewModel>()
 	private val homeSummaryViewModel by viewModels<HomeSummaryViewModel>()
@@ -92,10 +87,6 @@ class DiscoveryHubFragment : Fragment() {
 		setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
 		setContent { MiyorareTheme {
 			CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onSurface) {
-				val state by viewModel.state.collectAsState()
-				val account by viewModel.account.collectAsState()
-				val knownTracking by viewModel.knownTracking.collectAsState()
-				val mangaBakaPersonal by viewModel.mangaBakaPersonal.collectAsState()
 				val stats by statsViewModel.stats.collectAsState()
 				val statsLoading by statsViewModel.isLoading.collectAsState()
 				val period by statsViewModel.period.collectAsState()
@@ -110,35 +101,7 @@ class DiscoveryHubFragment : Fragment() {
 				val showcaseState by homeSummaryViewModel.showcaseState.collectAsState()
 				val historyState by historyViewModel.nativeHistoryState.collectAsState()
 				HomeHubScreen(
-					discoveryState = state,
-					services = viewModel.services,
 					imageLoader = imageLoader,
-					onProvider = viewModel::selectProvider,
-					onFilter = viewModel::selectFilter,
-					onRefresh = viewModel::refresh,
-					onSearch = ::openTrackerSearch,
-					onItem = { startActivity(TrackerCatalogActivity.detailsIntent(requireContext(), it)) },
-					onSection = { startActivity(TrackerCatalogActivity.sectionIntent(requireContext(), it)) },
-					onAttribution = { router.openExternalBrowser(providerHome(state.request.service)) },
-					scrollRequests = scrollRequests,
-					showLocalSearch = (activity as? MainActivity)?.hasSharedSearchBar() != true,
-					account = account,
-					knownTracking = knownTracking,
-					mangaBakaPersonal = mangaBakaPersonal,
-					onAccountLogin = { startAccountAuth(state.request.service) },
-					onAccountProfile = { account.profileUrl?.let(router::openExternalBrowser) },
-					onAccountMyList = { router.openScrobblerSettings(state.request.service) },
-					onAccountManage = router::openSettings,
-					onAccountLogout = viewModel::logoutAccount,
-					onMangaBakaPersonalRetry = viewModel::retryMangaBakaPersonal,
-					onMangaBakaReconnect = { startAccountAuth(ScrobblerService.MANGABAKA) },
-					onMangaBakaLibrarySeeAll = {
-						startActivity(TrackerCatalogActivity.mangaBakaLibraryIntent(requireContext(), state.request.filter))
-					},
-					onMangaBakaExploreType = viewModel::selectMangaBakaExploreType,
-					onMangaBakaExploreSeeAll = { type ->
-						startActivity(TrackerCatalogActivity.mangaBakaExploreIntent(requireContext(), type))
-					},
 					stats = stats,
 					statsLoading = statsLoading,
 					period = period,
@@ -416,12 +379,6 @@ class DiscoveryHubFragment : Fragment() {
 		super.onDestroyView()
 	}
 
-	private fun startAccountAuth(service: ScrobblerService) {
-		scrobblerAuthHelper.startAuth(requireContext(), service).onFailure {
-			Snackbar.make(requireView(), it.getDisplayMessage(resources), Snackbar.LENGTH_LONG).show()
-		}
-	}
-
 	private fun installSearchHandlerForMode() {
 		val host = activity as? MainActivity ?: return
 		if (activeMode == HomeHubMode.HISTORY) {
@@ -535,14 +492,6 @@ class DiscoveryHubFragment : Fragment() {
 
 	private fun searchHint(service: ScrobblerService): String =
 		getString(R.string.hub_search_hint_provider, catalogProviderName(service))
-
-	private fun providerHome(service: ScrobblerService): String = when (service) {
-		ScrobblerService.ANILIST -> "https://anilist.co"
-		ScrobblerService.MAL -> "https://myanimelist.net"
-		ScrobblerService.KITSU -> "https://kitsu.app"
-		ScrobblerService.MANGABAKA -> "https://mangabaka.org"
-		else -> error("Unsupported Tracker Home provider $service")
-	}
 
 	private fun openTrackerSearch() {
 		val request = viewModel.state.value.request
