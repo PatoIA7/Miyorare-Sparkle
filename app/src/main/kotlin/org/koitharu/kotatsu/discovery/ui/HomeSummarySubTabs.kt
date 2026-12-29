@@ -71,7 +71,7 @@ import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
-import coil3.size.Size
+import coil3.size.Size as CoilSize
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
@@ -626,7 +626,7 @@ private fun ShowcasePreviewRow(
 						val imageRequest = remember(context, url, avatarSizePx) {
 							ImageRequest.Builder(context)
 								.data(url)
-								.size(Size(avatarSizePx, avatarSizePx))
+								.size(CoilSize(avatarSizePx, avatarSizePx))
 								.crossfade(true)
 								.build()
 						}
@@ -764,7 +764,7 @@ private fun UpcomingReleasesCard(
 					val coverRequest = remember(context, release.manga.coverUrl, coverWidthPx, coverHeightPx) {
 						ImageRequest.Builder(context)
 							.data(release.manga.coverUrl)
-							.size(Size(coverWidthPx, coverHeightPx))
+							.size(CoilSize(coverWidthPx, coverHeightPx))
 							.crossfade(true)
 							.build()
 					}
