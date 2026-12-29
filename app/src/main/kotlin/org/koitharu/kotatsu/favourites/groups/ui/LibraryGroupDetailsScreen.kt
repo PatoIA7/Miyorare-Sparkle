@@ -80,6 +80,7 @@ import androidx.compose.ui.zIndex
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.crossfade
 import dev.chrisbanes.haze.HazeState
 import java.util.Locale
 import org.koitharu.kotatsu.R
@@ -2110,7 +2111,7 @@ private fun DistinctSourcesSheet(
 					items = sources,
 					key = { it.source.name },
 				) { entry ->
-					val faviconRequest = remember(entry.source) {
+					val faviconRequest = remember<ImageRequest>(entry.source) {
 						ImageRequest.Builder(context)
 							.data(entry.source.faviconUri())
 							.mangaSourceExtra(entry.source)
