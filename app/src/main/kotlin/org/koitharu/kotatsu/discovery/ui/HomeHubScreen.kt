@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.discovery.ui
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,8 +32,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +92,8 @@ import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
 import org.koitharu.kotatsu.details.domain.FavouriteReleasePredictionsUseCase
+import org.koitharu.kotatsu.details.ui.detailsOverlayBorder
+import org.koitharu.kotatsu.details.ui.detailsOverlayContainerColor
 import org.koitharu.kotatsu.details.ui.prediction.ChapterReleasePredictionRoute
 import org.koitharu.kotatsu.discovery.domain.CatalogAccountState
 import org.koitharu.kotatsu.discovery.domain.CatalogFilter
@@ -208,6 +214,17 @@ fun HomeHubScreen(
 	onHistoryToggleFavorite: (Manga) -> Unit,
 	onHistoryResumeClick: (Manga) -> Unit,
 	onHistoryLoadMore: () -> Unit,
+	selectedHistoryIds: Set<Long> = emptySet(),
+	canSaveOrFixSelectedHistory: Boolean = false,
+	onHistoryToggleSelection: (Long) -> Unit = {},
+	onHistoryStartSelection: (Long) -> Unit = {},
+	onHistoryClearSelection: () -> Unit = {},
+	onHistoryShareSelected: () -> Unit = {},
+	onHistoryRemoveSelected: () -> Unit = {},
+	onHistorySaveSelected: () -> Unit = {},
+	onHistoryAddToFavoritesSelected: () -> Unit = {},
+	onHistoryFixSelected: () -> Unit = {},
+	onHistoryMarkCompletedSelected: () -> Unit = {},
 	historySortDialogRequest: Int = 0,
 	historyClearDialogRequest: Int = 0,
 	historyDisplayDialogRequest: Int = 0,
@@ -217,6 +234,11 @@ fun HomeHubScreen(
 	var summaryTab by rememberSaveable { mutableStateOf(HomeSummaryTab.GENERAL) }
 	var showEditDialog by rememberSaveable { mutableStateOf(false) }
 	var showCalendarSheet by rememberSaveable { mutableStateOf(false) }
+	val isHistorySelectionActive = mode == HomeHubMode.HISTORY && selectedHistoryIds.isNotEmpty()
+
+	BackHandler(enabled = isHistorySelectionActive) {
+		onHistoryClearSelection()
+	}
 
 	LaunchedEffect(mode) {
 		onModeChange(mode)
@@ -297,14 +319,31 @@ fun HomeHubScreen(
 				)
 			}
 
-			// Top Mode Switcher: Summary / History
-			HomeModeSwitcher(
-				selected = mode,
-				onSelect = { mode = it },
-				modifier = Modifier
-					.fillMaxWidth()
-					.padding(horizontal = 16.dp, vertical = 8.dp),
-			)
+			// Top Mode Switcher: Summary / History (replaced by contextual bar during History selection)
+			if (isHistorySelectionActive) {
+				HistorySelectionActionBar(
+					selectedCount = selectedHistoryIds.size,
+					canSaveOrFix = canSaveOrFixSelectedHistory,
+					onClose = onHistoryClearSelection,
+					onShare = onHistoryShareSelected,
+					onRemove = onHistoryRemoveSelected,
+					onSave = onHistorySaveSelected,
+					onAddToFavorites = onHistoryAddToFavoritesSelected,
+					onFix = onHistoryFixSelected,
+					onMarkCompleted = onHistoryMarkCompletedSelected,
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(horizontal = 16.dp, vertical = 8.dp),
+				)
+			} else {
+				HomeModeSwitcher(
+					selected = mode,
+					onSelect = { mode = it },
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(horizontal = 16.dp, vertical = 8.dp),
+				)
+			}
 
 			// Content area
 			when (mode) {
@@ -418,6 +457,9 @@ fun HomeHubScreen(
 							onMangaClick = onMangaClick,
 							onResumeClick = onHistoryResumeClick,
 							onLoadMore = onHistoryLoadMore,
+							selectedIds = selectedHistoryIds,
+							onToggleSelection = onHistoryToggleSelection,
+							onStartSelection = onHistoryStartSelection,
 							sortDialogRequest = historySortDialogRequest,
 							clearDialogRequest = historyClearDialogRequest,
 							displayDialogRequest = historyDisplayDialogRequest,
@@ -762,6 +804,187 @@ private fun HomeModeSwitcher(
 					fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
 					color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
 					maxLines = 1,
+				)
+			}
+		}
+	}
+}
+
+@Composable
+private fun HistorySelectionActionBar(
+	selectedCount: Int,
+	canSaveOrFix: Boolean,
+	onClose: () -> Unit,
+	onShare: () -> Unit,
+	onRemove: () -> Unit,
+	onSave: () -> Unit,
+	onAddToFavorites: () -> Unit,
+	onFix: () -> Unit,
+	onMarkCompleted: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val cs = MaterialTheme.colorScheme
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val darkTheme = cs.background.luminance() < 0.5f
+	var menuExpanded by remember { mutableStateOf(false) }
+	val barShape = RoundedCornerShape(50)
+
+	Row(
+		modifier = modifier
+			.hubSurface(shape = barShape, accent = cs.primary)
+			.padding(horizontal = 6.dp, vertical = 2.dp),
+		verticalAlignment = Alignment.CenterVertically,
+	) {
+		IconButton(onClick = onClose) {
+			Icon(
+				painter = painterResource(R.drawable.ic_close),
+				contentDescription = stringResource(R.string.close),
+				tint = cs.onSurface,
+				modifier = Modifier.size(22.dp),
+			)
+		}
+
+		Text(
+			text = selectedCount.toString(),
+			style = MaterialTheme.typography.titleMedium,
+			fontWeight = FontWeight.Bold,
+			color = cs.onSurface,
+			maxLines = 1,
+			modifier = Modifier.padding(horizontal = 4.dp),
+		)
+
+		Spacer(modifier = Modifier.weight(1f))
+
+		IconButton(onClick = onShare) {
+			Icon(
+				painter = painterResource(R.drawable.ic_share),
+				contentDescription = stringResource(R.string.share),
+				tint = cs.onSurface,
+				modifier = Modifier.size(21.dp),
+			)
+		}
+
+		IconButton(onClick = onRemove) {
+			Icon(
+				painter = painterResource(R.drawable.ic_delete),
+				contentDescription = stringResource(R.string.remove),
+				tint = cs.onSurface,
+				modifier = Modifier.size(21.dp),
+			)
+		}
+
+		Box {
+			IconButton(onClick = { menuExpanded = true }) {
+				Icon(
+					painter = painterResource(R.drawable.ic_more_vert),
+					contentDescription = stringResource(R.string.more),
+					tint = cs.onSurface,
+					modifier = Modifier.size(21.dp),
+				)
+			}
+
+			DropdownMenu(
+				expanded = menuExpanded,
+				onDismissRequest = { menuExpanded = false },
+				tonalElevation = 0.dp,
+				shadowElevation = if (surfaceConfig.entireUi.isGlass) 2.dp else 4.dp,
+				containerColor = surfaceConfig.detailsOverlayContainerColor(
+					baseColor = if (darkTheme && cs.background == Color.Black) Color(0xFF16161B) else cs.surfaceContainer,
+					darkTheme = darkTheme,
+					accent = cs.primary,
+					hasScrim = false,
+				),
+				border = surfaceConfig.detailsOverlayBorder(
+					darkTheme = darkTheme,
+					accent = cs.primary,
+				),
+			) {
+				if (canSaveOrFix) {
+					DropdownMenuItem(
+						text = {
+							Text(
+								text = stringResource(R.string.save),
+								color = cs.onSurface,
+							)
+						},
+						leadingIcon = {
+							Icon(
+								painter = painterResource(R.drawable.ic_save),
+								contentDescription = null,
+								tint = cs.onSurface,
+								modifier = Modifier.size(20.dp),
+							)
+						},
+						onClick = {
+							menuExpanded = false
+							onSave()
+						},
+					)
+				}
+
+				DropdownMenuItem(
+					text = {
+						Text(
+							text = stringResource(R.string.add_to_favourites),
+							color = cs.onSurface,
+						)
+					},
+					leadingIcon = {
+						Icon(
+							painter = painterResource(R.drawable.ic_heart_outline),
+							contentDescription = null,
+							tint = cs.onSurface,
+							modifier = Modifier.size(20.dp),
+						)
+					},
+					onClick = {
+						menuExpanded = false
+						onAddToFavorites()
+					},
+				)
+
+				if (canSaveOrFix) {
+					DropdownMenuItem(
+						text = {
+							Text(
+								text = stringResource(R.string.fix),
+								color = cs.onSurface,
+							)
+						},
+						leadingIcon = {
+							Icon(
+								painter = painterResource(R.drawable.ic_auto_fix),
+								contentDescription = null,
+								tint = cs.onSurface,
+								modifier = Modifier.size(20.dp),
+							)
+						},
+						onClick = {
+							menuExpanded = false
+							onFix()
+						},
+					)
+				}
+
+				DropdownMenuItem(
+					text = {
+						Text(
+							text = stringResource(R.string.mark_as_completed),
+							color = cs.onSurface,
+						)
+					},
+					leadingIcon = {
+						Icon(
+							painter = painterResource(R.drawable.ic_eye_check),
+							contentDescription = null,
+							tint = cs.onSurface,
+							modifier = Modifier.size(20.dp),
+						)
+					},
+					onClick = {
+						menuExpanded = false
+						onMarkCompleted()
+					},
 				)
 			}
 		}

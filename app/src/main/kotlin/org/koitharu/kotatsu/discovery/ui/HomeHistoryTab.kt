@@ -1,10 +1,11 @@
 package org.koitharu.kotatsu.discovery.ui
 
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,7 +30,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,11 +37,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -59,8 +56,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import android.content.Context
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -104,7 +103,6 @@ private val HISTORY_NAV_BOTTOM_CLEARANCE = 108.dp
 private val HISTORY_STAR_AMBER_DARK = Color(0xFFFFC107)
 private val HISTORY_STAR_AMBER_LIGHT = Color(0xFF8A5A00)
 private val HISTORY_HEART_RED = Color(0xFFFF5C7A)
-private val HISTORY_SWIPE_DELETE = Color(0xFFB3261E)
 
 @Composable
 private fun adaptiveHistoryStarColor(): Color {
@@ -161,6 +159,9 @@ fun HomeHistoryContent(
 	onMangaClick: (Manga) -> Unit,
 	onResumeClick: (Manga) -> Unit,
 	onLoadMore: () -> Unit,
+	selectedIds: Set<Long> = emptySet(),
+	onToggleSelection: (Long) -> Unit = {},
+	onStartSelection: (Long) -> Unit = {},
 	sortDialogRequest: Int = 0,
 	clearDialogRequest: Int = 0,
 	displayDialogRequest: Int = 0,
@@ -297,10 +298,12 @@ fun HomeHistoryContent(
 						listMode = state.listMode,
 						today = state.today,
 						imageLoader = imageLoader,
+						selectedIds = selectedIds,
 						onMangaClick = onMangaClick,
 						onResumeClick = onResumeClick,
 						onToggleFavorite = onToggleFavorite,
-						onRemoveEntry = onRemoveEntry,
+						onToggleSelection = onToggleSelection,
+						onStartSelection = onStartSelection,
 					)
 				}
 
@@ -628,13 +631,16 @@ private fun HistoryDateGroupSection(
 	listMode: ListMode,
 	today: LocalDate,
 	imageLoader: ImageLoader,
+	selectedIds: Set<Long>,
 	onMangaClick: (Manga) -> Unit,
 	onResumeClick: (Manga) -> Unit,
 	onToggleFavorite: (Manga) -> Unit,
-	onRemoveEntry: (Long) -> Unit,
+	onToggleSelection: (Long) -> Unit,
+	onStartSelection: (Long) -> Unit,
 ) {
 	val cs = MaterialTheme.colorScheme
 	val cardShape = RoundedCornerShape(22.dp)
+	val isSelectionActive = selectedIds.isNotEmpty()
 
 	Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
 		if (!group.title.isNullOrBlank()) {
@@ -674,11 +680,18 @@ private fun HistoryDateGroupSection(
 							horizontalArrangement = Arrangement.spacedBy(10.dp),
 						) {
 							rowItems.forEach { entry ->
+								val isSelected = entry.manga.id in selectedIds
 								HistoryGridCard(
 									entry = entry,
 									showTitle = showTitle,
+									isSelected = isSelected,
+									isSelectionActive = isSelectionActive,
 									imageLoader = imageLoader,
-									onClick = { onMangaClick(entry.manga) },
+									onClick = {
+										if (isSelectionActive) onToggleSelection(entry.manga.id)
+										else onMangaClick(entry.manga)
+									},
+									onLongClick = { onStartSelection(entry.manga.id) },
 									onToggleFavorite = { onToggleFavorite(entry.manga) },
 									modifier = Modifier.weight(1f),
 								)
@@ -699,15 +712,21 @@ private fun HistoryDateGroupSection(
 						.historySurface(shape = cardShape),
 				) {
 					group.items.forEachIndexed { index, entry ->
-						SwipeableHistoryEntryRow(
+						val isSelected = entry.manga.id in selectedIds
+						HistoryEntryRow(
 							entry = entry,
 							compact = compact,
+							isSelected = isSelected,
+							isSelectionActive = isSelectionActive,
 							today = today,
 							imageLoader = imageLoader,
-							onClick = { onMangaClick(entry.manga) },
+							onClick = {
+								if (isSelectionActive) onToggleSelection(entry.manga.id)
+								else onMangaClick(entry.manga)
+							},
+							onLongClick = { onStartSelection(entry.manga.id) },
 							onResumeClick = { onResumeClick(entry.manga) },
 							onToggleFavorite = { onToggleFavorite(entry.manga) },
-							onRemove = { onRemoveEntry(entry.manga.id) },
 						)
 						if (index < group.items.lastIndex) {
 							HorizontalDivider(
@@ -723,92 +742,22 @@ private fun HistoryDateGroupSection(
 	}
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun SwipeableHistoryEntryRow(
-	entry: NativeHistoryEntry,
-	compact: Boolean,
-	today: LocalDate,
-	imageLoader: ImageLoader,
-	onClick: () -> Unit,
-	onResumeClick: () -> Unit,
-	onToggleFavorite: () -> Unit,
-	onRemove: () -> Unit,
-) {
-	val dismissState = rememberSwipeToDismissBoxState(
-		confirmValueChange = { value ->
-			if (value == SwipeToDismissBoxValue.EndToStart) {
-				onRemove()
-				true
-			} else {
-				false
-			}
-		},
-	)
-
-	SwipeToDismissBox(
-		state = dismissState,
-		enableDismissFromStartToEnd = false,
-		enableDismissFromEndToStart = true,
-		backgroundContent = {
-			val bgColor by animateColorAsState(
-				targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
-					HISTORY_SWIPE_DELETE.copy(alpha = 0.90f)
-				} else {
-					HISTORY_SWIPE_DELETE.copy(alpha = 0.25f)
-				},
-				label = "history_swipe_bg",
-			)
-			Box(
-				modifier = Modifier
-					.fillMaxSize()
-					.background(bgColor)
-					.padding(horizontal = 20.dp),
-				contentAlignment = Alignment.CenterEnd,
-			) {
-				Row(
-					verticalAlignment = Alignment.CenterVertically,
-					horizontalArrangement = Arrangement.spacedBy(6.dp),
-				) {
-					Icon(
-						painter = painterResource(R.drawable.ic_delete),
-						contentDescription = stringResource(R.string.home_hub_remove_from_history_cd),
-						tint = Color.White,
-						modifier = Modifier.size(18.dp),
-					)
-					Text(
-						text = stringResource(R.string.remove),
-						style = MaterialTheme.typography.labelMedium,
-						fontWeight = FontWeight.SemiBold,
-						color = Color.White,
-					)
-				}
-			}
-		},
-	) {
-		HistoryEntryRow(
-			entry = entry,
-			compact = compact,
-			today = today,
-			imageLoader = imageLoader,
-			onClick = onClick,
-			onResumeClick = onResumeClick,
-			onToggleFavorite = onToggleFavorite,
-		)
-	}
-}
-
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HistoryEntryRow(
 	entry: NativeHistoryEntry,
 	compact: Boolean,
+	isSelected: Boolean,
+	isSelectionActive: Boolean,
 	today: LocalDate,
 	imageLoader: ImageLoader,
 	onClick: () -> Unit,
+	onLongClick: () -> Unit,
 	onResumeClick: () -> Unit,
 	onToggleFavorite: () -> Unit,
 ) {
 	val context = LocalContext.current
+	val haptic = LocalHapticFeedback.current
 	val cs = MaterialTheme.colorScheme
 	val manga = entry.manga
 	val history = entry.history
@@ -841,7 +790,17 @@ private fun HistoryEntryRow(
 		modifier = Modifier
 			.fillMaxWidth()
 			.background(rowBg)
-			.clickable(onClick = onClick)
+			.then(
+				if (isSelected) Modifier.background(cs.primaryContainer.copy(alpha = 0.32f))
+				else Modifier,
+			)
+			.combinedClickable(
+				onClick = onClick,
+				onLongClick = {
+					haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+					onLongClick()
+				},
+			)
 			.padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 11.dp),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -864,6 +823,13 @@ private fun HistoryEntryRow(
 				contentScale = ContentScale.Crop,
 				modifier = Modifier.fillMaxSize(),
 			)
+			if (isSelected) {
+				Box(
+					modifier = Modifier
+						.fillMaxSize()
+						.background(cs.primary.copy(alpha = 0.22f)),
+				)
+			}
 		}
 
 		// Middle info column
@@ -932,54 +898,67 @@ private fun HistoryEntryRow(
 			}
 		}
 
-		// Trailing actions: Resume + Quick Favorite toggle
-		Column(
-			horizontalAlignment = Alignment.CenterHorizontally,
-			verticalArrangement = Arrangement.spacedBy(4.dp),
-		) {
-			Box(
-				modifier = Modifier
-					.size(if (compact) 34.dp else 38.dp)
-					.clip(CircleShape)
-					.background(cs.primaryContainer)
-					.clickable(onClick = onResumeClick),
-				contentAlignment = Alignment.Center,
+		// Trailing actions: Selection check indicator when selecting, otherwise Resume + Quick Favorite toggle
+		if (isSelectionActive) {
+			HistorySelectionBadge(
+				isSelected = isSelected,
+				onDarkScrim = false,
+				modifier = Modifier.padding(end = 4.dp),
+			)
+		} else {
+			Column(
+				horizontalAlignment = Alignment.CenterHorizontally,
+				verticalArrangement = Arrangement.spacedBy(4.dp),
 			) {
-				Icon(
-					painter = painterResource(R.drawable.ic_play),
-					contentDescription = stringResource(R.string.home_hub_resume_reading_cd),
-					tint = cs.onPrimaryContainer,
-					modifier = Modifier.size(if (compact) 16.dp else 18.dp),
-				)
-			}
+				Box(
+					modifier = Modifier
+						.size(if (compact) 34.dp else 38.dp)
+						.clip(CircleShape)
+						.background(cs.primaryContainer)
+						.clickable(onClick = onResumeClick),
+					contentAlignment = Alignment.Center,
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_play),
+						contentDescription = stringResource(R.string.home_hub_resume_reading_cd),
+						tint = cs.onPrimaryContainer,
+						modifier = Modifier.size(if (compact) 16.dp else 18.dp),
+					)
+				}
 
-			IconButton(
-				onClick = onToggleFavorite,
-				modifier = Modifier.size(30.dp),
-			) {
-				Icon(
-					painter = painterResource(
-						if (entry.isFavorite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
-					),
-					contentDescription = stringResource(if (entry.isFavorite) R.string.home_hub_manage_favorites_cd else R.string.home_hub_add_to_favorites_cd),
-					tint = if (entry.isFavorite) HISTORY_HEART_RED else cs.onSurfaceVariant,
-					modifier = Modifier.size(16.dp),
-				)
+				IconButton(
+					onClick = onToggleFavorite,
+					modifier = Modifier.size(30.dp),
+				) {
+					Icon(
+						painter = painterResource(
+							if (entry.isFavorite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
+						),
+						contentDescription = stringResource(if (entry.isFavorite) R.string.home_hub_manage_favorites_cd else R.string.home_hub_add_to_favorites_cd),
+						tint = if (entry.isFavorite) HISTORY_HEART_RED else cs.onSurfaceVariant,
+						modifier = Modifier.size(16.dp),
+					)
+				}
 			}
 		}
 	}
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HistoryGridCard(
 	entry: NativeHistoryEntry,
 	showTitle: Boolean,
+	isSelected: Boolean,
+	isSelectionActive: Boolean,
 	imageLoader: ImageLoader,
 	onClick: () -> Unit,
+	onLongClick: () -> Unit,
 	onToggleFavorite: () -> Unit,
 	modifier: Modifier = Modifier,
 ) {
 	val context = LocalContext.current
+	val haptic = LocalHapticFeedback.current
 	val cs = MaterialTheme.colorScheme
 	val manga = entry.manga
 	val percent = entry.history.percent.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
@@ -988,7 +967,13 @@ private fun HistoryGridCard(
 	Column(
 		modifier = modifier
 			.clip(shape)
-			.clickable(onClick = onClick),
+			.combinedClickable(
+				onClick = onClick,
+				onLongClick = {
+					haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+					onLongClick()
+				},
+			),
 		verticalArrangement = Arrangement.spacedBy(5.dp),
 	) {
 		Box(
@@ -996,6 +981,10 @@ private fun HistoryGridCard(
 				.fillMaxWidth()
 				.aspectRatio(2f / 3f)
 				.clip(shape)
+				.then(
+					if (isSelected) Modifier.border(2.dp, cs.primary, shape)
+					else Modifier,
+				)
 				.background(cs.surfaceContainerHigh),
 		) {
 			AsyncImage(
@@ -1008,6 +997,15 @@ private fun HistoryGridCard(
 				contentScale = ContentScale.Crop,
 				modifier = Modifier.fillMaxSize(),
 			)
+
+			// Selection tint overlay
+			if (isSelected) {
+				Box(
+					modifier = Modifier
+						.fillMaxSize()
+						.background(cs.primary.copy(alpha = 0.22f)),
+				)
+			}
 
 			// Subtle bottom gradient for progress bar
 			Box(
@@ -1022,25 +1020,36 @@ private fun HistoryGridCard(
 					),
 			)
 
-			// Quick favorite icon in top-end
-			Box(
-				modifier = Modifier
-					.align(Alignment.TopEnd)
-					.padding(5.dp)
-					.size(26.dp)
-					.clip(CircleShape)
-					.background(Color.Black.copy(alpha = 0.52f))
-					.clickable(onClick = onToggleFavorite),
-				contentAlignment = Alignment.Center,
-			) {
-				Icon(
-					painter = painterResource(
-						if (entry.isFavorite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
-					),
-					contentDescription = stringResource(if (entry.isFavorite) R.string.home_hub_manage_favorites_cd else R.string.home_hub_add_to_favorites_cd),
-					tint = if (entry.isFavorite) HISTORY_HEART_RED else Color.White.copy(alpha = 0.88f),
-					modifier = Modifier.size(14.dp),
+			if (isSelectionActive) {
+				// Selection badge in top-start while multi-selecting
+				HistorySelectionBadge(
+					isSelected = isSelected,
+					onDarkScrim = true,
+					modifier = Modifier
+						.align(Alignment.TopStart)
+						.padding(6.dp),
 				)
+			} else {
+				// Quick favorite icon in top-end
+				Box(
+					modifier = Modifier
+						.align(Alignment.TopEnd)
+						.padding(5.dp)
+						.size(26.dp)
+						.clip(CircleShape)
+						.background(Color.Black.copy(alpha = 0.52f))
+						.clickable(onClick = onToggleFavorite),
+					contentAlignment = Alignment.Center,
+				) {
+					Icon(
+						painter = painterResource(
+							if (entry.isFavorite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
+						),
+						contentDescription = stringResource(if (entry.isFavorite) R.string.home_hub_manage_favorites_cd else R.string.home_hub_add_to_favorites_cd),
+						tint = if (entry.isFavorite) HISTORY_HEART_RED else Color.White.copy(alpha = 0.88f),
+						modifier = Modifier.size(14.dp),
+					)
+				}
 			}
 
 			// Progress bar overlay at bottom
@@ -1067,6 +1076,46 @@ private fun HistoryGridCard(
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
 				modifier = Modifier.padding(horizontal = 2.dp),
+			)
+		}
+	}
+}
+
+@Composable
+private fun HistorySelectionBadge(
+	isSelected: Boolean,
+	onDarkScrim: Boolean,
+	modifier: Modifier = Modifier,
+) {
+	val cs = MaterialTheme.colorScheme
+	Box(
+		modifier = modifier
+			.size(24.dp)
+			.clip(CircleShape)
+			.then(
+				if (isSelected) {
+					Modifier.background(cs.primary, CircleShape)
+				} else {
+					Modifier
+						.background(
+							if (onDarkScrim) Color.Black.copy(alpha = 0.48f) else Color.Transparent,
+							CircleShape,
+						)
+						.border(
+							width = 1.8.dp,
+							color = if (onDarkScrim) Color.White.copy(alpha = 0.85f) else cs.onSurfaceVariant.copy(alpha = 0.72f),
+							shape = CircleShape,
+						)
+				},
+			),
+		contentAlignment = Alignment.Center,
+	) {
+		if (isSelected) {
+			Icon(
+				painter = painterResource(R.drawable.ic_check),
+				contentDescription = null,
+				tint = cs.onPrimary,
+				modifier = Modifier.size(15.dp),
 			)
 		}
 	}

@@ -19,6 +19,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.core.view.MenuProvider
@@ -40,8 +41,11 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.alternatives.ui.AutoFixService
 import org.koitharu.kotatsu.core.model.MangaNovelSection
+import org.koitharu.kotatsu.core.model.isLocal
 import org.koitharu.kotatsu.core.nav.router
+import org.koitharu.kotatsu.core.ui.dialog.buildAlertDialog
 import org.koitharu.kotatsu.core.ui.util.ReversibleActionObserver
 import org.koitharu.kotatsu.core.util.ShareHelper
 import org.koitharu.kotatsu.core.util.ext.getDisplayMessage
@@ -79,6 +83,7 @@ class DiscoveryHubFragment : Fragment() {
 	private val historySortDialogRequest = mutableIntStateOf(0)
 	private val historyClearDialogRequest = mutableIntStateOf(0)
 	private val historyDisplayDialogRequest = mutableIntStateOf(0)
+	private val selectedHistoryIds = mutableStateOf<Set<Long>>(emptySet())
 
 	fun scrollToTop() { scrollRequests.tryEmit(Unit) }
 
@@ -167,6 +172,7 @@ class DiscoveryHubFragment : Fragment() {
 					predictionsUseCase = homeSummaryViewModel.predictionsUseCase,
 					historyState = historyState,
 					onHistorySectionChange = { section ->
+						selectedHistoryIds.value = emptySet()
 						historyViewModel.selectSection(section)
 						if (activeMode == HomeHubMode.HISTORY) {
 							updateActiveSearchHint()
@@ -184,6 +190,86 @@ class DiscoveryHubFragment : Fragment() {
 					onHistoryToggleFavorite = { manga -> router.showFavoriteDialog(manga) },
 					onHistoryResumeClick = { manga -> router.openReader(manga) },
 					onHistoryLoadMore = historyViewModel::requestMoreNativeItems,
+					selectedHistoryIds = selectedHistoryIds.value,
+					canSaveOrFixSelectedHistory = run {
+						val ids = selectedHistoryIds.value
+						val selected = historyState.entries.filter { it.manga.id in ids }.map { it.manga }
+						selected.isNotEmpty() && selected.none { it.isLocal }
+					},
+					onHistoryToggleSelection = { mangaId ->
+						val current = selectedHistoryIds.value
+						selectedHistoryIds.value = if (mangaId in current) current - mangaId else current + mangaId
+					},
+					onHistoryStartSelection = { mangaId ->
+						selectedHistoryIds.value = selectedHistoryIds.value + mangaId
+					},
+					onHistoryClearSelection = {
+						selectedHistoryIds.value = emptySet()
+					},
+					onHistoryShareSelected = {
+						val ids = selectedHistoryIds.value
+						val items = historyState.entries.filter { it.manga.id in ids }.map { it.manga }.toSet()
+						if (items.isNotEmpty()) {
+							ShareHelper(requireContext()).shareMangaLinks(items)
+						}
+						selectedHistoryIds.value = emptySet()
+					},
+					onHistoryRemoveSelected = {
+						val ids = selectedHistoryIds.value
+						if (ids.isNotEmpty()) {
+							historyViewModel.removeFromHistory(ids)
+						}
+						selectedHistoryIds.value = emptySet()
+					},
+					onHistorySaveSelected = {
+						val ids = selectedHistoryIds.value
+						val items = historyState.entries.filter { it.manga.id in ids }.map { it.manga }.toSet()
+						if (items.isNotEmpty()) {
+							router.showDownloadDialog(items, view)
+						}
+						selectedHistoryIds.value = emptySet()
+					},
+					onHistoryAddToFavoritesSelected = {
+						val ids = selectedHistoryIds.value
+						val items = historyState.entries.filter { it.manga.id in ids }.map { it.manga }.toSet()
+						if (items.isNotEmpty()) {
+							router.showFavoriteDialog(items)
+						}
+						selectedHistoryIds.value = emptySet()
+					},
+					onHistoryFixSelected = {
+						val idsSnapshot = selectedHistoryIds.value
+						if (idsSnapshot.isNotEmpty()) {
+							val ctx = context ?: return@HomeHubScreen
+							buildAlertDialog(ctx, isCentered = true) {
+								setTitle(R.string.fix)
+								setIcon(R.drawable.ic_auto_fix)
+								setMessage(R.string.migration_fix_entry_prompt)
+								setNegativeButton(android.R.string.cancel, null)
+								setPositiveButton(R.string.fix) { _, _ ->
+									AutoFixService.start(ctx, idsSnapshot)
+									selectedHistoryIds.value = emptySet()
+								}
+							}.show()
+						}
+					},
+					onHistoryMarkCompletedSelected = {
+						val ids = selectedHistoryIds.value
+						val itemsSnapshot = historyState.entries.filter { it.manga.id in ids }.map { it.manga }.toSet()
+						if (itemsSnapshot.isNotEmpty()) {
+							val ctx = context ?: return@HomeHubScreen
+							buildAlertDialog(ctx, isCentered = true) {
+								setTitle(R.string.mark_as_completed)
+								setIcon(R.drawable.ic_eye_check)
+								setMessage(R.string.mark_as_completed_prompt)
+								setNegativeButton(android.R.string.cancel, null)
+								setPositiveButton(android.R.string.ok) { _, _ ->
+									historyViewModel.markAsRead(itemsSnapshot)
+									selectedHistoryIds.value = emptySet()
+								}
+							}.show()
+						}
+					},
 					historySortDialogRequest = historySortDialogRequest.intValue,
 					historyClearDialogRequest = historyClearDialogRequest.intValue,
 					historyDisplayDialogRequest = historyDisplayDialogRequest.intValue,
@@ -197,6 +283,7 @@ class DiscoveryHubFragment : Fragment() {
 		if (activeMode == mode) return
 		activeMode = mode
 		if (mode == HomeHubMode.SUMMARY) {
+			selectedHistoryIds.value = emptySet()
 			exitInlineHistorySearch(clearQuery = false)
 		}
 		if (!isHidden && view != null) {
@@ -309,6 +396,7 @@ class DiscoveryHubFragment : Fragment() {
 	override fun onHiddenChanged(hidden: Boolean) {
 		super.onHiddenChanged(hidden)
 		if (hidden) {
+			selectedHistoryIds.value = emptySet()
 			exitInlineHistorySearch(clearQuery = false)
 			releaseDiscoverySearchHandler()
 		} else if (view != null) {
