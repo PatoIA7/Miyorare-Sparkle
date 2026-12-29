@@ -36,31 +36,7 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Debug APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          GRADLE_LOG="build-debug.log"
-          EXTRA_FLAGS=()
-          for attempt in 1 2 3; do
-            echo "Debug build attempt ${attempt}/3..."
-            set +e
-            ./gradlew :app:assembleDebug --max-workers=2 --no-daemon --stacktrace "${EXTRA_FLAGS[@]}" 2>&1 | tee "$GRADLE_LOG"
-            STATUS=${PIPESTATUS[0]}
-            set -e
-
-            if [ "$STATUS" -eq 0 ]; then
-              break
-            fi
-
-            if [ "$attempt" -lt 3 ] && grep -Eq "UnknownPluginException|Could not resolve|could not resolve plugin artifact|Could not GET|Could not HEAD" "$GRADLE_LOG"; then
-              echo "::warning::Transient Gradle plugin/dependency resolution failure on attempt ${attempt}; retrying in 15s with --refresh-dependencies..."
-              EXTRA_FLAGS=(--refresh-dependencies)
-              sleep 15
-              continue
-            fi
-
-            exit "$STATUS"
-          done
+        run: ./gradlew :app:assembleDebug --max-workers=3 --no-daemon --stacktrace
 
       - name: Collect Debug APK
         id: apk
