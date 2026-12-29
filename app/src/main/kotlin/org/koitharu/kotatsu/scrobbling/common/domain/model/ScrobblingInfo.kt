@@ -16,6 +16,7 @@ data class ScrobblingInfo(
 	val coverUrl: String,
 	val description: CharSequence?,
 	val externalUrl: String,
+	val altTitles: List<String> = emptyList(),
 ) : ListModel {
 
 	override fun areItemsTheSame(other: ListModel): Boolean {

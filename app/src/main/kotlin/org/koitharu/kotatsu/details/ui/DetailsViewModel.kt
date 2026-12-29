@@ -372,6 +372,20 @@ class DetailsViewModel @Inject constructor(
 		.withErrorHandling()
 		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, emptyList())
 
+	val primaryScrobblerId: StateFlow<Int?> = interactor.observePrimaryScrobblerId(mangaId)
+		.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, null)
+
+	fun setPrimaryScrobbler(service: ScrobblerService) {
+		interactor.setPrimaryScrobblerId(mangaId, service.id)
+	}
+
+	fun availableUnlinkedScrobblers(linked: List<ScrobblingInfo>): List<ScrobblerService> {
+		val linkedServices = linked.mapTo(HashSet()) { it.scrobbler }
+		return scrobblers
+			.filter { it.isEnabled && it.scrobblerService !in linkedServices }
+			.map { it.scrobblerService }
+	}
+
 	private val peopleProviders = ScrobblerService.entries
 		.mapNotNull { scrobblerRepositories[it] as? TrackerDetailsProvider }.associateBy { it.detailsService }
 	private val peopleContent = setOf(TrackerContent.CHARACTERS, TrackerContent.STAFF)
@@ -835,12 +849,29 @@ class DetailsViewModel @Inject constructor(
 			?.takeIf { it.isEpubFile }
 	}
 
-	fun updateScrobbling(index: Int, rating: Float, status: ScrobblingStatus?) {
-		val scrobbler = getScrobbler(index) ?: return
+	fun updateScrobbling(
+		index: Int,
+		rating: Float,
+		status: ScrobblingStatus?,
+		chapter: Int? = null,
+	) {
+		val info = scrobblingInfo.value.getOrNull(index) ?: return
+		updateScrobbling(info.scrobbler, rating, status, chapter)
+	}
+
+	fun updateScrobbling(
+		service: ScrobblerService,
+		rating: Float,
+		status: ScrobblingStatus?,
+		chapter: Int? = null,
+	) {
+		val scrobbler = getScrobblerByService(service) ?: return
 		if (scrobbler is MangaUpdatesScrobbler) {
-			val target = scrobblingInfo.value.getOrNull(index)?.targetId ?: return
+			val target = scrobblingInfo.value.find { it.scrobbler == service }?.targetId ?: return
 			val edit = scrobbler.captureEdit(mangaId, target) ?: return
-			launchJob(Dispatchers.Default) { scrobbler.updateScrobblingInfo(edit, rating, status) }
+			launchJob(Dispatchers.Default) {
+				scrobbler.updateScrobblingInfo(edit, rating, status, chapter)
+			}
 			return
 		}
 		launchJob(Dispatchers.Default) {
@@ -849,17 +880,31 @@ class DetailsViewModel @Inject constructor(
 				rating = rating,
 				status = status,
 				comment = null,
+				chapter = chapter,
 			)
 		}
 	}
 
 	fun unregisterScrobbling(index: Int) {
-		val scrobbler = getScrobbler(index) ?: return
+		val info = scrobblingInfo.value.getOrNull(index) ?: return
+		unregisterScrobbling(info.scrobbler)
+	}
+
+	fun unregisterScrobbling(service: ScrobblerService) {
+		val scrobbler = getScrobblerByService(service) ?: return
 		launchJob(Dispatchers.Default) {
 			scrobbler.unregisterScrobbling(
 				mangaId = mangaId,
 			)
 		}
+	}
+
+	private fun getScrobblerByService(service: ScrobblerService): Scrobbler? {
+		val scrobbler = scrobblers.find { it.scrobblerService == service && it.isEnabled }
+		if (scrobbler == null) {
+			errorEvent.call(IllegalStateException("Scrobbler [$service] is not available"))
+		}
+		return scrobbler
 	}
 
 	fun removeFromHistory() {

@@ -140,11 +140,18 @@ class MangaUpdatesRepository internal constructor(
 	override suspend fun getMangaInfo(id: Long): ScrobblerMangaInfo {
 		val root = series(id)
 		val authors = root.array("authors").orEmpty().filterIsInstance<JsonObject>()
-		return ScrobblerMangaInfo(id, root.text("title") ?: throw IOException("Missing MangaUpdates title"), root.muImage().orEmpty(),
+		val primaryTitle = root.text("title") ?: throw IOException("Missing MangaUpdates title")
+		val altTitles = root.array("associated").orEmpty()
+			.filterIsInstance<JsonObject>()
+			.mapNotNull { it.text("title")?.trim() }
+			.filter { it.isNotEmpty() && !it.equals(primaryTitle, ignoreCase = true) }
+			.distinct()
+		return ScrobblerMangaInfo(id, primaryTitle, root.muImage().orEmpty(),
 			root.text("url") ?: "https://www.mangaupdates.com/series/$id", root.text("description").orEmpty(),
 			0, // Latest release is not a verified total chapter count.
 			authors.filter { it.text("type") == "Author" }.mapNotNull { it.text("name") }.distinct().joinToString().ifBlank { null },
-			authors.filter { it.text("type") == "Artist" }.mapNotNull { it.text("name") }.distinct().joinToString().ifBlank { null })
+			authors.filter { it.text("type") == "Artist" }.mapNotNull { it.text("name") }.distinct().joinToString().ifBlank { null },
+			altTitles = altTitles)
 	}
 
 	override suspend fun createRate(mangaId: Long, scrobblerMangaId: Long): Boolean {
@@ -235,15 +242,22 @@ class MangaUpdatesRepository internal constructor(
 		updateRate(context, rating, status)
 	}
 
-	suspend fun updateRate(context: MangaUpdatesEditContext, rating: Float, status: String?) = operations.withLock {
+	suspend fun updateRate(
+		context: MangaUpdatesEditContext,
+		rating: Float,
+		status: String?,
+		chapter: Int? = null,
+	) = operations.withLock {
 		val ticket = context.ticket
 		val mangaId = context.mangaId
 		val entity = association(context)
 		val changedStatus = status?.takeIf { it != entity.status }
+		val changedChapter = chapter?.takeIf { it >= 0 && it != entity.chapter }
 		val newRating = mangaUpdatesRatingValue(rating)
 		val changeRating = abs(rating - entity.rating) > 0.00001f
 		val state = updateRemote(mangaId, entity.targetId, ticket) { old ->
-			if (changedStatus == null || changedStatus == old.type) old else defaultList(changedStatus, ticket).let { old.copy(listId = it.id, type = it.type) }
+			val withStatus = if (changedStatus == null || changedStatus == old.type) old else defaultList(changedStatus, ticket).let { old.copy(listId = it.id, type = it.type) }
+			if (changedChapter != null) withStatus.copy(chapter = changedChapter) else withStatus
 		}
 		if (changeRating) writeRating(mangaId, entity.targetId, newRating, ticket)
 		// Comments and start dates are absent from this provider contract; never invent them.

@@ -25,8 +25,12 @@ class MangaUpdatesScrobbler @Inject constructor(
 	}
 	fun captureEdit(mangaId: Long, targetId: Long): MangaUpdatesEditContext? = repository.captureEdit(mangaId, targetId)
 
-	suspend fun updateScrobblingInfo(context: MangaUpdatesEditContext, rating: Float, status: ScrobblingStatus?) =
-		repository.updateRate(context, rating, statuses[status])
+	suspend fun updateScrobblingInfo(
+		context: MangaUpdatesEditContext,
+		rating: Float,
+		status: ScrobblingStatus?,
+		chapter: Int? = null,
+	) = repository.updateRate(context, rating, statuses[status], chapter)
 
 	suspend fun linkManga(context: MangaUpdatesEditContext, fallbackStatus: ScrobblingStatus, previousTarget: Long?): Boolean {
 		if (repository.createRate(context, previousTarget)) {

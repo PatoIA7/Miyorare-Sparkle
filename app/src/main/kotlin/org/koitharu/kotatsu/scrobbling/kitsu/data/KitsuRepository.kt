@@ -156,13 +156,27 @@ class KitsuRepository(
 			.url("$BASE_WEB_URL/api/edge/manga/$id")
 		val data = okHttp.newCall(request.build()).await().parseJson().ensureSuccess().getJSONObject("data")
 		val attrs = data.getJSONObject("attributes")
+		val primaryTitle = attrs.getString("canonicalTitle")
+		val altTitles = buildList {
+			attrs.optJSONObject("titles")?.let { titles ->
+				titles.keys().forEach { key ->
+					titles.getStringOrNull(key)?.let(::add)
+				}
+			}
+			attrs.optJSONArray("abbreviatedTitles")?.let { arr ->
+				for (i in 0 until arr.length()) {
+					arr.optString(i).takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+				}
+			}
+		}.map { it.trim() }.filter { it.isNotEmpty() && !it.equals(primaryTitle, ignoreCase = true) }.distinct()
 		return ScrobblerMangaInfo(
 			id = data.getAsLong("id"),
-			name = attrs.getString("canonicalTitle"),
+			name = primaryTitle,
 			cover = attrs.getJSONObject("posterImage").getString("medium"),
 			url = "$BASE_WEB_URL/manga/${attrs.getString("slug")}",
 			descriptionHtml = attrs.getString("description").replace("\\n", "<br>"),
 			totalChapters = attrs.optInt("chapterCount"),
+			altTitles = altTitles,
 		)
 	}
 

@@ -270,14 +270,28 @@ class ShikimoriRepository @Inject constructor(
 			|| json.getStringOrNull("russian")?.equals(sourceTitle, ignoreCase = true) == true
 	)
 
-	private fun ScrobblerMangaInfo(json: JSONObject) = ScrobblerMangaInfo(
-		id = json.getLong("id"),
-		name = json.getString("name"),
-		cover = json.getJSONObject("image").getString("preview").toAbsoluteUrl(DOMAIN),
-		url = json.getString("url").toAbsoluteUrl(DOMAIN),
-		descriptionHtml = json.getString("description_html"),
-		totalChapters = json.optInt("chapters"),
-	)
+	private fun ScrobblerMangaInfo(json: JSONObject): ScrobblerMangaInfo {
+		val primaryTitle = json.getString("name")
+		val altTitles = buildList {
+			json.getStringOrNull("russian")?.let(::add)
+			for (key in listOf("english", "japanese", "synonyms")) {
+				json.optJSONArray(key)?.let { arr ->
+					for (i in 0 until arr.length()) {
+						arr.optString(i).takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+					}
+				}
+			}
+		}.map { it.trim() }.filter { it.isNotEmpty() && !it.equals(primaryTitle, ignoreCase = true) }.distinct()
+		return ScrobblerMangaInfo(
+			id = json.getLong("id"),
+			name = primaryTitle,
+			cover = json.getJSONObject("image").getString("preview").toAbsoluteUrl(DOMAIN),
+			url = json.getString("url").toAbsoluteUrl(DOMAIN),
+			descriptionHtml = json.getString("description_html"),
+			totalChapters = json.optInt("chapters"),
+			altTitles = altTitles,
+		)
+	}
 
 	@Suppress("FunctionName")
 	private fun ShikimoriUser(json: JSONObject) = ScrobblerUser(

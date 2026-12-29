@@ -1893,4 +1893,10 @@
     <string name="home_hub_time_minutes_ago">%1$dm ago</string>
     <string name="home_hub_time_hours_ago">%1$dh ago</string>
     <string name="home_hub_time_yesterday_at">Yesterday · %1$s</string>
+    <string name="add_tracker">Add tracker</string>
+    <string name="primary_tracker">Primary</string>
+    <string name="set_primary_tracker">Pin to hero header</string>
+    <string name="chapters_read">Chapters read</string>
+    <string name="chapter_number_invalid">Enter a valid chapter number</string>
+    <string name="tracker_changes_saved">Tracking updated</string>
 </resources>

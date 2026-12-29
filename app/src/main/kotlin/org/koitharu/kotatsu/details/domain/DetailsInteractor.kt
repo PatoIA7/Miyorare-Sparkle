@@ -58,11 +58,31 @@ class DetailsInteractor @Inject constructor(
 	}
 
 	fun observeScrobblingInfo(mangaId: Long): Flow<List<ScrobblingInfo>> {
-		return combine(
-			scrobblers.map { it.observeScrobblingInfo(mangaId) },
-		) { scrobblingInfo ->
-			scrobblingInfo.filterNotNull()
+		val primaryFlow = settings.observeAsFlow(AppSettings.primaryScrobblerKey(mangaId)) {
+			getPrimaryScrobblerId(mangaId)
 		}
+		return combine(
+			combine(scrobblers.map { it.observeScrobblingInfo(mangaId) }) { items ->
+				items.filterNotNull()
+			},
+			primaryFlow,
+		) { list, primaryId ->
+			if (primaryId == null || list.size <= 1) {
+				list
+			} else {
+				list.sortedByDescending { it.scrobbler.id == primaryId }
+			}
+		}
+	}
+
+	fun observePrimaryScrobblerId(mangaId: Long): Flow<Int?> {
+		return settings.observeAsFlow(AppSettings.primaryScrobblerKey(mangaId)) {
+			getPrimaryScrobblerId(mangaId)
+		}
+	}
+
+	fun setPrimaryScrobblerId(mangaId: Long, scrobblerId: Int?) {
+		settings.setPrimaryScrobblerId(mangaId, scrobblerId)
 	}
 
 	fun observeIncognitoMode(mangaFlow: Flow<Manga?>): Flow<TriStateOption> {

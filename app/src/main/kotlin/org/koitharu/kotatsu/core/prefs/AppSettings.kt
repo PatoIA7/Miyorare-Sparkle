@@ -1219,6 +1219,22 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 	val isScrobblingProgressSyncEnabled: Boolean
 		get() = prefs.getBoolean(KEY_SCROBBLING_PROGRESS_SYNC, true)
 
+	fun getPrimaryScrobblerId(mangaId: Long): Int? {
+		val key = primaryScrobblerKey(mangaId)
+		return if (prefs.contains(key)) prefs.getInt(key, -1).takeIf { it >= 0 } else null
+	}
+
+	fun setPrimaryScrobblerId(mangaId: Long, scrobblerId: Int?) {
+		val key = primaryScrobblerKey(mangaId)
+		prefs.edit {
+			if (scrobblerId == null) {
+				remove(key)
+			} else {
+				putInt(key, scrobblerId)
+			}
+		}
+	}
+
 	val isWebtoonZoomEnabled: Boolean
 		get() = prefs.getBoolean(KEY_WEBTOON_ZOOM, true)
 
@@ -1688,6 +1704,9 @@ class AppSettings @Inject constructor(@ApplicationContext context: Context) {
 		const val KEY_DISABLE_NSFW = "no_nsfw"
 		const val KEY_RELATED_MANGA = "related_manga"
 		const val KEY_SCROBBLING_PROGRESS_SYNC = "scrobbling_progress_sync"
+		const val KEY_PRIMARY_SCROBBLER_PREFIX = "primary_scrobbler_"
+
+		fun primaryScrobblerKey(mangaId: Long): String = "$KEY_PRIMARY_SCROBBLER_PREFIX$mangaId"
 		const val KEY_NAV_MAIN = "nav_main"
 		const val KEY_NAV_LABELS = "nav_labels"
 		const val KEY_NAV_SOLID_BACKGROUND = "nav_solid_background"

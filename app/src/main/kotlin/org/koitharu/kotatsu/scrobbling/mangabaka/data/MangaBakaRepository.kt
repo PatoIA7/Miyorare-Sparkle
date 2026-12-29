@@ -135,13 +135,31 @@ class MangaBakaRepository @Inject constructor(
 	override suspend fun getMangaInfo(id: Long): ScrobblerMangaInfo {
 		val request = Request.Builder().url("$BASE_API_URL/series/$id").get()
 		val json = okHttp.newCall(request.build()).await().parseJson().getJSONObject("data")
+		val primaryTitle = json.title()
+		val altTitles = buildList {
+			json.getStringOrNull("romanized_title")?.let(::add)
+			json.getStringOrNull("native_title")?.let(::add)
+			json.optJSONObject("secondary_titles")?.let { secondary ->
+				secondary.keys().forEach { lang ->
+					val arr = secondary.optJSONArray(lang) ?: return@forEach
+					for (i in 0 until arr.length()) {
+						val entry = arr.opt(i)
+						when (entry) {
+							is String -> add(entry)
+							is JSONObject -> entry.getStringOrNull("title")?.let(::add)
+						}
+					}
+				}
+			}
+		}.map { it.trim() }.filter { it.isNotEmpty() && !it.equals(primaryTitle, ignoreCase = true) }.distinct()
 		return ScrobblerMangaInfo(
 			id = json.getLong("id"),
-			name = json.title(),
+			name = primaryTitle,
 			cover = json.coverUrl().orEmpty(),
 			url = "$BASE_WEB_URL/${json.getLong("id")}",
 			descriptionHtml = json.getStringOrNull("description").orEmpty(),
 			totalChapters = json.optInt("total_chapters"),
+			altTitles = altTitles,
 		)
 	}
 

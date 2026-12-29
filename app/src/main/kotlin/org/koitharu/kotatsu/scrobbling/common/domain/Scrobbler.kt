@@ -132,6 +132,7 @@ abstract class Scrobbler(
 		@FloatRange(from = 0.0, to = 1.0) rating: Float,
 		status: ScrobblingStatus?,
 		comment: String?,
+		chapter: Int? = null,
 		forceStartDate: Boolean = false,
 	) {
 		if (isPrivateOnly(mangaId)) return
@@ -139,6 +140,9 @@ abstract class Scrobbler(
 			"Scrobbling info for manga $mangaId not found"
 		}
 		if (isPrivateOnly(mangaId)) return
+		if (chapter != null && chapter >= 0 && chapter != entity.chapter) {
+			repository.updateRate(entity.id, entity.mangaId, chapter)
+		}
 		val statusString = statuses[status]
 		val isStartingToRead = status == ScrobblingStatus.READING && entity.status != statusString
 		repository.updateRate(
@@ -222,6 +226,7 @@ abstract class Scrobbler(
 			coverUrl = mangaInfo.cover,
 			description = mangaInfo.descriptionHtml.parseAsHtml().sanitize(),
 			externalUrl = mangaInfo.url,
+			altTitles = mangaInfo.altTitles,
 		)
 	}
 }

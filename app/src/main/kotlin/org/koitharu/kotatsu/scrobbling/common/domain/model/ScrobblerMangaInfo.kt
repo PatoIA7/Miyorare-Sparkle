@@ -11,4 +11,5 @@ class ScrobblerMangaInfo(
 	/** Creator metadata is optional because not every tracking API exposes it. */
 	val author: String? = null,
 	val artist: String? = null,
+	val altTitles: List<String> = emptyList(),
 )

@@ -149,7 +149,7 @@ class MALRepository @Inject constructor(
 		val url = BASE_API_URL.toHttpUrl().newBuilder()
 			.addPathSegment("manga")
 			.addPathSegment(id.toString())
-			.addQueryParameter("fields", "synopsis,num_chapters,authors")
+			.addQueryParameter("fields", "synopsis,num_chapters,authors,alternative_titles")
 			.build()
 		val request = Request.Builder().url(url)
 		val response = okHttp.newCall(request.build()).await().parseJson()
@@ -280,16 +280,31 @@ class MALRepository @Inject constructor(
 		)
 	}
 
-	private fun ScrobblerMangaInfo(json: JSONObject) = ScrobblerMangaInfo(
-		id = json.getLong("id"),
-		name = json.getString("title"),
-		cover = json.optJSONObject("main_picture")?.getStringOrNull("large").orEmpty(),
-		url = "$BASE_WEB_URL/manga/${json.getLong("id")}",
-		descriptionHtml = json.getStringOrNull("synopsis").orEmpty(),
-		totalChapters = json.optInt("num_chapters"),
-		author = creatorNames(json, "Story"),
-		artist = creatorNames(json, "Art"),
-	)
+	private fun ScrobblerMangaInfo(json: JSONObject): ScrobblerMangaInfo {
+		val primaryTitle = json.getString("title")
+		val altTitles = buildList {
+			json.optJSONObject("alternative_titles")?.let { alt ->
+				alt.getStringOrNull("en")?.let(::add)
+				alt.getStringOrNull("ja")?.let(::add)
+				alt.optJSONArray("synonyms")?.let { arr ->
+					for (i in 0 until arr.length()) {
+						arr.optString(i).takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+					}
+				}
+			}
+		}.map { it.trim() }.filter { it.isNotEmpty() && !it.equals(primaryTitle, ignoreCase = true) }.distinct()
+		return ScrobblerMangaInfo(
+			id = json.getLong("id"),
+			name = primaryTitle,
+			cover = json.optJSONObject("main_picture")?.getStringOrNull("large").orEmpty(),
+			url = "$BASE_WEB_URL/manga/${json.getLong("id")}",
+			descriptionHtml = json.getStringOrNull("synopsis").orEmpty(),
+			totalChapters = json.optInt("num_chapters"),
+			author = creatorNames(json, "Story"),
+			artist = creatorNames(json, "Art"),
+			altTitles = altTitles,
+		)
+	}
 
 	private fun creatorNames(json: JSONObject, roleToken: String): String? {
 		val authors = json.optJSONArray("authors") ?: return null

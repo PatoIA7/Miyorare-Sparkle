@@ -288,7 +288,11 @@ class AniListRepository @Inject constructor(
 				id
 				title {
 					userPreferred
+					english
+					romaji
+					native
 				}
+				synonyms
 				coverImage {
 					large
 				}
@@ -344,16 +348,31 @@ class AniListRepository @Inject constructor(
 		)
 	}
 
-	private fun ScrobblerMangaInfo(json: JSONObject) = ScrobblerMangaInfo(
-		id = json.getLong("id"),
-		name = json.getJSONObject("title").getString("userPreferred"),
-		cover = json.getJSONObject("coverImage").getString("large"),
-		url = json.getString("siteUrl"),
-		descriptionHtml = json.getString("description"),
-		totalChapters = json.optInt("chapters"),
-		author = creatorNames(json, "Story", "Original Creator"),
-		artist = creatorNames(json, "Art", "Illustration"),
-	)
+	private fun ScrobblerMangaInfo(json: JSONObject): ScrobblerMangaInfo {
+		val titleObj = json.getJSONObject("title")
+		val primaryTitle = titleObj.getString("userPreferred")
+		val altTitles = buildList {
+			titleObj.getStringOrNull("english")?.let(::add)
+			titleObj.getStringOrNull("romaji")?.let(::add)
+			titleObj.getStringOrNull("native")?.let(::add)
+			json.optJSONArray("synonyms")?.let { arr ->
+				for (i in 0 until arr.length()) {
+					arr.optString(i).takeIf { it.isNotBlank() && it != "null" }?.let(::add)
+				}
+			}
+		}.map { it.trim() }.filter { it.isNotEmpty() && !it.equals(primaryTitle, ignoreCase = true) }.distinct()
+		return ScrobblerMangaInfo(
+			id = json.getLong("id"),
+			name = primaryTitle,
+			cover = json.getJSONObject("coverImage").getString("large"),
+			url = json.getString("siteUrl"),
+			descriptionHtml = json.getString("description"),
+			totalChapters = json.optInt("chapters"),
+			author = creatorNames(json, "Story", "Original Creator"),
+			artist = creatorNames(json, "Art", "Illustration"),
+			altTitles = altTitles,
+		)
+	}
 
 	private fun creatorNames(json: JSONObject, vararg roleTokens: String): String? {
 		val edges = json.optJSONObject("staff")?.optJSONArray("edges") ?: return null
