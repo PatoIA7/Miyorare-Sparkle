@@ -1,25 +1,27 @@
 package org.koitharu.kotatsu.discovery.ui
 
+import androidx.annotation.StringRes
+import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.details.domain.ChapterReleasePredictionItem
 import org.koitharu.kotatsu.parsers.model.Manga
 
-enum class HomeSummaryTimeframe(val label: String) {
-	THIS_MONTH("This Month"),
-	LAST_3_MONTHS("Last 3 Months"),
-	CURRENT_YEAR("Current Year"),
-	ALL_TIME("All Time"),
+enum class HomeSummaryTimeframe(@StringRes val labelRes: Int) {
+	THIS_MONTH(R.string.home_hub_timeframe_month),
+	LAST_3_MONTHS(R.string.home_hub_timeframe_3_months),
+	CURRENT_YEAR(R.string.home_hub_timeframe_year),
+	ALL_TIME(R.string.home_hub_timeframe_all),
 }
 
-enum class HomeAchievementFilter(val label: String) {
-	ALL("All"),
-	UNLOCKED("Unlocked"),
-	LOCKED("Locked"),
+enum class HomeAchievementFilter(@StringRes val labelRes: Int) {
+	ALL(R.string.home_hub_all),
+	UNLOCKED(R.string.home_hub_filter_unlocked),
+	LOCKED(R.string.home_hub_filter_locked),
 }
 
-enum class HomeReadingFormat(val label: String) {
-	MANGA("Manga"),
-	NOVELS("Novels"),
-	DOUJINS("Doujins"),
+enum class HomeReadingFormat(@StringRes val labelRes: Int) {
+	MANGA(R.string.home_hub_format_manga),
+	NOVELS(R.string.home_hub_format_novels),
+	DOUJINS(R.string.home_hub_format_doujins),
 }
 
 data class HomeWeeklyBar(

@@ -65,7 +65,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.annotation.StringRes
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -90,23 +92,29 @@ import org.koitharu.kotatsu.parsers.model.Manga
 
 private val SHOWCASE_BOTTOM_CLEARANCE = 108.dp
 private const val SHOWCASE_PAGE_SIZE = 10
-private const val SHOWCASE_EMPTY_COPY = "No read titles yet · Start reading to populate your showcase"
 private val GOLD_ACCENT = Color(0xFFFFC845)
+private val GOLD_ACCENT_LIGHT_THEME = Color(0xFF8C6200)
 private val SILVER_ACCENT = Color(0xFFC8D0DA)
 private val BRONZE_ACCENT = Color(0xFFDF9B68)
 
-private enum class ShowcaseSeeAllType(val title: String) {
-	MANGA("Featured Manga"),
-	NOVELS("Featured Novels"),
-	DOUJINS("Featured Doujins & One-shots"),
-	AUTHORS("Favorite Authors"),
+@Composable
+private fun adaptiveGoldAccent(): Color {
+	val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+	return if (darkTheme) GOLD_ACCENT else GOLD_ACCENT_LIGHT_THEME
 }
 
-private enum class ShowcaseEditCategory(val label: String) {
-	MANGA("Manga"),
-	NOVELS("Novels"),
-	DOUJINS("Doujins"),
-	AUTHORS("Authors"),
+private enum class ShowcaseSeeAllType(@StringRes val titleRes: Int) {
+	MANGA(R.string.home_hub_featured_manga),
+	NOVELS(R.string.home_hub_featured_novels),
+	DOUJINS(R.string.home_hub_featured_doujins),
+	AUTHORS(R.string.home_hub_favorite_authors),
+}
+
+private enum class ShowcaseEditCategory(@StringRes val labelRes: Int) {
+	MANGA(R.string.home_hub_format_manga),
+	NOVELS(R.string.home_hub_format_novels),
+	DOUJINS(R.string.home_hub_format_doujins),
+	AUTHORS(R.string.authors),
 }
 
 @Composable
@@ -179,7 +187,7 @@ fun HomeShowcaseScreen(
 		} else {
 			// Featured Manga carousel
 			ShowcaseWorkCarousel(
-				title = "Featured Manga",
+				title = stringResource(R.string.home_hub_featured_manga),
 				items = state.manga,
 				showChapterCount = true,
 				imageLoader = imageLoader,
@@ -189,7 +197,7 @@ fun HomeShowcaseScreen(
 
 			// Featured Novels carousel
 			ShowcaseWorkCarousel(
-				title = "Featured Novels",
+				title = stringResource(R.string.home_hub_featured_novels),
 				items = state.novels,
 				showChapterCount = true,
 				imageLoader = imageLoader,
@@ -199,7 +207,7 @@ fun HomeShowcaseScreen(
 
 			// Featured Doujins & One-shots carousel
 			ShowcaseWorkCarousel(
-				title = "Featured Doujins & One-shots",
+				title = stringResource(R.string.home_hub_featured_doujins),
 				items = state.doujinsAndOneShots,
 				showChapterCount = false,
 				imageLoader = imageLoader,
@@ -312,7 +320,7 @@ private fun ShowcaseHeader(
 			verticalArrangement = Arrangement.spacedBy(3.dp),
 		) {
 			Text(
-				text = "Showcase",
+				text = stringResource(R.string.home_hub_tab_showcase),
 				style = MaterialTheme.typography.headlineSmall,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
@@ -320,9 +328,9 @@ private fun ShowcaseHeader(
 				overflow = TextOverflow.Ellipsis,
 			)
 			Text(
-				text = "Your featured collection · Organize and display your favorite works",
+				text = stringResource(R.string.home_hub_showcase_subtitle),
 				style = MaterialTheme.typography.bodySmall,
-				color = cs.onSurface.copy(alpha = 0.78f),
+				color = cs.onSurfaceVariant,
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
 			)
@@ -345,7 +353,7 @@ private fun ShowcaseHeader(
 				modifier = Modifier.size(16.dp),
 			)
 			Text(
-				text = "Edit Showcase",
+				text = stringResource(R.string.home_hub_edit_showcase),
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.SemiBold,
 				color = cs.onSurface,
@@ -368,20 +376,20 @@ private fun ShowcaseEmptyCard(modifier: Modifier = Modifier) {
 		Icon(
 			painter = painterResource(R.drawable.ic_trophy),
 			contentDescription = null,
-			tint = GOLD_ACCENT,
+			tint = adaptiveGoldAccent(),
 			modifier = Modifier.size(38.dp),
 		)
 		Text(
-			text = "No read titles yet",
+			text = stringResource(R.string.home_hub_showcase_empty_title),
 			style = MaterialTheme.typography.titleMedium,
 			fontWeight = FontWeight.Bold,
 			color = cs.onSurface,
 			textAlign = TextAlign.Center,
 		)
 		Text(
-			text = SHOWCASE_EMPTY_COPY,
+			text = stringResource(R.string.home_hub_showcase_empty_copy),
 			style = MaterialTheme.typography.bodyMedium,
-			color = cs.onSurface.copy(alpha = 0.78f),
+			color = cs.onSurfaceVariant,
 			textAlign = TextAlign.Center,
 		)
 	}
@@ -399,9 +407,9 @@ private fun ShowcaseCategoryEmptyCard(modifier: Modifier = Modifier) {
 		contentAlignment = Alignment.Center,
 	) {
 		Text(
-			text = SHOWCASE_EMPTY_COPY,
+			text = stringResource(R.string.home_hub_showcase_empty_copy),
 			style = MaterialTheme.typography.bodySmall,
-			color = cs.onSurface.copy(alpha = 0.78f),
+			color = cs.onSurfaceVariant,
 			textAlign = TextAlign.Center,
 		)
 	}
@@ -441,16 +449,16 @@ private fun ShowcaseSectionHeader(
 				horizontalArrangement = Arrangement.spacedBy(2.dp),
 			) {
 				Text(
-					text = "See all ($count)",
+					text = stringResource(R.string.home_hub_see_all_count, count),
 					style = MaterialTheme.typography.labelMedium,
 					fontWeight = FontWeight.SemiBold,
-					color = cs.onSurface.copy(alpha = 0.78f),
+					color = cs.onSurfaceVariant,
 					maxLines = 1,
 				)
 				Icon(
 					painter = painterResource(R.drawable.ic_chevron_right),
 					contentDescription = null,
-					tint = cs.onSurface.copy(alpha = 0.78f),
+					tint = cs.onSurfaceVariant,
 					modifier = Modifier.size(16.dp),
 				)
 			}
@@ -554,7 +562,7 @@ private fun ShowcaseWorkCard(
 				) {
 					Icon(
 						painter = painterResource(R.drawable.ic_pin_small),
-						contentDescription = "Pinned",
+						contentDescription = stringResource(R.string.home_hub_pinned_cd),
 						tint = GOLD_ACCENT,
 						modifier = Modifier.size(12.dp),
 					)
@@ -608,7 +616,6 @@ private fun ShowcaseRatingBadge(
 		modifier = modifier
 			.clip(RoundedCornerShape(8.dp))
 			.background(Color.Black.copy(alpha = 0.78f))
-			.border(0.75.dp, GOLD_ACCENT.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
 			.padding(horizontal = 6.dp, vertical = 3.dp),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -643,7 +650,7 @@ private fun ShowcaseAuthorsCarousel(
 
 	Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 		ShowcaseSectionHeader(
-			title = "Favorite Authors",
+			title = stringResource(R.string.home_hub_favorite_authors),
 			count = authors.size,
 			onSeeAll = onSeeAll,
 		)
@@ -753,11 +760,11 @@ private fun ShowcasePodiumCard(
 				Icon(
 					painter = painterResource(R.drawable.ic_trophy),
 					contentDescription = null,
-					tint = GOLD_ACCENT,
+					tint = adaptiveGoldAccent(),
 					modifier = Modifier.size(20.dp),
 				)
 				Text(
-					text = "Podium / All-Time Top 3",
+					text = stringResource(R.string.home_hub_podium_title),
 					style = MaterialTheme.typography.titleMedium,
 					fontWeight = FontWeight.Bold,
 					color = cs.onSurface,
@@ -765,9 +772,9 @@ private fun ShowcasePodiumCard(
 				)
 			}
 			Text(
-				text = "Your definitive works",
+				text = stringResource(R.string.home_hub_podium_subtitle),
 				style = MaterialTheme.typography.bodySmall,
-				color = cs.onSurface.copy(alpha = 0.78f),
+				color = cs.onSurfaceVariant,
 				textAlign = TextAlign.Center,
 			)
 		}
@@ -836,8 +843,7 @@ private fun ShowcasePodiumCard(
 		Row(
 			modifier = Modifier
 				.clip(buttonShape)
-				.background(cs.onSurface.copy(alpha = 0.12f), buttonShape)
-				.border(1.dp, cs.onSurface.copy(alpha = 0.20f), buttonShape)
+				.background(cs.surfaceContainerHigh, buttonShape)
 				.clickable(onClick = onChangeTop3Click)
 				.padding(horizontal = 20.dp, vertical = 11.dp),
 			verticalAlignment = Alignment.CenterVertically,
@@ -850,7 +856,7 @@ private fun ShowcasePodiumCard(
 				modifier = Modifier.size(16.dp),
 			)
 			Text(
-				text = "Change Top 3",
+				text = stringResource(R.string.home_hub_change_top_3),
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.SemiBold,
 				color = cs.onSurface,
@@ -1050,21 +1056,21 @@ private fun EditShowcaseSheet(
 			) {
 				Column(modifier = Modifier.weight(1f)) {
 					Text(
-						text = "Edit Showcase",
+						text = stringResource(R.string.home_hub_edit_showcase),
 						style = MaterialTheme.typography.titleLarge,
 						fontWeight = FontWeight.Bold,
 						color = cs.onSurface,
 					)
 					Text(
-						text = "Pin items to always appear first in each carousel",
+						text = stringResource(R.string.home_hub_edit_showcase_subtitle),
 						style = MaterialTheme.typography.bodySmall,
-						color = cs.onSurface.copy(alpha = 0.78f),
+						color = cs.onSurfaceVariant,
 					)
 				}
 				IconButton(onClick = onDismiss) {
 					Icon(
 						painter = painterResource(R.drawable.ic_close),
-						contentDescription = "Close",
+						contentDescription = stringResource(R.string.close),
 						tint = cs.onSurface,
 					)
 				}
@@ -1084,14 +1090,22 @@ private fun EditShowcaseSheet(
 						onClick = { category = cat },
 						label = {
 							Text(
-								text = cat.label,
-								color = if (selected) cs.onSurface else cs.onSurface.copy(alpha = 0.78f),
+								text = stringResource(cat.labelRes),
+								color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
 								fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
 							)
 						},
 						colors = FilterChipDefaults.filterChipColors(
-							selectedContainerColor = cs.primary.copy(alpha = 0.28f),
-							selectedLabelColor = cs.onSurface,
+							containerColor = cs.surfaceContainerHigh,
+							selectedContainerColor = cs.primaryContainer,
+							labelColor = cs.onSurfaceVariant,
+							selectedLabelColor = cs.onPrimaryContainer,
+						),
+						border = FilterChipDefaults.filterChipBorder(
+							enabled = true,
+							selected = selected,
+							borderColor = cs.onSurface.copy(alpha = 0.10f),
+							selectedBorderColor = Color.Transparent,
 						),
 					)
 				}
@@ -1100,7 +1114,7 @@ private fun EditShowcaseSheet(
 			OutlinedTextField(
 				value = query,
 				onValueChange = { query = it },
-				placeholder = { Text("Search...", color = cs.onSurface.copy(alpha = 0.56f)) },
+				placeholder = { Text(stringResource(R.string.home_hub_search_placeholder), color = cs.onSurfaceVariant) },
 				singleLine = true,
 				colors = OutlinedTextFieldDefaults.colors(
 					focusedTextColor = cs.onSurface,
@@ -1161,25 +1175,30 @@ private fun EditShowcaseSheet(
 									maxLines = 1,
 									overflow = TextOverflow.Ellipsis,
 								)
+								val workCountText = if (author.workCount == 1) {
+									stringResource(R.string.home_hub_work_count_one)
+								} else {
+									stringResource(R.string.home_hub_work_count_other, author.workCount)
+								}
 								val authorMeta = buildString {
 									author.readingTimeLabel?.let { append(it) }
 									if (author.workCount > 0) {
 										if (isNotEmpty()) append(" · ")
-										append(if (author.workCount == 1) "1 work" else "${author.workCount} works")
+										append(workCountText)
 									}
 								}
 								if (authorMeta.isNotEmpty()) {
 									Text(
 										text = authorMeta,
 										style = MaterialTheme.typography.labelSmall,
-										color = cs.onSurface.copy(alpha = 0.78f),
+										color = cs.onSurfaceVariant,
 									)
 								}
 							}
 							Icon(
 								painter = painterResource(if (author.isPinned) R.drawable.ic_pin else R.drawable.ic_unpin),
-								contentDescription = if (author.isPinned) "Unpin" else "Pin",
-								tint = if (author.isPinned) GOLD_ACCENT else cs.onSurface.copy(alpha = 0.65f),
+								contentDescription = stringResource(if (author.isPinned) R.string.home_hub_unpin_cd else R.string.home_hub_pin_cd),
+								tint = if (author.isPinned) adaptiveGoldAccent() else cs.onSurfaceVariant,
 								modifier = Modifier.size(20.dp),
 							)
 						}
@@ -1240,14 +1259,14 @@ private fun EditShowcaseSheet(
 									Text(
 										text = meta,
 										style = MaterialTheme.typography.labelSmall,
-										color = cs.onSurface.copy(alpha = 0.78f),
+										color = cs.onSurfaceVariant,
 									)
 								}
 							}
 							Icon(
 								painter = painterResource(if (item.isPinned) R.drawable.ic_pin else R.drawable.ic_unpin),
-								contentDescription = if (item.isPinned) "Unpin" else "Pin",
-								tint = if (item.isPinned) GOLD_ACCENT else cs.onSurface.copy(alpha = 0.65f),
+								contentDescription = stringResource(if (item.isPinned) R.string.home_hub_unpin_cd else R.string.home_hub_pin_cd),
+								tint = if (item.isPinned) adaptiveGoldAccent() else cs.onSurfaceVariant,
 								modifier = Modifier.size(20.dp),
 							)
 						}
@@ -1263,7 +1282,7 @@ private fun EditShowcaseSheet(
 					contentColor = cs.onPrimary,
 				),
 			) {
-				Text("Done", fontWeight = FontWeight.SemiBold)
+				Text(stringResource(R.string.done), fontWeight = FontWeight.SemiBold, color = cs.onPrimary)
 			}
 		}
 	}
@@ -1314,13 +1333,13 @@ private fun ChangeTop3Sheet(
 				horizontalArrangement = Arrangement.SpaceBetween,
 			) {
 				Text(
-					text = "Change Top 3",
+					text = stringResource(R.string.home_hub_change_top_3),
 					style = MaterialTheme.typography.titleLarge,
 					fontWeight = FontWeight.Bold,
 					color = cs.onSurface,
 				)
 				TextButton(onClick = onResetAll) {
-					Text("Reset to Auto", color = cs.onSurface.copy(alpha = 0.84f))
+					Text(stringResource(R.string.home_hub_reset_to_auto), color = cs.onSurfaceVariant)
 				}
 			}
 
@@ -1329,7 +1348,11 @@ private fun ChangeTop3Sheet(
 				modifier = Modifier.fillMaxWidth(),
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 			) {
-				listOf(1 to "#1 Crown", 2 to "#2 Silver", 3 to "#3 Bronze").forEach { (rank, label) ->
+				listOf(
+					1 to stringResource(R.string.home_hub_podium_slot_1),
+					2 to stringResource(R.string.home_hub_podium_slot_2),
+					3 to stringResource(R.string.home_hub_podium_slot_3),
+				).forEach { (rank, label) ->
 					val active = rank == selectedRank
 					val accent = when (rank) {
 						1 -> GOLD_ACCENT
@@ -1342,13 +1365,21 @@ private fun ChangeTop3Sheet(
 						label = {
 							Text(
 								text = label,
-								color = if (active) cs.onSurface else cs.onSurface.copy(alpha = 0.78f),
+								color = if (active) cs.onSurface else cs.onSurfaceVariant,
 								fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
 							)
 						},
 						colors = FilterChipDefaults.filterChipColors(
+							containerColor = cs.surfaceContainerHigh,
 							selectedContainerColor = accent.copy(alpha = 0.24f),
+							labelColor = cs.onSurfaceVariant,
 							selectedLabelColor = cs.onSurface,
+						),
+						border = FilterChipDefaults.filterChipBorder(
+							enabled = true,
+							selected = active,
+							borderColor = cs.onSurface.copy(alpha = 0.10f),
+							selectedBorderColor = accent.copy(alpha = 0.55f),
 						),
 						modifier = Modifier.weight(1f),
 					)
@@ -1359,8 +1390,8 @@ private fun ChangeTop3Sheet(
 			OutlinedTextField(
 				value = customTag,
 				onValueChange = { customTag = it.take(28) },
-				label = { Text("Custom Tag", color = cs.onSurface.copy(alpha = 0.78f)) },
-				placeholder = { Text("e.g., Masterpiece", color = cs.onSurface.copy(alpha = 0.56f)) },
+				label = { Text(stringResource(R.string.home_hub_custom_tag), color = cs.onSurfaceVariant) },
+				placeholder = { Text(stringResource(R.string.home_hub_custom_tag_placeholder), color = cs.onSurfaceVariant) },
 				singleLine = true,
 				colors = OutlinedTextFieldDefaults.colors(
 					focusedTextColor = cs.onSurface,
@@ -1375,7 +1406,7 @@ private fun ChangeTop3Sheet(
 			OutlinedTextField(
 				value = query,
 				onValueChange = { query = it },
-				placeholder = { Text("Search your works...", color = cs.onSurface.copy(alpha = 0.56f)) },
+				placeholder = { Text(stringResource(R.string.home_hub_search_works_placeholder), color = cs.onSurfaceVariant) },
 				singleLine = true,
 				colors = OutlinedTextFieldDefaults.colors(
 					focusedTextColor = cs.onSurface,
@@ -1400,7 +1431,7 @@ private fun ChangeTop3Sheet(
 						modifier = Modifier
 							.fillMaxWidth()
 							.clip(RoundedCornerShape(12.dp))
-							.background(if (isSelected) cs.primary.copy(alpha = 0.20f) else Color.Transparent)
+							.background(if (isSelected) cs.primaryContainer.copy(alpha = 0.55f) else Color.Transparent)
 							.clickable { selectedMangaId = item.manga.id }
 							.padding(horizontal = 8.dp, vertical = 6.dp),
 						verticalAlignment = Alignment.CenterVertically,
@@ -1438,15 +1469,15 @@ private fun ChangeTop3Sheet(
 								Text(
 									text = slotMeta,
 									style = MaterialTheme.typography.labelSmall,
-									color = cs.onSurface.copy(alpha = 0.78f),
+									color = cs.onSurfaceVariant,
 								)
 							}
 						}
 						if (isSelected) {
 							Icon(
 								painter = painterResource(R.drawable.ic_check),
-								contentDescription = "Selected",
-								tint = GOLD_ACCENT,
+								contentDescription = stringResource(R.string.home_hub_selected_cd),
+								tint = adaptiveGoldAccent(),
 								modifier = Modifier.size(20.dp),
 							)
 						}
@@ -1462,7 +1493,7 @@ private fun ChangeTop3Sheet(
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				TextButton(onClick = onDismiss) {
-					Text("Cancel", color = cs.onSurface.copy(alpha = 0.78f))
+					Text(stringResource(R.string.home_hub_cancel), color = cs.onSurfaceVariant)
 				}
 				Spacer(modifier = Modifier.width(8.dp))
 				Button(
@@ -1475,7 +1506,7 @@ private fun ChangeTop3Sheet(
 						contentColor = cs.onPrimary,
 					),
 				) {
-					Text("Save #$selectedRank", fontWeight = FontWeight.SemiBold)
+					Text(stringResource(R.string.home_hub_save_rank, selectedRank), fontWeight = FontWeight.SemiBold, color = cs.onPrimary)
 				}
 			}
 		}
@@ -1518,7 +1549,7 @@ private fun ShowcaseSeeAllSheet(
 				horizontalArrangement = Arrangement.SpaceBetween,
 			) {
 				Text(
-					text = type.title,
+					text = stringResource(type.titleRes),
 					style = MaterialTheme.typography.titleLarge,
 					fontWeight = FontWeight.Bold,
 					color = cs.onSurface,
@@ -1527,7 +1558,7 @@ private fun ShowcaseSeeAllSheet(
 				IconButton(onClick = onDismiss) {
 					Icon(
 						painter = painterResource(R.drawable.ic_close),
-						contentDescription = "Close",
+						contentDescription = stringResource(R.string.close),
 						tint = cs.onSurface,
 					)
 				}
@@ -1653,13 +1684,12 @@ private fun LoadMoreShowcaseButton(
 		Box(
 			modifier = Modifier
 				.showcaseSurface(shape = buttonShape)
-				.border(1.dp, cs.onSurface.copy(alpha = 0.20f), buttonShape)
 				.clickable(onClick = onClick)
 				.padding(horizontal = 24.dp, vertical = 11.dp),
 			contentAlignment = Alignment.Center,
 		) {
 			Text(
-				text = "Load 10 more",
+				text = stringResource(R.string.home_hub_load_more_10),
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.SemiBold,
 				color = cs.onSurface,
@@ -1725,23 +1755,25 @@ private fun AuthorWorksBottomSheet(
 						maxLines = 2,
 						overflow = TextOverflow.Ellipsis,
 					)
-					val subtitle = buildString {
-						if (totalReadingLabel != null) {
-							append("Total reading time: ")
-							append(totalReadingLabel)
+					val timePart = if (totalReadingLabel != null) {
+						stringResource(R.string.home_hub_author_total_time, totalReadingLabel)
+					} else {
+						stringResource(R.string.home_hub_author_no_time)
+					}
+					val subtitle = if (authorWorks.isNotEmpty()) {
+						val worksPart = if (authorWorks.size == 1) {
+							stringResource(R.string.home_hub_work_count_one)
 						} else {
-							append("No reading time recorded")
+							stringResource(R.string.home_hub_work_count_other, authorWorks.size)
 						}
-						if (authorWorks.isNotEmpty()) {
-							append(" · ")
-							append(authorWorks.size)
-							append(if (authorWorks.size == 1) " work" else " works")
-						}
+						"$timePart · $worksPart"
+					} else {
+						timePart
 					}
 					Text(
 						text = subtitle,
 						style = MaterialTheme.typography.bodySmall,
-						color = cs.onSurface.copy(alpha = 0.78f),
+						color = cs.onSurfaceVariant,
 						maxLines = 1,
 						overflow = TextOverflow.Ellipsis,
 					)
@@ -1749,7 +1781,7 @@ private fun AuthorWorksBottomSheet(
 				IconButton(onClick = onDismiss) {
 					Icon(
 						painter = painterResource(R.drawable.ic_close),
-						contentDescription = "Close",
+						contentDescription = stringResource(R.string.close),
 						tint = cs.onSurface,
 					)
 				}
@@ -1759,9 +1791,9 @@ private fun AuthorWorksBottomSheet(
 
 			if (authorWorks.isEmpty()) {
 				Text(
-					text = "No read works with accumulated reading time yet.",
+					text = stringResource(R.string.home_hub_author_works_empty),
 					style = MaterialTheme.typography.bodyMedium,
-					color = cs.onSurface.copy(alpha = 0.78f),
+					color = cs.onSurfaceVariant,
 					modifier = Modifier
 						.fillMaxWidth()
 						.padding(vertical = 24.dp),
@@ -1817,7 +1849,7 @@ private fun AuthorWorksBottomSheet(
 											text = "★ ${rating.compactText}",
 											style = MaterialTheme.typography.labelMedium,
 											fontWeight = FontWeight.SemiBold,
-											color = GOLD_ACCENT,
+											color = adaptiveGoldAccent(),
 											maxLines = 1,
 										)
 									}
@@ -1825,7 +1857,7 @@ private fun AuthorWorksBottomSheet(
 										Text(
 											text = timeLabel,
 											style = MaterialTheme.typography.labelMedium,
-											color = cs.onSurface.copy(alpha = 0.78f),
+											color = cs.onSurfaceVariant,
 											maxLines = 1,
 										)
 									}

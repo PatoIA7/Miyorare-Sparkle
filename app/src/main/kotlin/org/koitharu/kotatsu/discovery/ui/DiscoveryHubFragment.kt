@@ -224,21 +224,21 @@ class DiscoveryHubFragment : Fragment() {
 			object : MenuProvider {
 				override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
 					if (isHidden || activeMode != HomeHubMode.HISTORY) return
-					menu.add(Menu.NONE, MENU_ID_HISTORY_INCOGNITO, 10, "Incognito mode").apply {
+					menu.add(Menu.NONE, MENU_ID_HISTORY_INCOGNITO, 10, R.string.incognito_mode).apply {
 						setIcon(R.drawable.ic_incognito)
 						isCheckable = true
 						isChecked = historyViewModel.isIncognitoEnabled.value
 						setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
 					}
-					menu.add(Menu.NONE, MENU_ID_HISTORY_CLEAR, 20, "Clear history").apply {
+					menu.add(Menu.NONE, MENU_ID_HISTORY_CLEAR, 20, R.string.clear_history).apply {
 						setIcon(R.drawable.ic_delete_all)
 						setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
 					}
-					menu.add(Menu.NONE, MENU_ID_HISTORY_SORT, 30, "Sorting order").apply {
+					menu.add(Menu.NONE, MENU_ID_HISTORY_SORT, 30, R.string.sort_order).apply {
 						setIcon(R.drawable.ic_sort)
 						setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
 					}
-					menu.add(Menu.NONE, MENU_ID_HISTORY_DISPLAY, 40, "Display options").apply {
+					menu.add(Menu.NONE, MENU_ID_HISTORY_DISPLAY, 40, R.string.home_hub_display_options).apply {
 						setIcon(R.drawable.ic_list)
 						setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
 					}
@@ -246,7 +246,7 @@ class DiscoveryHubFragment : Fragment() {
 
 				override fun onPrepareMenu(menu: Menu) {
 					if (!isHidden && activeMode == HomeHubMode.HISTORY) {
-						// Hide MainMenuProvider's localized item so only our 4 English items appear.
+						// Hide MainMenuProvider's duplicate item so only our 4 items appear.
 						menu.findItem(R.id.action_incognito)?.isVisible = false
 						menu.findItem(MENU_ID_HISTORY_INCOGNITO)?.isChecked =
 							historyViewModel.isIncognitoEnabled.value
@@ -440,9 +440,9 @@ class DiscoveryHubFragment : Fragment() {
 
 	private fun historySearchHint(): String =
 		if (historyViewModel.selectedSection.value == MangaNovelSection.NOVEL) {
-			"Search novel history"
+			getString(R.string.home_hub_search_novel_history)
 		} else {
-			"Search manga history"
+			getString(R.string.home_hub_search_manga_history)
 		}
 
 	private fun searchHint(service: ScrobblerService): String =

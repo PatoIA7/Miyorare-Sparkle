@@ -61,7 +61,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import android.content.Context
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,9 +101,16 @@ import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 
 private val HISTORY_NAV_BOTTOM_CLEARANCE = 108.dp
-private val HISTORY_STAR_AMBER = Color(0xFFFFC107)
+private val HISTORY_STAR_AMBER_DARK = Color(0xFFFFC107)
+private val HISTORY_STAR_AMBER_LIGHT = Color(0xFF8A5A00)
 private val HISTORY_HEART_RED = Color(0xFFFF5C7A)
 private val HISTORY_SWIPE_DELETE = Color(0xFFB3261E)
+
+@Composable
+private fun adaptiveHistoryStarColor(): Color {
+	val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+	return if (darkTheme) HISTORY_STAR_AMBER_DARK else HISTORY_STAR_AMBER_LIGHT
+}
 
 private data class HistoryEntryGroup(
 	val key: String,
@@ -158,6 +167,7 @@ fun HomeHistoryContent(
 	modifier: Modifier = Modifier,
 ) {
 	val cs = MaterialTheme.colorScheme
+	val context = LocalContext.current
 	val listState = rememberLazyListState()
 	var showSortDialog by rememberSaveable { mutableStateOf(false) }
 	var showClearDialog by rememberSaveable { mutableStateOf(false) }
@@ -173,8 +183,8 @@ fun HomeHistoryContent(
 		if (displayDialogRequest > 0) showDisplayDialog = true
 	}
 
-	val groups = remember(state.entries, state.sortOrder, state.today) {
-		groupHistoryEntries(state.entries, state.sortOrder, state.today)
+	val groups = remember(state.entries, state.sortOrder, state.today, context) {
+		groupHistoryEntries(context, state.entries, state.sortOrder, state.today)
 	}
 
 	val shouldLoadMore by remember(state.hasMore, state.isLoading) {
@@ -367,8 +377,8 @@ private fun HistorySectionToggle(
 		horizontalArrangement = Arrangement.spacedBy(4.dp),
 	) {
 		val sections = listOf(
-			MangaNovelSection.MANGA to "Manga",
-			MangaNovelSection.NOVEL to "Novels",
+			MangaNovelSection.MANGA to stringResource(R.string.home_hub_format_manga),
+			MangaNovelSection.NOVEL to stringResource(R.string.home_hub_format_novels),
 		)
 		sections.forEach { (section, label) ->
 			val isSelected = section == selected
@@ -378,15 +388,8 @@ private fun HistorySectionToggle(
 					.weight(1f)
 					.clip(pillShape)
 					.background(
-						if (isSelected) cs.primary.copy(alpha = 0.24f) else Color.Transparent,
+						if (isSelected) cs.primaryContainer else Color.Transparent,
 						shape = pillShape,
-					)
-					.then(
-						if (isSelected) {
-							Modifier.border(1.dp, cs.primary.copy(alpha = 0.55f), pillShape)
-						} else {
-							Modifier
-						},
 					)
 					.clickable { onSelect(section) }
 					.padding(vertical = 8.dp),
@@ -396,7 +399,7 @@ private fun HistorySectionToggle(
 					text = label,
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-					color = if (isSelected) cs.onSurface else cs.onSurface.copy(alpha = 0.72f),
+					color = if (isSelected) cs.onPrimaryContainer else cs.onSurfaceVariant,
 					maxLines = 1,
 				)
 			}
@@ -414,6 +417,7 @@ private fun HistoryDynamicFilterChipsRow(
 	onToggleDoujins: () -> Unit,
 	onToggleFilter: (ListFilterOption) -> Unit,
 ) {
+	val context = LocalContext.current
 	val displayFilters = remember(availableFilters) {
 		availableFilters.filterNot { it is ListFilterOption.State }
 	}
@@ -426,7 +430,7 @@ private fun HistoryDynamicFilterChipsRow(
 	) {
 		// Status cycle chip (Ongoing -> Finished -> Paused)
 		HistoryControlPill(
-			label = statusPillLabel(activeStatus),
+			label = statusPillLabel(context, activeStatus),
 			iconRes = R.drawable.ic_status,
 			isSelected = activeStatus != null,
 			onClick = onCycleStatus,
@@ -434,7 +438,7 @@ private fun HistoryDynamicFilterChipsRow(
 
 		// Doujins / One-shot quick filter chip
 		HistoryControlPill(
-			label = "Doujins",
+			label = stringResource(R.string.home_hub_format_doujins),
 			iconRes = R.drawable.ic_sparkles,
 			isSelected = isDoujinsOnly,
 			onClick = onToggleDoujins,
@@ -443,7 +447,7 @@ private fun HistoryDynamicFilterChipsRow(
 		// Dynamic options from HistoryListQuickFilter (On device, New chapters, Completed,
 		// Favorites, Not in favorites, 18+, popular tags, popular sources)
 		displayFilters.forEach { option ->
-			val label = historyFilterOptionLabel(option)
+			val label = historyFilterOptionLabel(context, option)
 			if (label.isNotBlank()) {
 				HistoryControlPill(
 					label = label,
@@ -465,7 +469,7 @@ private fun HistoryControlPill(
 ) {
 	val cs = MaterialTheme.colorScheme
 	val shape = RoundedCornerShape(50)
-	val contentColor = if (isSelected) cs.onPrimary else cs.onSurface.copy(alpha = 0.86f)
+	val contentColor = if (isSelected) cs.onPrimary else cs.onSurface
 	Row(
 		modifier = Modifier
 			.then(
@@ -505,13 +509,11 @@ private fun HistoryPulseBar(
 ) {
 	val cs = MaterialTheme.colorScheme
 	val cardShape = RoundedCornerShape(18.dp)
-	val countSummary = buildString {
-		append("${pulse.todayCount} today")
-		append(" · ")
-		append("${pulse.weekCount} this week")
-	}
-	val totalTimeText = remember(pulse.totalReadingTimeMs) {
-		if (pulse.totalReadingTimeMs > 0L) "${formatHistoryDuration(pulse.totalReadingTimeMs)} total" else "Track time as you read"
+	val countSummary = "${stringResource(R.string.home_hub_history_today_count, pulse.todayCount)} · ${stringResource(R.string.home_hub_history_week_count, pulse.weekCount)}"
+	val totalTimeText = if (pulse.totalReadingTimeMs > 0L) {
+		stringResource(R.string.home_hub_history_total_time, formatHistoryDuration(pulse.totalReadingTimeMs))
+	} else {
+		stringResource(R.string.home_hub_history_track_time)
 	}
 
 	Row(
@@ -526,13 +528,13 @@ private fun HistoryPulseBar(
 			modifier = Modifier
 				.size(38.dp)
 				.clip(CircleShape)
-				.background(cs.primary.copy(alpha = 0.18f)),
+				.background(cs.primaryContainer),
 			contentAlignment = Alignment.Center,
 		) {
 			Icon(
 				painter = painterResource(R.drawable.ic_timelapse),
 				contentDescription = null,
-				tint = cs.primary,
+				tint = cs.onPrimaryContainer,
 				modifier = Modifier.size(20.dp),
 			)
 		}
@@ -575,7 +577,7 @@ private fun HistoryPulseBar(
 					modifier = Modifier.size(14.dp),
 				)
 				Text(
-					text = "Continue",
+					text = stringResource(R.string.home_hub_continue),
 					style = MaterialTheme.typography.labelMedium,
 					fontWeight = FontWeight.Bold,
 					color = cs.onPrimary,
@@ -606,15 +608,15 @@ private fun HistoryIncognitoBanner() {
 		)
 		Column(modifier = Modifier.weight(1f)) {
 			Text(
-				text = "Incognito Mode Active",
+				text = stringResource(R.string.home_hub_incognito_active_title),
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.SemiBold,
 				color = cs.onSurface,
 			)
 			Text(
-				text = "New reading activity will not be saved to history.",
+				text = stringResource(R.string.home_hub_incognito_active_summary),
 				style = MaterialTheme.typography.bodySmall,
-				color = cs.onSurface.copy(alpha = 0.78f),
+				color = cs.onSurfaceVariant,
 			)
 		}
 	}
@@ -650,9 +652,13 @@ private fun HistoryDateGroupSection(
 					color = cs.onSurface,
 				)
 				Text(
-					text = if (group.items.size == 1) "1 title" else "${group.items.size} titles",
+					text = if (group.items.size == 1) {
+						stringResource(R.string.home_hub_title_count_one)
+					} else {
+						stringResource(R.string.home_hub_title_count_other, group.items.size)
+					},
 					style = MaterialTheme.typography.labelSmall,
-					color = cs.onSurface.copy(alpha = 0.72f),
+					color = cs.onSurfaceVariant,
 				)
 			}
 		}
@@ -766,12 +772,12 @@ private fun SwipeableHistoryEntryRow(
 				) {
 					Icon(
 						painter = painterResource(R.drawable.ic_delete),
-						contentDescription = "Remove from history",
+						contentDescription = stringResource(R.string.home_hub_remove_from_history_cd),
 						tint = Color.White,
 						modifier = Modifier.size(18.dp),
 					)
 					Text(
-						text = "Remove",
+						text = stringResource(R.string.remove),
 						style = MaterialTheme.typography.labelMedium,
 						fontWeight = FontWeight.SemiBold,
 						color = Color.White,
@@ -816,8 +822,8 @@ private fun HistoryEntryRow(
 		}
 		append("$percentInt%")
 	}
-	val timestampText = remember(history.updatedAt, today) {
-		formatHistoryTimestamp(history.updatedAt, today)
+	val timestampText = remember(history.updatedAt, today, context) {
+		formatHistoryTimestamp(context, history.updatedAt, today)
 	}
 	val readingTimeText = remember(entry.readingTimeMs) {
 		if (entry.readingTimeMs > 0L) formatHistoryDuration(entry.readingTimeMs) else null
@@ -846,7 +852,7 @@ private fun HistoryEntryRow(
 				.width(if (compact) 44.dp else 56.dp)
 				.height(if (compact) 62.dp else 80.dp)
 				.clip(RoundedCornerShape(10.dp))
-				.background(Color.White.copy(alpha = 0.06f)),
+				.background(cs.surfaceContainerHigh),
 		) {
 			AsyncImage(
 				model = ImageRequest.Builder(context)
@@ -877,7 +883,7 @@ private fun HistoryEntryRow(
 			Text(
 				text = if (compact) "$chapterText · $timestampText" else chapterText,
 				style = MaterialTheme.typography.bodySmall,
-				color = cs.onSurface.copy(alpha = 0.78f),
+				color = cs.onSurfaceVariant,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
@@ -903,7 +909,7 @@ private fun HistoryEntryRow(
 					Text(
 						text = timestampText,
 						style = MaterialTheme.typography.labelSmall,
-						color = cs.onSurface.copy(alpha = 0.70f),
+						color = cs.onSurfaceVariant,
 						maxLines = 1,
 					)
 
@@ -911,7 +917,7 @@ private fun HistoryEntryRow(
 						HistoryMetaBadge(
 							iconRes = R.drawable.ic_timelapse,
 							text = readingTimeText,
-							tint = cs.onSurface.copy(alpha = 0.88f),
+							tint = cs.onSurface,
 						)
 					}
 
@@ -919,7 +925,7 @@ private fun HistoryEntryRow(
 						HistoryMetaBadge(
 							iconRes = R.drawable.ic_star_small,
 							text = ratingText,
-							tint = HISTORY_STAR_AMBER,
+							tint = adaptiveHistoryStarColor(),
 						)
 					}
 				}
@@ -935,14 +941,14 @@ private fun HistoryEntryRow(
 				modifier = Modifier
 					.size(if (compact) 34.dp else 38.dp)
 					.clip(CircleShape)
-					.background(cs.primary.copy(alpha = 0.22f))
+					.background(cs.primaryContainer)
 					.clickable(onClick = onResumeClick),
 				contentAlignment = Alignment.Center,
 			) {
 				Icon(
 					painter = painterResource(R.drawable.ic_play),
-					contentDescription = "Resume reading",
-					tint = cs.onSurface,
+					contentDescription = stringResource(R.string.home_hub_resume_reading_cd),
+					tint = cs.onPrimaryContainer,
 					modifier = Modifier.size(if (compact) 16.dp else 18.dp),
 				)
 			}
@@ -955,8 +961,8 @@ private fun HistoryEntryRow(
 					painter = painterResource(
 						if (entry.isFavorite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
 					),
-					contentDescription = if (entry.isFavorite) "Manage favorites" else "Add to favorites",
-					tint = if (entry.isFavorite) HISTORY_HEART_RED else cs.onSurface.copy(alpha = 0.65f),
+					contentDescription = stringResource(if (entry.isFavorite) R.string.home_hub_manage_favorites_cd else R.string.home_hub_add_to_favorites_cd),
+					tint = if (entry.isFavorite) HISTORY_HEART_RED else cs.onSurfaceVariant,
 					modifier = Modifier.size(16.dp),
 				)
 			}
@@ -990,7 +996,7 @@ private fun HistoryGridCard(
 				.fillMaxWidth()
 				.aspectRatio(2f / 3f)
 				.clip(shape)
-				.background(Color.White.copy(alpha = 0.06f)),
+				.background(cs.surfaceContainerHigh),
 		) {
 			AsyncImage(
 				model = ImageRequest.Builder(context)
@@ -1031,7 +1037,7 @@ private fun HistoryGridCard(
 					painter = painterResource(
 						if (entry.isFavorite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
 					),
-					contentDescription = if (entry.isFavorite) "Manage favorites" else "Add to favorites",
+					contentDescription = stringResource(if (entry.isFavorite) R.string.home_hub_manage_favorites_cd else R.string.home_hub_add_to_favorites_cd),
 					tint = if (entry.isFavorite) HISTORY_HEART_RED else Color.White.copy(alpha = 0.88f),
 					modifier = Modifier.size(14.dp),
 				)
@@ -1072,10 +1078,11 @@ private fun HistoryMetaBadge(
 	text: String,
 	tint: Color,
 ) {
+	val cs = MaterialTheme.colorScheme
 	Row(
 		modifier = Modifier
 			.clip(RoundedCornerShape(50))
-			.background(Color.White.copy(alpha = 0.08f))
+			.background(cs.surfaceContainerHigh)
 			.padding(horizontal = 6.dp, vertical = 2.dp),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -1114,11 +1121,11 @@ private fun HistoryEmptyState(
 		Icon(
 			painter = painterResource(R.drawable.ic_empty_history),
 			contentDescription = null,
-			tint = cs.onSurface.copy(alpha = 0.5f),
+			tint = cs.onSurfaceVariant,
 			modifier = Modifier.size(48.dp),
 		)
 		Text(
-			text = if (hasFilters) "No matching history" else "No reading history yet",
+			text = if (hasFilters) stringResource(R.string.home_hub_history_empty_filtered) else stringResource(R.string.home_hub_history_empty),
 			style = MaterialTheme.typography.titleMedium,
 			fontWeight = FontWeight.Bold,
 			color = cs.onSurface,
@@ -1126,19 +1133,19 @@ private fun HistoryEmptyState(
 		)
 		Text(
 			text = when {
-				searchQuery.isNotBlank() -> "No entries match \"$searchQuery\"."
-				hasFilters -> "Try clearing or changing your active filters."
-				else -> "Titles you read will appear here grouped by date."
+				searchQuery.isNotBlank() -> stringResource(R.string.home_hub_history_empty_search, searchQuery)
+				hasFilters -> stringResource(R.string.home_hub_history_empty_filtered_summary)
+				else -> stringResource(R.string.home_hub_history_empty_summary)
 			},
 			style = MaterialTheme.typography.bodySmall,
-			color = cs.onSurface.copy(alpha = 0.78f),
+			color = cs.onSurfaceVariant,
 			textAlign = TextAlign.Center,
 		)
 		if (hasFilters && searchQuery.isBlank()) {
 			Spacer(modifier = Modifier.height(4.dp))
 			TextButton(onClick = onResetFilters) {
 				Text(
-					text = "Reset filters",
+					text = stringResource(R.string.home_hub_reset_filters),
 					color = cs.onSurface,
 					fontWeight = FontWeight.SemiBold,
 				)
@@ -1154,6 +1161,7 @@ private fun HistorySortDialog(
 	onSelect: (ListSortOrder) -> Unit,
 ) {
 	val cs = MaterialTheme.colorScheme
+	val context = LocalContext.current
 	var selectedType by remember(current) { mutableStateOf(current.type) }
 	var isAscending by remember(current) { mutableStateOf(current.isAscending) }
 
@@ -1166,7 +1174,7 @@ private fun HistorySortDialog(
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			Text(
-				text = "Sorting order",
+				text = stringResource(R.string.sort_order),
 				style = MaterialTheme.typography.titleLarge,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
@@ -1188,11 +1196,11 @@ private fun HistorySortDialog(
 							onClick = { selectedType = type },
 							colors = RadioButtonDefaults.colors(
 								selectedColor = cs.primary,
-								unselectedColor = cs.onSurface.copy(alpha = 0.6f),
+								unselectedColor = cs.onSurfaceVariant,
 							),
 						)
 						Text(
-							text = sortTypeLabel(type),
+							text = sortTypeLabel(context, type),
 							style = MaterialTheme.typography.bodyMedium,
 							color = cs.onSurface,
 						)
@@ -1205,7 +1213,10 @@ private fun HistorySortDialog(
 				modifier = Modifier.fillMaxWidth(),
 				horizontalArrangement = Arrangement.spacedBy(8.dp),
 			) {
-				listOf(false to "Descending", true to "Ascending").forEach { (asc, label) ->
+				listOf(
+					false to stringResource(R.string.home_hub_sort_descending),
+					true to stringResource(R.string.home_hub_sort_ascending),
+				).forEach { (asc, label) ->
 					val selected = isAscending == asc
 					val pillShape = RoundedCornerShape(50)
 					Box(
@@ -1213,12 +1224,8 @@ private fun HistorySortDialog(
 							.weight(1f)
 							.clip(pillShape)
 							.background(
-								if (selected) cs.primary.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.06f),
+								if (selected) cs.primaryContainer else cs.surfaceContainerHigh,
 								pillShape,
-							)
-							.then(
-								if (selected) Modifier.border(1.dp, cs.primary.copy(alpha = 0.6f), pillShape)
-								else Modifier,
 							)
 							.clickable { isAscending = asc }
 							.padding(vertical = 8.dp),
@@ -1228,7 +1235,7 @@ private fun HistorySortDialog(
 							text = label,
 							style = MaterialTheme.typography.labelMedium,
 							fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-							color = if (selected) cs.onSurface else cs.onSurface.copy(alpha = 0.78f),
+							color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
 						)
 					}
 				}
@@ -1239,14 +1246,14 @@ private fun HistorySortDialog(
 				horizontalArrangement = Arrangement.End,
 			) {
 				TextButton(onClick = onDismiss) {
-					Text("Cancel", color = cs.onSurface.copy(alpha = 0.78f))
+					Text(stringResource(R.string.home_hub_cancel), color = cs.onSurfaceVariant)
 				}
 				Spacer(modifier = Modifier.width(8.dp))
 				Button(
 					onClick = { onSelect(selectedType.toSortOrder(isAscending)) },
 					modifier = Modifier.heightIn(min = 42.dp),
 				) {
-					Text("Apply")
+					Text(stringResource(R.string.apply), color = cs.onPrimary)
 				}
 			}
 		}
@@ -1261,10 +1268,10 @@ private fun HistoryDisplayOptionsDialog(
 ) {
 	val cs = MaterialTheme.colorScheme
 	val options = listOf(
-		Triple(ListMode.DETAILED_LIST, "Detailed list", "Cover, progress, reading time, rating"),
-		Triple(ListMode.LIST, "Compact list", "Slim rows with title and progress"),
-		Triple(ListMode.GRID, "Grid", "3-column cover grid with titles"),
-		Triple(ListMode.COVER_ONLY, "Cover only", "Clean 3-column poster grid"),
+		Triple(ListMode.DETAILED_LIST, stringResource(R.string.detailed_list), stringResource(R.string.home_hub_display_detailed_desc)),
+		Triple(ListMode.LIST, stringResource(R.string.home_hub_display_compact), stringResource(R.string.home_hub_display_compact_desc)),
+		Triple(ListMode.GRID, stringResource(R.string.grid), stringResource(R.string.home_hub_display_grid_desc)),
+		Triple(ListMode.COVER_ONLY, stringResource(R.string.cover_only), stringResource(R.string.home_hub_display_cover_desc)),
 	)
 
 	Dialog(onDismissRequest = onDismiss) {
@@ -1276,7 +1283,7 @@ private fun HistoryDisplayOptionsDialog(
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			Text(
-				text = "Display options",
+				text = stringResource(R.string.home_hub_display_options),
 				style = MaterialTheme.typography.titleLarge,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
@@ -1298,7 +1305,7 @@ private fun HistoryDisplayOptionsDialog(
 							onClick = { onSelect(mode) },
 							colors = RadioButtonDefaults.colors(
 								selectedColor = cs.primary,
-								unselectedColor = cs.onSurface.copy(alpha = 0.6f),
+								unselectedColor = cs.onSurfaceVariant,
 							),
 						)
 						Column(modifier = Modifier.weight(1f)) {
@@ -1323,7 +1330,7 @@ private fun HistoryDisplayOptionsDialog(
 				horizontalArrangement = Arrangement.End,
 			) {
 				TextButton(onClick = onDismiss) {
-					Text("Close", color = cs.onSurface.copy(alpha = 0.78f))
+					Text(stringResource(R.string.close), color = cs.onSurfaceVariant)
 				}
 			}
 		}
@@ -1337,10 +1344,10 @@ private fun HistoryClearDialog(
 ) {
 	val cs = MaterialTheme.colorScheme
 	val options = listOf(
-		"Last 2 hours",
-		"Today",
-		"Not in favorites",
-		"Clear all history",
+		stringResource(R.string.home_hub_clear_last_2_hours),
+		stringResource(R.string.today),
+		stringResource(R.string.home_hub_clear_not_favorites),
+		stringResource(R.string.home_hub_clear_all_history),
 	)
 	var selectedIndex by rememberSaveable { mutableIntStateOf(1) }
 
@@ -1353,7 +1360,7 @@ private fun HistoryClearDialog(
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			Text(
-				text = "Clear history",
+				text = stringResource(R.string.clear_history),
 				style = MaterialTheme.typography.titleLarge,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
@@ -1373,8 +1380,8 @@ private fun HistoryClearDialog(
 							selected = selectedIndex == index,
 							onClick = { selectedIndex = index },
 							colors = RadioButtonDefaults.colors(
-								selectedColor = Color(0xFFFF6B6B),
-								unselectedColor = cs.onSurface.copy(alpha = 0.6f),
+								selectedColor = cs.error,
+								unselectedColor = cs.onSurfaceVariant,
 							),
 						)
 						Text(
@@ -1391,18 +1398,18 @@ private fun HistoryClearDialog(
 				horizontalArrangement = Arrangement.End,
 			) {
 				TextButton(onClick = onDismiss) {
-					Text("Cancel", color = cs.onSurface.copy(alpha = 0.78f))
+					Text(stringResource(R.string.home_hub_cancel), color = cs.onSurfaceVariant)
 				}
 				Spacer(modifier = Modifier.width(8.dp))
 				Button(
 					onClick = { onConfirm(selectedIndex) },
 					colors = ButtonDefaults.buttonColors(
-						containerColor = Color(0xFFD93F3F),
-						contentColor = Color.White,
+						containerColor = cs.error,
+						contentColor = cs.onError,
 					),
 					modifier = Modifier.heightIn(min = 42.dp),
 				) {
-					Text("Clear")
+					Text(stringResource(R.string.clear), color = cs.onError)
 				}
 			}
 		}
@@ -1410,25 +1417,27 @@ private fun HistoryClearDialog(
 }
 
 private fun groupHistoryEntries(
+	context: Context,
 	entries: List<NativeHistoryEntry>,
 	sortOrder: ListSortOrder,
 	today: LocalDate,
 ): List<HistoryEntryGroup> {
 	if (entries.isEmpty()) return emptyList()
+	val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
 	return when (sortOrder.type) {
 		ListSortOrder.Type.LAST_READ -> {
 			val zone = ZoneId.systemDefault()
-			val dateFormatter = DateTimeFormatter.ofPattern("MMM d", Locale.US)
-			val monthFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.US)
+			val dateFormatter = DateTimeFormatter.ofPattern("MMM d", locale)
+			val monthFormatter = DateTimeFormatter.ofPattern("MMMM yyyy", locale)
 			val grouped = LinkedHashMap<String, MutableList<NativeHistoryEntry>>()
 			for (entry in entries) {
 				val date = entry.history.updatedAt.atZone(zone).toLocalDate()
 				val daysAgo = ChronoUnit.DAYS.between(date, today)
 				val label = when {
-					daysAgo < 0L -> "Upcoming"
-					daysAgo == 0L -> "Today"
-					daysAgo == 1L -> "Yesterday"
-					daysAgo == 2L -> "Day before yesterday"
+					daysAgo < 0L -> context.getString(R.string.home_hub_group_upcoming)
+					daysAgo == 0L -> context.getString(R.string.today)
+					daysAgo == 1L -> context.getString(R.string.yesterday)
+					daysAgo == 2L -> context.getString(R.string.home_hub_group_day_before_yesterday)
 					daysAgo in 3L..30L -> date.format(dateFormatter)
 					else -> date.format(monthFormatter)
 				}
@@ -1444,10 +1453,10 @@ private fun groupHistoryEntries(
 			for (entry in entries) {
 				val percent = entry.history.percent
 				val label = when {
-					ReadingProgress.isCompleted(percent) -> "Completed"
-					percent in 0f..0.01f -> "Planned"
-					percent in 0f..1f -> "Reading"
-					else -> "Unknown"
+					ReadingProgress.isCompleted(percent) -> context.getString(R.string.home_hub_completed)
+					percent in 0f..0.01f -> context.getString(R.string.home_hub_group_planned)
+					percent in 0f..1f -> context.getString(R.string.home_hub_group_reading)
+					else -> context.getString(R.string.home_hub_group_unknown)
 				}
 				grouped.getOrPut(label) { ArrayList() }.add(entry)
 			}
@@ -1462,37 +1471,37 @@ private fun groupHistoryEntries(
 	}
 }
 
-private fun historyFilterOptionLabel(option: ListFilterOption): String = when (option) {
-	ListFilterOption.Downloaded -> "On device"
-	ListFilterOption.Macro.NEW_CHAPTERS -> "New chapters"
-	ListFilterOption.Macro.COMPLETED -> "Completed"
-	ListFilterOption.Macro.FAVORITE -> "Favorites"
-	ListFilterOption.Macro.NSFW -> "18+"
-	ListFilterOption.Macro.FEED_UNREAD -> "Unread"
+private fun historyFilterOptionLabel(context: Context, option: ListFilterOption): String = when (option) {
+	ListFilterOption.Downloaded -> context.getString(R.string.on_device)
+	ListFilterOption.Macro.NEW_CHAPTERS -> context.getString(R.string.new_chapters)
+	ListFilterOption.Macro.COMPLETED -> context.getString(R.string.home_hub_completed)
+	ListFilterOption.Macro.FAVORITE -> context.getString(R.string.favourites)
+	ListFilterOption.Macro.NSFW -> context.getString(R.string.home_hub_filter_18_plus)
+	ListFilterOption.Macro.FEED_UNREAD -> context.getString(R.string.unread)
 	is ListFilterOption.Inverted -> when (option.option) {
-		ListFilterOption.Macro.FAVORITE -> "Not in favorites"
-		ListFilterOption.Macro.NSFW -> "SFW"
-		ListFilterOption.Downloaded -> "Not downloaded"
+		ListFilterOption.Macro.FAVORITE -> context.getString(R.string.home_hub_clear_not_favorites)
+		ListFilterOption.Macro.NSFW -> context.getString(R.string.home_hub_filter_sfw)
+		ListFilterOption.Downloaded -> context.getString(R.string.home_hub_filter_not_downloaded)
 		else -> option.titleText?.toString().orEmpty()
 	}
-	is ListFilterOption.State -> statusPillLabel(option.state)
+	is ListFilterOption.State -> statusPillLabel(context, option.state)
 	is ListFilterOption.Tag -> option.tag.title
 	is ListFilterOption.Source -> {
 		val customTitle = option.titleText?.toString()?.trim()
 		when {
 			!customTitle.isNullOrEmpty() -> customTitle
-			option.mangaSource.unwrap() == LocalMangaSource -> "Local storage"
+			option.mangaSource.unwrap() == LocalMangaSource -> context.getString(R.string.local_storage)
 			else -> option.mangaSource.name
 		}
 	}
 	is ListFilterOption.Favorite -> option.category.title
-	is ListFilterOption.Branch -> option.titleText ?: "Default"
+	is ListFilterOption.Branch -> option.titleText ?: context.getString(R.string.home_hub_filter_default)
 	is ListFilterOption.ReadingProgress -> when (option) {
-		ListFilterOption.ReadingProgress.UNREAD -> "Unread"
-		ListFilterOption.ReadingProgress.IN_PROGRESS -> "Reading"
-		ListFilterOption.ReadingProgress.COMPLETED -> "Completed"
+		ListFilterOption.ReadingProgress.UNREAD -> context.getString(R.string.unread)
+		ListFilterOption.ReadingProgress.IN_PROGRESS -> context.getString(R.string.home_hub_group_reading)
+		ListFilterOption.ReadingProgress.COMPLETED -> context.getString(R.string.home_hub_completed)
 	}
-	is ListFilterOption.SqlCondition -> historyFilterOptionLabel(option.delegate)
+	is ListFilterOption.SqlCondition -> historyFilterOptionLabel(context, option.delegate)
 }
 
 private fun formatHistoryDuration(durationMs: Long): String {
@@ -1507,7 +1516,8 @@ private fun formatHistoryDuration(durationMs: Long): String {
 	}
 }
 
-private fun formatHistoryTimestamp(instant: Instant, today: LocalDate): String {
+private fun formatHistoryTimestamp(context: Context, instant: Instant, today: LocalDate): String {
+	val locale = context.resources.configuration.locales[0] ?: Locale.getDefault()
 	val zone = ZoneId.systemDefault()
 	val zoned = instant.atZone(zone)
 	val now = Instant.now()
@@ -1515,33 +1525,36 @@ private fun formatHistoryTimestamp(instant: Instant, today: LocalDate): String {
 	val hoursAgo = ChronoUnit.HOURS.between(instant, now)
 	val date = zoned.toLocalDate()
 	return when {
-		minutesAgo in 0L..0L -> "Just now"
-		minutesAgo in 1L..59L -> "${minutesAgo}m ago"
-		hoursAgo in 1L..11L && date == today -> "${hoursAgo}h ago"
-		date == today -> zoned.format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))
-		date == today.minusDays(1) -> "Yesterday · ${zoned.format(DateTimeFormatter.ofPattern("HH:mm", Locale.US))}"
-		date.year == today.year -> zoned.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))
-		else -> zoned.format(DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US))
+		minutesAgo in 0L..0L -> context.getString(R.string.just_now)
+		minutesAgo in 1L..59L -> context.getString(R.string.home_hub_time_minutes_ago, minutesAgo)
+		hoursAgo in 1L..11L && date == today -> context.getString(R.string.home_hub_time_hours_ago, hoursAgo)
+		date == today -> zoned.format(DateTimeFormatter.ofPattern("HH:mm", locale))
+		date == today.minusDays(1) -> context.getString(
+			R.string.home_hub_time_yesterday_at,
+			zoned.format(DateTimeFormatter.ofPattern("HH:mm", locale)),
+		)
+		date.year == today.year -> zoned.format(DateTimeFormatter.ofPattern("MMM d", locale))
+		else -> zoned.format(DateTimeFormatter.ofPattern("MMM d, yyyy", locale))
 	}
 }
 
-private fun statusPillLabel(state: MangaState?): String = when (state) {
-	MangaState.ONGOING -> "Status: Ongoing"
-	MangaState.FINISHED -> "Status: Finished"
-	MangaState.PAUSED -> "Status: Paused"
-	MangaState.ABANDONED -> "Status: Abandoned"
-	MangaState.UPCOMING -> "Status: Upcoming"
-	MangaState.RESTRICTED -> "Status: Restricted"
-	null -> "Status"
+private fun statusPillLabel(context: Context, state: MangaState?): String = when (state) {
+	MangaState.ONGOING -> context.getString(R.string.home_hub_status_ongoing)
+	MangaState.FINISHED -> context.getString(R.string.home_hub_status_finished)
+	MangaState.PAUSED -> context.getString(R.string.home_hub_status_paused)
+	MangaState.ABANDONED -> context.getString(R.string.home_hub_status_abandoned)
+	MangaState.UPCOMING -> context.getString(R.string.home_hub_status_upcoming)
+	MangaState.RESTRICTED -> context.getString(R.string.home_hub_status_restricted)
+	null -> context.getString(R.string.status)
 }
 
-private fun sortTypeLabel(type: ListSortOrder.Type): String = when (type) {
-	ListSortOrder.Type.ALPHABETICAL -> "Title"
-	ListSortOrder.Type.TOTAL_CHAPTERS -> "Total chapters"
-	ListSortOrder.Type.LAST_READ -> "Last read"
-	ListSortOrder.Type.UNREAD_COUNT -> "Unread count"
-	ListSortOrder.Type.LATEST_CHAPTER -> "Latest chapter"
-	ListSortOrder.Type.DATE_ADDED -> "Date added"
-	ListSortOrder.Type.PROGRESS -> "Progress"
-	ListSortOrder.Type.NEW_CHAPTERS -> "New chapters"
+private fun sortTypeLabel(context: Context, type: ListSortOrder.Type): String = when (type) {
+	ListSortOrder.Type.ALPHABETICAL -> context.getString(R.string.home_hub_sort_title)
+	ListSortOrder.Type.TOTAL_CHAPTERS -> context.getString(R.string.total_chapters)
+	ListSortOrder.Type.LAST_READ -> context.getString(R.string.last_read)
+	ListSortOrder.Type.UNREAD_COUNT -> context.getString(R.string.home_hub_sort_unread_count)
+	ListSortOrder.Type.LATEST_CHAPTER -> context.getString(R.string.latest_chapter)
+	ListSortOrder.Type.DATE_ADDED -> context.getString(R.string.home_hub_sort_date_added)
+	ListSortOrder.Type.PROGRESS -> context.getString(R.string.progress)
+	ListSortOrder.Type.NEW_CHAPTERS -> context.getString(R.string.new_chapters)
 }

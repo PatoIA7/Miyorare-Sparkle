@@ -118,17 +118,17 @@ import org.koitharu.kotatsu.stats.domain.YearInReview
 import org.koitharu.kotatsu.stats.ui.titleRes as achievementTitleRes
 import java.time.Instant
 
-enum class HomeHubMode(val label: String) {
-	SUMMARY("Summary"),
-	HISTORY("History"),
+enum class HomeHubMode(@androidx.annotation.StringRes val labelRes: Int) {
+	SUMMARY(R.string.home_hub_mode_summary),
+	HISTORY(R.string.history),
 }
 
-private enum class HomeSummaryTab(val label: String) {
-	GENERAL("General"),
-	TRENDING("Trending"),
-	STATISTICS("Statistics"),
-	SHOWCASE("Showcase"),
-	ACHIEVEMENTS("Achievements"),
+private enum class HomeSummaryTab(@androidx.annotation.StringRes val labelRes: Int) {
+	GENERAL(R.string.home_hub_tab_general),
+	TRENDING(R.string.home_hub_tab_trending),
+	STATISTICS(R.string.home_hub_tab_statistics),
+	SHOWCASE(R.string.home_hub_tab_showcase),
+	ACHIEVEMENTS(R.string.home_hub_tab_achievements),
 }
 
 @Composable
@@ -498,7 +498,7 @@ private fun ProfileHubHeader(
 		?.takeIf { selected -> stats.achievements.any { it.id == selected && it.isUnlocked } }
 	val titleText = selectedTitle?.let { stringResource(it.achievementTitleRes) }
 		?: stringResource(progress.rank.rankTitleRes)
-	val displayName = profile.displayName.ifBlank { "Reader" }
+	val displayName = profile.displayName.ifBlank { stringResource(R.string.home_hub_default_reader_name) }
 	val streakDays = stats.currentStreak
 
 	val bannerHeight = 132.dp
@@ -528,7 +528,7 @@ private fun ProfileHubHeader(
 							.crossfade(true)
 							.build(),
 						imageLoader = imageLoader,
-						contentDescription = "Profile banner",
+						contentDescription = stringResource(R.string.home_hub_profile_banner_cd),
 						contentScale = ContentScale.Crop,
 						modifier = Modifier.fillMaxSize(),
 					)
@@ -565,7 +565,7 @@ private fun ProfileHubHeader(
 							.crossfade(true)
 							.build(),
 						imageLoader = imageLoader,
-						contentDescription = "Profile avatar",
+						contentDescription = stringResource(R.string.home_hub_profile_avatar_cd),
 						contentScale = ContentScale.Crop,
 						modifier = Modifier.fillMaxSize().clip(CircleShape),
 					)
@@ -611,7 +611,7 @@ private fun ProfileHubHeader(
 					modifier = Modifier.size(16.dp),
 				)
 				Text(
-					text = "Edit",
+					text = stringResource(R.string.edit),
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = FontWeight.SemiBold,
 					color = cs.onSurface,
@@ -656,7 +656,7 @@ private fun ProfileHubHeader(
 						fontSize = 12.sp,
 					)
 					Text(
-						text = "${streakDays}d",
+						text = stringResource(R.string.home_hub_streak_days, streakDays),
 						style = MaterialTheme.typography.labelMedium,
 						fontWeight = FontWeight.SemiBold,
 						color = cs.onSurface,
@@ -691,7 +691,7 @@ private fun ProfileHubHeader(
 				Text(
 					text = xpLabel,
 					style = MaterialTheme.typography.labelMedium,
-					color = cs.onSurface.copy(alpha = 0.82f),
+					color = cs.onSurfaceVariant,
 					maxLines = 1,
 					modifier = Modifier.padding(vertical = 2.dp),
 				)
@@ -705,7 +705,7 @@ private fun ProfileHubHeader(
 				verticalArrangement = Arrangement.spacedBy(5.dp),
 			) {
 				Text(
-					text = "Lv. ${progress.level}",
+					text = stringResource(R.string.home_hub_level_format, progress.level),
 					style = MaterialTheme.typography.labelMedium,
 					fontWeight = FontWeight.Bold,
 					color = cs.onSurface,
@@ -757,7 +757,7 @@ private fun HomeModeSwitcher(
 				contentAlignment = Alignment.Center,
 			) {
 				Text(
-					text = entry.label,
+					text = stringResource(entry.labelRes),
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
 					color = if (isSelected) cs.onPrimary else cs.onSurfaceVariant,
@@ -790,8 +790,7 @@ private fun HomeSummarySubTabs(
 						if (isSelected) {
 							Modifier
 								.clip(shape)
-								.background(cs.primary.copy(alpha = 0.24f), shape)
-								.border(1.dp, cs.primary.copy(alpha = 0.6f), shape)
+								.background(cs.primaryContainer, shape)
 						} else {
 							Modifier.hubSurface(shape = shape)
 						},
@@ -801,10 +800,10 @@ private fun HomeSummarySubTabs(
 				contentAlignment = Alignment.Center,
 			) {
 				Text(
-					text = tab.label,
+					text = stringResource(tab.labelRes),
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-					color = if (isSelected) cs.onSurface else cs.onSurface.copy(alpha = 0.78f),
+					color = if (isSelected) cs.onPrimaryContainer else cs.onSurfaceVariant,
 					maxLines = 1,
 				)
 			}
@@ -855,7 +854,7 @@ private fun EditLocalProfileSheet(
 			verticalArrangement = Arrangement.spacedBy(16.dp),
 		) {
 			Text(
-				text = "Edit Profile",
+				text = stringResource(R.string.home_hub_edit_profile),
 				style = MaterialTheme.typography.titleLarge,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
@@ -864,7 +863,7 @@ private fun EditLocalProfileSheet(
 			// Banner preview & picker
 			Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
 				Text(
-					text = "Banner Image",
+					text = stringResource(R.string.home_hub_banner_image),
 					style = MaterialTheme.typography.labelLarge,
 					color = cs.onSurfaceVariant,
 				)
@@ -887,13 +886,13 @@ private fun EditLocalProfileSheet(
 								.crossfade(true)
 								.build(),
 							imageLoader = imageLoader,
-							contentDescription = "Banner preview",
+							contentDescription = stringResource(R.string.home_hub_banner_preview_cd),
 							contentScale = ContentScale.Crop,
 							modifier = Modifier.fillMaxSize(),
 						)
 					} else {
 						Text(
-							text = "Tap to choose banner",
+							text = stringResource(R.string.home_hub_tap_choose_banner),
 							style = MaterialTheme.typography.bodyMedium,
 							color = cs.onSurfaceVariant,
 						)
@@ -901,7 +900,7 @@ private fun EditLocalProfileSheet(
 				}
 				if (!profile.bannerUri.isNullOrBlank()) {
 					TextButton(onClick = { onPickBanner(null) }) {
-						Text("Remove banner", color = cs.onSurface)
+						Text(stringResource(R.string.home_hub_remove_banner), color = cs.onSurface)
 					}
 				}
 			}
@@ -931,7 +930,7 @@ private fun EditLocalProfileSheet(
 								.crossfade(true)
 								.build(),
 							imageLoader = imageLoader,
-							contentDescription = "Avatar preview",
+							contentDescription = stringResource(R.string.home_hub_avatar_preview_cd),
 							contentScale = ContentScale.Crop,
 							modifier = Modifier.fillMaxSize().clip(CircleShape),
 						)
@@ -952,11 +951,11 @@ private fun EditLocalProfileSheet(
 							)
 						},
 					) {
-						Text("Change avatar", color = cs.onSurface)
+						Text(stringResource(R.string.home_hub_change_avatar), color = cs.onSurface)
 					}
 					if (!profile.avatarUri.isNullOrBlank()) {
 						TextButton(onClick = { onPickAvatar(null) }) {
-							Text("Remove avatar", color = cs.onSurface)
+							Text(stringResource(R.string.home_hub_remove_avatar), color = cs.onSurface)
 						}
 					}
 				}
@@ -966,8 +965,8 @@ private fun EditLocalProfileSheet(
 			OutlinedTextField(
 				value = nameInput,
 				onValueChange = { nameInput = it.take(40) },
-				label = { Text("Display Name") },
-				placeholder = { Text("Reader") },
+				label = { Text(stringResource(R.string.home_hub_display_name), color = cs.onSurfaceVariant) },
+				placeholder = { Text(stringResource(R.string.home_hub_default_reader_name), color = cs.onSurfaceVariant) },
 				singleLine = true,
 				modifier = Modifier.fillMaxWidth(),
 			)
@@ -982,14 +981,14 @@ private fun EditLocalProfileSheet(
 					onClick = onDismiss,
 					modifier = Modifier.heightIn(min = 48.dp),
 				) {
-					Text("Cancel", color = cs.onSurface.copy(alpha = 0.78f))
+					Text(stringResource(R.string.home_hub_cancel), color = cs.onSurfaceVariant)
 				}
 				Spacer(modifier = Modifier.width(8.dp))
 				Button(
 					onClick = { onSaveName(nameInput) },
 					modifier = Modifier.heightIn(min = 48.dp),
 				) {
-					Text("Save")
+					Text(stringResource(R.string.save), color = cs.onPrimary)
 				}
 			}
 		}

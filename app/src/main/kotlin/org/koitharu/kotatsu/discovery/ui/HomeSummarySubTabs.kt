@@ -191,11 +191,78 @@ private fun ReaderAchievementId.iconRes(): Int = when (metric) {
 	ReaderAchievementMetric.LONGEST_STREAK -> R.drawable.ic_local_fire
 }
 
-private fun ReaderAchievementMetric.unitLabel(): String = when (this) {
-	ReaderAchievementMetric.CHAPTERS -> "chapters"
-	ReaderAchievementMetric.NOVEL_CHAPTERS -> "novel ch."
-	ReaderAchievementMetric.TITLES -> "titles"
-	ReaderAchievementMetric.LONGEST_STREAK -> "days"
+@StringRes
+private fun ReaderAchievementMetric.unitLabelRes(): Int = when (this) {
+	ReaderAchievementMetric.CHAPTERS -> R.string.home_hub_unit_chapters
+	ReaderAchievementMetric.NOVEL_CHAPTERS -> R.string.home_hub_unit_novel_chapters
+	ReaderAchievementMetric.TITLES -> R.string.home_hub_unit_titles
+	ReaderAchievementMetric.LONGEST_STREAK -> R.string.home_hub_unit_days
+}
+
+@Composable
+private fun localizedDayLabel(dayOfWeekIndex: Int, fallback: String): String = when (dayOfWeekIndex) {
+	0 -> stringResource(R.string.home_hub_day_mon)
+	1 -> stringResource(R.string.home_hub_day_tue)
+	2 -> stringResource(R.string.home_hub_day_wed)
+	3 -> stringResource(R.string.home_hub_day_thu)
+	4 -> stringResource(R.string.home_hub_day_fri)
+	5 -> stringResource(R.string.home_hub_day_sat)
+	6 -> stringResource(R.string.home_hub_day_sun)
+	else -> fallback
+}
+
+private fun formatHour12Label(hour24: Int): String = when {
+	hour24 == 0 -> "12 AM"
+	hour24 < 12 -> "$hour24 AM"
+	hour24 == 12 -> "12 PM"
+	else -> "${hour24 - 12} PM"
+}
+
+@Composable
+private fun localizedRhythmSummary(activity: HomeHourlyActivity): String {
+	val peak = activity.peakHour ?: return stringResource(R.string.home_hub_rhythm_empty)
+	val hourLabel = formatHour12Label(peak)
+	return when (peak) {
+		in 5..11 -> stringResource(R.string.home_hub_rhythm_morning, hourLabel)
+		in 12..16 -> stringResource(R.string.home_hub_rhythm_afternoon, hourLabel)
+		in 17..21 -> stringResource(R.string.home_hub_rhythm_evening, hourLabel)
+		else -> stringResource(R.string.home_hub_rhythm_night, hourLabel)
+	}
+}
+
+@Composable
+private fun localizedShowcaseRowLabel(raw: String): String = when (raw) {
+	"Manga" -> stringResource(R.string.home_hub_format_manga)
+	"Novels" -> stringResource(R.string.home_hub_format_novels)
+	"Doujins" -> stringResource(R.string.home_hub_format_doujins)
+	"Authors" -> stringResource(R.string.authors)
+	else -> raw
+}
+
+@Composable
+private fun localizedEstChapterLabel(raw: String): String {
+	return when {
+		raw == "Next Chapter" -> stringResource(R.string.home_hub_next_chapter)
+		raw.startsWith("Est. Ch. ") -> stringResource(R.string.home_hub_est_ch, raw.removePrefix("Est. Ch. "))
+		else -> raw
+	}
+}
+
+@Composable
+private fun localizedRelativeDayLabel(raw: String): String = when {
+	raw == "Due" -> stringResource(R.string.home_hub_due)
+	raw == "Today" -> stringResource(R.string.today)
+	raw == "Tomorrow" -> stringResource(R.string.home_hub_tomorrow)
+	raw == "Next week" -> stringResource(R.string.home_hub_next_week)
+	raw.startsWith("In ") && raw.endsWith("d") -> {
+		val days = raw.removePrefix("In ").removeSuffix("d").toIntOrNull()
+		if (days != null) stringResource(R.string.home_hub_in_days, days) else raw
+	}
+	raw.startsWith("In ") && raw.endsWith("w") -> {
+		val weeks = raw.removePrefix("In ").removeSuffix("w").toIntOrNull()
+		if (weeks != null) stringResource(R.string.home_hub_in_weeks, weeks) else raw
+	}
+	else -> raw
 }
 
 // =================================================================================================
@@ -302,15 +369,15 @@ private fun StatisticsJourneyCard(
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Text(
-				text = "Statistics & Journey",
+				text = stringResource(R.string.home_hub_stats_journey),
 				style = MaterialTheme.typography.titleMedium,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
 			)
 			Icon(
 				painter = painterResource(R.drawable.ic_chevron_right),
-				contentDescription = "Open Statistics",
-				tint = cs.onSurface.copy(alpha = 0.78f),
+				contentDescription = stringResource(R.string.home_hub_open_statistics_cd),
+				tint = cs.onSurfaceVariant,
 				modifier = Modifier.size(20.dp),
 			)
 		}
@@ -322,17 +389,17 @@ private fun StatisticsJourneyCard(
 		) {
 			CompactStatBox(
 				value = formatCount(totalChapters),
-				label = "Chapters Read",
+				label = stringResource(R.string.home_hub_chapters_read),
 				modifier = Modifier.weight(1f),
 			)
 			CompactStatBox(
 				value = totalTime,
-				label = "Reading Time",
+				label = stringResource(R.string.home_hub_reading_time),
 				modifier = Modifier.weight(1f),
 			)
 			CompactStatBox(
 				value = formatCount(completedTitles),
-				label = "Completed",
+				label = stringResource(R.string.home_hub_completed),
 				modifier = Modifier.weight(1f),
 			)
 		}
@@ -345,16 +412,16 @@ private fun StatisticsJourneyCard(
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				Text(
-					text = "Last 7 Days",
+					text = stringResource(R.string.home_hub_last_7_days),
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = FontWeight.SemiBold,
-					color = cs.onSurface.copy(alpha = 0.85f),
+					color = cs.onSurface,
 				)
 				val weekDuration = snapshot.last7Days.sumOf { it.durationMs }
 				Text(
 					text = formatDurationCompact(weekDuration),
 					style = MaterialTheme.typography.labelMedium,
-					color = cs.onSurface.copy(alpha = 0.78f),
+					color = cs.onSurfaceVariant,
 				)
 			}
 			WeeklyBarChart(
@@ -391,7 +458,7 @@ private fun CompactStatBox(
 		Text(
 			text = label,
 			style = MaterialTheme.typography.labelSmall,
-			color = cs.onSurface.copy(alpha = 0.78f),
+			color = cs.onSurfaceVariant,
 			maxLines = 1,
 			overflow = TextOverflow.Ellipsis,
 			textAlign = TextAlign.Center,
@@ -449,13 +516,13 @@ private fun WeeklyBarChart(
 				}
 				Spacer(modifier = Modifier.height(6.dp))
 				Text(
-					text = bar.dayLabel,
+					text = localizedDayLabel(bar.dayOfWeekIndex, bar.dayLabel),
 					style = MaterialTheme.typography.labelSmall,
 					fontWeight = if ((highlightPeak && bar.isPeak && hasData) || bar.isToday) FontWeight.Bold else FontWeight.Medium,
 					color = if ((highlightPeak && bar.isPeak && hasData) || bar.isToday) {
 						cs.onSurface
 					} else {
-						cs.onSurface.copy(alpha = 0.72f)
+						cs.onSurfaceVariant
 					},
 					maxLines = 1,
 				)
@@ -486,16 +553,16 @@ private fun FavoritesShowcasePreviewCard(
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Text(
-				text = "Favorites Showcase",
+				text = stringResource(R.string.home_hub_favorites_showcase),
 				style = MaterialTheme.typography.titleMedium,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
 			)
 			Text(
-				text = "View All",
+				text = stringResource(R.string.home_hub_view_all),
 				style = MaterialTheme.typography.labelMedium,
 				fontWeight = FontWeight.SemiBold,
-				color = cs.onSurface.copy(alpha = 0.78f),
+				color = cs.onSurfaceVariant,
 				modifier = Modifier
 					.clip(RoundedCornerShape(50))
 					.clickable(onClick = onOpenShowcase)
@@ -537,15 +604,15 @@ private fun ShowcasePreviewRow(
 	) {
 		Column(modifier = Modifier.weight(1f)) {
 			Text(
-				text = row.label,
+				text = localizedShowcaseRowLabel(row.label),
 				style = MaterialTheme.typography.bodyMedium,
 				fontWeight = FontWeight.SemiBold,
 				color = cs.onSurface,
 			)
 			Text(
-				text = "${row.totalCount} saved",
+				text = stringResource(R.string.home_hub_saved_count, row.totalCount),
 				style = MaterialTheme.typography.labelSmall,
-				color = cs.onSurface.copy(alpha = 0.70f),
+				color = cs.onSurfaceVariant,
 			)
 		}
 
@@ -572,7 +639,7 @@ private fun ShowcasePreviewRow(
 								.size(avatarSize)
 								.clip(CircleShape)
 								.background(cs.surfaceContainerHigh)
-								.border(1.5.dp, Color(0xFF121216), CircleShape),
+								.border(1.5.dp, cs.surfaceContainer, CircleShape),
 						)
 					}
 				}
@@ -582,7 +649,7 @@ private fun ShowcasePreviewRow(
 				Box(
 					modifier = Modifier
 						.clip(RoundedCornerShape(50))
-						.background(cs.onSurface.copy(alpha = 0.12f))
+						.background(cs.surfaceContainerHigh)
 						.padding(horizontal = 7.dp, vertical = 3.dp),
 				) {
 					Text(
@@ -597,7 +664,7 @@ private fun ShowcasePreviewRow(
 			Icon(
 				painter = painterResource(R.drawable.ic_chevron_right),
 				contentDescription = null,
-				tint = cs.onSurface.copy(alpha = 0.78f),
+				tint = cs.onSurfaceVariant,
 				modifier = Modifier.size(18.dp),
 			)
 		}
@@ -636,7 +703,7 @@ private fun UpcomingReleasesCard(
 					modifier = Modifier.size(18.dp),
 				)
 				Text(
-					text = "Upcoming Releases",
+					text = stringResource(R.string.home_hub_upcoming_releases),
 					style = MaterialTheme.typography.titleMedium,
 					fontWeight = FontWeight.Bold,
 					color = cs.onSurface,
@@ -651,15 +718,15 @@ private fun UpcomingReleasesCard(
 				horizontalArrangement = Arrangement.spacedBy(2.dp),
 			) {
 				Text(
-					text = "Calendar",
+					text = stringResource(R.string.home_hub_calendar),
 					style = MaterialTheme.typography.labelMedium,
 					fontWeight = FontWeight.SemiBold,
-					color = cs.onSurface.copy(alpha = 0.82f),
+					color = cs.onSurfaceVariant,
 				)
 				Icon(
 					painter = painterResource(R.drawable.ic_chevron_right),
 					contentDescription = null,
-					tint = cs.onSurface.copy(alpha = 0.82f),
+					tint = cs.onSurfaceVariant,
 					modifier = Modifier.size(16.dp),
 				)
 			}
@@ -675,15 +742,15 @@ private fun UpcomingReleasesCard(
 				verticalArrangement = Arrangement.spacedBy(6.dp),
 			) {
 				Text(
-					text = "No predicted releases yet",
+					text = stringResource(R.string.home_hub_no_predicted_releases),
 					style = MaterialTheme.typography.bodyMedium,
 					fontWeight = FontWeight.SemiBold,
 					color = cs.onSurface,
 				)
 				Text(
-					text = "Ongoing titles in your Favorites with regular chapter schedules will appear here.",
+					text = stringResource(R.string.home_hub_no_predicted_releases_summary),
 					style = MaterialTheme.typography.bodySmall,
-					color = cs.onSurface.copy(alpha = 0.72f),
+					color = cs.onSurfaceVariant,
 					textAlign = TextAlign.Center,
 				)
 			}
@@ -725,15 +792,15 @@ private fun UpcomingReleasesCard(
 								overflow = TextOverflow.Ellipsis,
 							)
 							Text(
-								text = release.estimatedChapterLabel,
+								text = localizedEstChapterLabel(release.estimatedChapterLabel),
 								style = MaterialTheme.typography.labelMedium,
-								color = cs.onSurface.copy(alpha = 0.80f),
+								color = cs.onSurfaceVariant,
 								maxLines = 1,
 							)
 							Text(
 								text = release.sourceLabel,
 								style = MaterialTheme.typography.labelSmall,
-								color = cs.onSurface.copy(alpha = 0.65f),
+								color = cs.onSurfaceVariant,
 								maxLines = 1,
 								overflow = TextOverflow.Ellipsis,
 							)
@@ -741,15 +808,14 @@ private fun UpcomingReleasesCard(
 						Box(
 							modifier = Modifier
 								.clip(RoundedCornerShape(50))
-								.background(cs.primary.copy(alpha = 0.22f))
-								.border(1.dp, cs.primary.copy(alpha = 0.45f), RoundedCornerShape(50))
+								.background(cs.primaryContainer)
 								.padding(horizontal = 10.dp, vertical = 5.dp),
 						) {
 							Text(
-								text = release.relativeDayLabel,
+								text = localizedRelativeDayLabel(release.relativeDayLabel),
 								style = MaterialTheme.typography.labelSmall,
 								fontWeight = FontWeight.SemiBold,
-								color = cs.onSurface,
+								color = cs.onPrimaryContainer,
 								maxLines = 1,
 							)
 						}
@@ -800,27 +866,27 @@ private fun AnnualGoalAndAchievementsCard(
 			) {
 				Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
 					Text(
-						text = "Annual Reading Goal",
+						text = stringResource(R.string.home_hub_annual_reading_goal),
 						style = MaterialTheme.typography.titleMedium,
 						fontWeight = FontWeight.Bold,
 						color = cs.onSurface,
 					)
 					Text(
-						text = "Tap to adjust your yearly target",
+						text = stringResource(R.string.home_hub_annual_goal_subtitle),
 						style = MaterialTheme.typography.labelSmall,
-						color = cs.onSurface.copy(alpha = 0.70f),
+						color = cs.onSurfaceVariant,
 					)
 				}
 				Box(
 					modifier = Modifier
 						.size(34.dp)
 						.clip(CircleShape)
-						.background(cs.onSurface.copy(alpha = 0.08f)),
+						.background(cs.surfaceContainerHigh),
 					contentAlignment = Alignment.Center,
 				) {
 					Icon(
 						painter = painterResource(R.drawable.ic_edit),
-						contentDescription = "Edit goal",
+						contentDescription = stringResource(R.string.home_hub_edit_goal_cd),
 						tint = cs.onSurface,
 						modifier = Modifier.size(16.dp),
 					)
@@ -833,7 +899,7 @@ private fun AnnualGoalAndAchievementsCard(
 				verticalAlignment = Alignment.Bottom,
 			) {
 				Text(
-					text = "$completedCount / $safeTarget series",
+					text = stringResource(R.string.home_hub_annual_goal_progress, completedCount, safeTarget),
 					style = MaterialTheme.typography.titleLarge,
 					fontWeight = FontWeight.Bold,
 					color = cs.onSurface,
@@ -859,12 +925,12 @@ private fun AnnualGoalAndAchievementsCard(
 
 			Text(
 				text = if (remaining == 0) {
-					"Goal reached! Keep the momentum going."
+					stringResource(R.string.home_hub_annual_goal_reached)
 				} else {
-					"$remaining completed series remaining this year"
+					stringResource(R.string.home_hub_annual_goal_remaining, remaining)
 				},
 				style = MaterialTheme.typography.labelMedium,
-				color = cs.onSurface.copy(alpha = 0.78f),
+				color = cs.onSurfaceVariant,
 			)
 		}
 
@@ -882,16 +948,16 @@ private fun AnnualGoalAndAchievementsCard(
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				Text(
-					text = "Recent Achievements",
+					text = stringResource(R.string.home_hub_recent_achievements),
 					style = MaterialTheme.typography.titleMedium,
 					fontWeight = FontWeight.Bold,
 					color = cs.onSurface,
 				)
 				Text(
-					text = "See All",
+					text = stringResource(R.string.home_hub_see_all),
 					style = MaterialTheme.typography.labelMedium,
 					fontWeight = FontWeight.SemiBold,
-					color = cs.onSurface.copy(alpha = 0.78f),
+					color = cs.onSurfaceVariant,
 					modifier = Modifier
 						.clip(RoundedCornerShape(50))
 						.clickable(onClick = onOpenAchievements)
@@ -906,9 +972,9 @@ private fun AnnualGoalAndAchievementsCard(
 			) {
 				if (recentThree.isEmpty()) {
 					Text(
-						text = "Complete chapters to unlock your first achievement badge.",
+						text = stringResource(R.string.home_hub_recent_achievements_empty),
 						style = MaterialTheme.typography.bodySmall,
-						color = cs.onSurface.copy(alpha = 0.72f),
+						color = cs.onSurfaceVariant,
 						modifier = Modifier.weight(1f),
 					)
 				} else {
@@ -926,13 +992,13 @@ private fun AnnualGoalAndAchievementsCard(
 								modifier = Modifier
 									.size(36.dp)
 									.clip(CircleShape)
-									.background(cs.primary.copy(alpha = 0.22f)),
+									.background(cs.primaryContainer),
 								contentAlignment = Alignment.Center,
 							) {
 								Icon(
 									painter = painterResource(badge.id.iconRes()),
 									contentDescription = null,
-									tint = cs.onSurface,
+									tint = cs.onPrimaryContainer,
 									modifier = Modifier.size(18.dp),
 								)
 							}
@@ -953,13 +1019,13 @@ private fun AnnualGoalAndAchievementsCard(
 					modifier = Modifier
 						.heightIn(min = 74.dp)
 						.clip(RoundedCornerShape(14.dp))
-						.background(cs.onSurface.copy(alpha = 0.10f))
+						.background(cs.surfaceContainerHigh)
 						.clickable(onClick = onOpenAchievements)
 						.padding(horizontal = 14.dp),
 					contentAlignment = Alignment.Center,
 				) {
 					Text(
-						text = if (extraUnlocked > 0) "+$extraUnlocked" else "All",
+						text = if (extraUnlocked > 0) "+$extraUnlocked" else stringResource(R.string.home_hub_all),
 						style = MaterialTheme.typography.labelLarge,
 						fontWeight = FontWeight.Bold,
 						color = cs.onSurface,
@@ -990,15 +1056,15 @@ private fun AnnualGoalEditDialog(
 			verticalArrangement = Arrangement.spacedBy(16.dp),
 		) {
 			Text(
-				text = "Set Annual Reading Goal",
+				text = stringResource(R.string.home_hub_set_annual_goal),
 				style = MaterialTheme.typography.titleLarge,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
 			)
 			Text(
-				text = "Choose how many series you aim to complete this year (1–999).",
+				text = stringResource(R.string.home_hub_set_annual_goal_summary),
 				style = MaterialTheme.typography.bodyMedium,
-				color = cs.onSurface.copy(alpha = 0.78f),
+				color = cs.onSurfaceVariant,
 			)
 			OutlinedTextField(
 				value = input,
@@ -1007,7 +1073,7 @@ private fun AnnualGoalEditDialog(
 						input = raw
 					}
 				},
-				label = { Text("Target series", color = cs.onSurface.copy(alpha = 0.78f)) },
+				label = { Text(stringResource(R.string.home_hub_target_series), color = cs.onSurfaceVariant) },
 				singleLine = true,
 				keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
 				colors = OutlinedTextFieldDefaults.colors(
@@ -1025,7 +1091,7 @@ private fun AnnualGoalEditDialog(
 				verticalAlignment = Alignment.CenterVertically,
 			) {
 				TextButton(onClick = onDismiss) {
-					Text("Cancel", color = cs.onSurface.copy(alpha = 0.78f))
+					Text(stringResource(R.string.home_hub_cancel), color = cs.onSurfaceVariant)
 				}
 				Spacer(modifier = Modifier.width(8.dp))
 				Button(
@@ -1036,7 +1102,7 @@ private fun AnnualGoalEditDialog(
 						contentColor = cs.onPrimary,
 					),
 				) {
-					Text("Save")
+					Text(stringResource(R.string.save), color = cs.onPrimary)
 				}
 			}
 		}
@@ -1057,7 +1123,7 @@ private fun ReadingDnaCard(
 		verticalArrangement = Arrangement.spacedBy(14.dp),
 	) {
 		Text(
-			text = "Your Reading DNA",
+			text = stringResource(R.string.home_hub_your_reading_dna),
 			style = MaterialTheme.typography.titleMedium,
 			fontWeight = FontWeight.Bold,
 			color = cs.onSurface,
@@ -1066,9 +1132,9 @@ private fun ReadingDnaCard(
 		// Top 3 genre pills with %
 		if (topGenres.isEmpty()) {
 			Text(
-				text = "Read more titles to reveal your top genres and format balance.",
+				text = stringResource(R.string.home_hub_reading_dna_empty),
 				style = MaterialTheme.typography.bodySmall,
-				color = cs.onSurface.copy(alpha = 0.72f),
+				color = cs.onSurfaceVariant,
 			)
 		} else {
 			Row(
@@ -1081,8 +1147,7 @@ private fun ReadingDnaCard(
 					Row(
 						modifier = Modifier
 							.clip(RoundedCornerShape(50))
-							.background(cs.primary.copy(alpha = 0.16f))
-							.border(1.dp, cs.primary.copy(alpha = 0.35f), RoundedCornerShape(50))
+							.background(cs.secondaryContainer)
 							.padding(horizontal = 12.dp, vertical = 6.dp),
 						horizontalArrangement = Arrangement.spacedBy(6.dp),
 						verticalAlignment = Alignment.CenterVertically,
@@ -1091,13 +1156,13 @@ private fun ReadingDnaCard(
 							text = genre.label,
 							style = MaterialTheme.typography.labelMedium,
 							fontWeight = FontWeight.SemiBold,
-							color = cs.onSurface,
+							color = cs.onSecondaryContainer,
 						)
 						Text(
 							text = "${genre.percentage}%",
 							style = MaterialTheme.typography.labelSmall,
 							fontWeight = FontWeight.Bold,
-							color = cs.onSurface.copy(alpha = 0.80f),
+							color = cs.onSecondaryContainer.copy(alpha = 0.85f),
 						)
 					}
 				}
@@ -1142,10 +1207,10 @@ private fun ReadingDnaCard(
 							.background(formatColor(bucket.format, cs.primary, cs.tertiary)),
 					)
 					Text(
-						text = "${bucket.format.label} ${bucket.percentage}%",
+						text = "${stringResource(bucket.format.labelRes)} ${bucket.percentage}%",
 						style = MaterialTheme.typography.labelSmall,
 						fontWeight = FontWeight.Medium,
-						color = cs.onSurface.copy(alpha = 0.82f),
+						color = cs.onSurface,
 					)
 				}
 			}
@@ -1189,23 +1254,23 @@ fun HomeStatisticsTab(
 					onClick = { onTimeframeSelect(tf) },
 					label = {
 						Text(
-							text = tf.label,
-							color = if (selected) cs.onSurface else cs.onSurface.copy(alpha = 0.78f),
+							text = stringResource(tf.labelRes),
+							color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
 							fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
 							maxLines = 1,
 						)
 					},
 					colors = FilterChipDefaults.filterChipColors(
-						containerColor = Color.White.copy(alpha = 0.06f),
-						selectedContainerColor = cs.primary.copy(alpha = 0.24f),
-						labelColor = cs.onSurface.copy(alpha = 0.78f),
-						selectedLabelColor = cs.onSurface,
+						containerColor = cs.surfaceContainerHigh,
+						selectedContainerColor = cs.primaryContainer,
+						labelColor = cs.onSurfaceVariant,
+						selectedLabelColor = cs.onPrimaryContainer,
 					),
 					border = FilterChipDefaults.filterChipBorder(
 						enabled = true,
 						selected = selected,
-						borderColor = cs.onSurface.copy(alpha = 0.14f),
-						selectedBorderColor = cs.primary.copy(alpha = 0.65f),
+						borderColor = cs.onSurface.copy(alpha = 0.10f),
+						selectedBorderColor = Color.Transparent,
 					),
 				)
 			}
@@ -1224,22 +1289,22 @@ fun HomeStatisticsTab(
 			) {
 				val deltaText = snapshot.chaptersDelta?.let { delta ->
 					when {
-						delta > 0 -> "+$delta vs prev."
-						delta < 0 -> "$delta vs prev."
-						else -> "Same as prev."
+						delta > 0 -> stringResource(R.string.home_hub_delta_plus, delta)
+						delta < 0 -> stringResource(R.string.home_hub_delta_minus, delta)
+						else -> stringResource(R.string.home_hub_delta_same)
 					}
-				} ?: "All-time total"
+				} ?: stringResource(R.string.home_hub_delta_all_time)
 				StatGridTile(
-					title = "Total Chapters",
+					title = stringResource(R.string.home_hub_total_chapters_stat),
 					value = formatCount(snapshot.totalChapters),
 					subtitle = deltaText,
 					icon = R.drawable.ic_book_page,
 					modifier = Modifier.weight(1f),
 				)
 				StatGridTile(
-					title = "Reading Time",
+					title = stringResource(R.string.home_hub_reading_time),
 					value = formatDurationCompact(snapshot.totalDurationMs),
-					subtitle = "${formatDurationCompact(snapshot.dailyAvgDurationMs)} / day avg",
+					subtitle = stringResource(R.string.home_hub_daily_avg, formatDurationCompact(snapshot.dailyAvgDurationMs)),
 					icon = R.drawable.ic_timer,
 					modifier = Modifier.weight(1f),
 				)
@@ -1249,16 +1314,16 @@ fun HomeStatisticsTab(
 				horizontalArrangement = Arrangement.spacedBy(10.dp),
 			) {
 				StatGridTile(
-					title = "Completed Works",
+					title = stringResource(R.string.home_hub_completed_works),
 					value = formatCount(snapshot.completedWorksTotal),
-					subtitle = "${snapshot.completedMangaCount} Manga · ${snapshot.completedNovelCount} Novels",
+					subtitle = stringResource(R.string.home_hub_completed_breakdown, snapshot.completedMangaCount, snapshot.completedNovelCount),
 					icon = R.drawable.ic_check,
 					modifier = Modifier.weight(1f),
 				)
 				StatGridTile(
-					title = "Current Streak",
-					value = "${snapshot.currentStreak}d",
-					subtitle = "Max: ${snapshot.longestStreak}d 🔥",
+					title = stringResource(R.string.home_hub_current_streak),
+					value = stringResource(R.string.home_hub_streak_days, snapshot.currentStreak),
+					subtitle = stringResource(R.string.home_hub_max_streak, snapshot.longestStreak),
 					icon = R.drawable.ic_local_fire,
 					modifier = Modifier.weight(1f),
 				)
@@ -1303,13 +1368,13 @@ private fun StatGridTile(
 			Icon(
 				painter = painterResource(icon),
 				contentDescription = null,
-				tint = cs.onSurface.copy(alpha = 0.78f),
+				tint = cs.onSurfaceVariant,
 				modifier = Modifier.size(16.dp),
 			)
 			Text(
 				text = title,
 				style = MaterialTheme.typography.labelMedium,
-				color = cs.onSurface.copy(alpha = 0.78f),
+				color = cs.onSurfaceVariant,
 				maxLines = 1,
 				overflow = TextOverflow.Ellipsis,
 			)
@@ -1325,7 +1390,7 @@ private fun StatGridTile(
 		Text(
 			text = subtitle,
 			style = MaterialTheme.typography.labelSmall,
-			color = cs.onSurface.copy(alpha = 0.72f),
+			color = cs.onSurfaceVariant,
 			maxLines = 1,
 			overflow = TextOverflow.Ellipsis,
 		)
@@ -1352,7 +1417,7 @@ private fun ReadingDistributionCard(
 		verticalArrangement = Arrangement.spacedBy(16.dp),
 	) {
 		Text(
-			text = "Reading Distribution",
+			text = stringResource(R.string.home_hub_reading_distribution),
 			style = MaterialTheme.typography.titleMedium,
 			fontWeight = FontWeight.Bold,
 			color = cs.onSurface,
@@ -1409,9 +1474,9 @@ private fun ReadingDistributionCard(
 						color = cs.onSurface,
 					)
 					Text(
-						text = "Total",
+						text = stringResource(R.string.home_hub_total),
 						style = MaterialTheme.typography.labelSmall,
-						color = cs.onSurface.copy(alpha = 0.72f),
+						color = cs.onSurfaceVariant,
 					)
 				}
 			}
@@ -1438,7 +1503,7 @@ private fun ReadingDistributionCard(
 									.background(segmentColors[idx]),
 							)
 							Text(
-								text = bucket.format.label,
+								text = stringResource(bucket.format.labelRes),
 								style = MaterialTheme.typography.bodyMedium,
 								fontWeight = FontWeight.Medium,
 								color = cs.onSurface,
@@ -1447,7 +1512,7 @@ private fun ReadingDistributionCard(
 						Text(
 							text = "${bucket.percentage}% · ${formatHoursDecimal(bucket.durationMs)}",
 							style = MaterialTheme.typography.labelMedium,
-							color = cs.onSurface.copy(alpha = 0.78f),
+							color = cs.onSurfaceVariant,
 						)
 					}
 				}
@@ -1459,16 +1524,16 @@ private fun ReadingDistributionCard(
 		// Top genres list with chapter counts and %
 		Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
 			Text(
-				text = "Top Genres",
+				text = stringResource(R.string.home_hub_top_genres),
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.SemiBold,
-				color = cs.onSurface.copy(alpha = 0.85f),
+				color = cs.onSurface,
 			)
 			if (topGenres.isEmpty()) {
 				Text(
-					text = "No genre data for this timeframe yet.",
+					text = stringResource(R.string.home_hub_no_genre_data),
 					style = MaterialTheme.typography.bodySmall,
-					color = cs.onSurface.copy(alpha = 0.70f),
+					color = cs.onSurfaceVariant,
 				)
 			} else {
 				topGenres.forEach { genre ->
@@ -1484,9 +1549,9 @@ private fun ReadingDistributionCard(
 								color = cs.onSurface,
 							)
 							Text(
-								text = "${formatCount(genre.chapters)} ch. (${genre.percentage}%)",
+								text = stringResource(R.string.home_hub_genre_chapters, formatCount(genre.chapters), genre.percentage),
 								style = MaterialTheme.typography.labelSmall,
-								color = cs.onSurface.copy(alpha = 0.78f),
+								color = cs.onSurfaceVariant,
 							)
 						}
 						LinearProgressIndicator(
@@ -1528,7 +1593,7 @@ private fun WeeklyAndHourlyActivityCard(
 			verticalAlignment = Alignment.CenterVertically,
 		) {
 			Text(
-				text = "Weekly & Hourly Activity",
+				text = stringResource(R.string.home_hub_weekly_hourly_activity),
 				style = MaterialTheme.typography.titleMedium,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
@@ -1537,14 +1602,14 @@ private fun WeeklyAndHourlyActivityCard(
 				Box(
 					modifier = Modifier
 						.clip(RoundedCornerShape(50))
-						.background(cs.primary.copy(alpha = 0.20f))
+						.background(cs.primaryContainer)
 						.padding(horizontal = 10.dp, vertical = 4.dp),
 				) {
 					Text(
-						text = "Peak: ${peakDay.dayLabel}",
+						text = stringResource(R.string.home_hub_peak_day, localizedDayLabel(peakDay.dayOfWeekIndex, peakDay.dayLabel)),
 						style = MaterialTheme.typography.labelSmall,
 						fontWeight = FontWeight.SemiBold,
-						color = cs.onSurface,
+						color = cs.onPrimaryContainer,
 					)
 				}
 			}
@@ -1575,7 +1640,7 @@ private fun WeeklyAndHourlyActivityCard(
 					modifier = Modifier.size(16.dp),
 				)
 				Text(
-					text = hourlyActivity.rhythmSummary,
+					text = localizedRhythmSummary(hourlyActivity),
 					style = MaterialTheme.typography.labelLarge,
 					fontWeight = FontWeight.SemiBold,
 					color = cs.onSurface,
@@ -1616,11 +1681,11 @@ private fun WeeklyAndHourlyActivityCard(
 				modifier = Modifier.fillMaxWidth(),
 				horizontalArrangement = Arrangement.SpaceBetween,
 			) {
-				Text("12 AM", style = MaterialTheme.typography.labelSmall, color = cs.onSurface.copy(alpha = 0.65f))
-				Text("6 AM", style = MaterialTheme.typography.labelSmall, color = cs.onSurface.copy(alpha = 0.65f))
-				Text("12 PM", style = MaterialTheme.typography.labelSmall, color = cs.onSurface.copy(alpha = 0.65f))
-				Text("6 PM", style = MaterialTheme.typography.labelSmall, color = cs.onSurface.copy(alpha = 0.65f))
-				Text("11 PM", style = MaterialTheme.typography.labelSmall, color = cs.onSurface.copy(alpha = 0.65f))
+				Text("12 AM", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+				Text("6 AM", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+				Text("12 PM", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+				Text("6 PM", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
+				Text("11 PM", style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant)
 			}
 		}
 	}
@@ -1684,27 +1749,27 @@ fun HomeAchievementsTab(
 						modifier = Modifier
 							.size(40.dp)
 							.clip(CircleShape)
-							.background(cs.primary.copy(alpha = 0.22f)),
+							.background(cs.primaryContainer),
 						contentAlignment = Alignment.Center,
 					) {
 						Icon(
 							painter = painterResource(R.drawable.ic_trophy),
 							contentDescription = null,
-							tint = cs.onSurface,
+							tint = cs.onPrimaryContainer,
 							modifier = Modifier.size(22.dp),
 						)
 					}
 					Column {
 						Text(
-							text = "$unlockedCount / ${allAchievements.size} Achievements Unlocked",
+							text = stringResource(R.string.home_hub_achievements_unlocked_count, unlockedCount, allAchievements.size),
 							style = MaterialTheme.typography.titleMedium,
 							fontWeight = FontWeight.Bold,
 							color = cs.onSurface,
 						)
 						Text(
-							text = "Lv. ${journeyProgress.level} ($levelPercent%) · ${formatCount(stats.lifetimeXp)} Total XP",
+							text = stringResource(R.string.home_hub_level_xp_summary, journeyProgress.level, levelPercent, formatCount(stats.lifetimeXp)),
 							style = MaterialTheme.typography.labelMedium,
-							color = cs.onSurface.copy(alpha = 0.78f),
+							color = cs.onSurfaceVariant,
 						)
 					}
 				}
@@ -1739,23 +1804,23 @@ fun HomeAchievementsTab(
 							HomeAchievementFilter.LOCKED -> (allAchievements.size - unlockedCount).coerceAtLeast(0)
 						}
 						Text(
-							text = "${option.label} ($count)",
-							color = if (selected) cs.onSurface else cs.onSurface.copy(alpha = 0.78f),
+							text = "${stringResource(option.labelRes)} ($count)",
+							color = if (selected) cs.onPrimaryContainer else cs.onSurfaceVariant,
 							fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
 							maxLines = 1,
 						)
 					},
 					colors = FilterChipDefaults.filterChipColors(
-						containerColor = Color.White.copy(alpha = 0.06f),
-						selectedContainerColor = cs.primary.copy(alpha = 0.24f),
-						labelColor = cs.onSurface.copy(alpha = 0.78f),
-						selectedLabelColor = cs.onSurface,
+						containerColor = cs.surfaceContainerHigh,
+						selectedContainerColor = cs.primaryContainer,
+						labelColor = cs.onSurfaceVariant,
+						selectedLabelColor = cs.onPrimaryContainer,
 					),
 					border = FilterChipDefaults.filterChipBorder(
 						enabled = true,
 						selected = selected,
-						borderColor = cs.onSurface.copy(alpha = 0.14f),
-						selectedBorderColor = cs.primary.copy(alpha = 0.65f),
+						borderColor = cs.onSurface.copy(alpha = 0.10f),
+						selectedBorderColor = Color.Transparent,
 					),
 				)
 			}
@@ -1773,9 +1838,9 @@ fun HomeAchievementsTab(
 			) {
 				Text(
 					text = if (filter == HomeAchievementFilter.UNLOCKED) {
-						"No unlocked achievements yet"
+						stringResource(R.string.home_hub_no_unlocked_achievements)
 					} else {
-						"All achievements unlocked!"
+						stringResource(R.string.home_hub_all_achievements_unlocked)
 					},
 					style = MaterialTheme.typography.titleSmall,
 					fontWeight = FontWeight.Bold,
@@ -1783,12 +1848,12 @@ fun HomeAchievementsTab(
 				)
 				Text(
 					text = if (filter == HomeAchievementFilter.UNLOCKED) {
-						"Keep reading chapters and building your streak to earn badges."
+						stringResource(R.string.home_hub_no_unlocked_summary)
 					} else {
-						"Amazing job completing every milestone."
+						stringResource(R.string.home_hub_all_unlocked_summary)
 					},
 					style = MaterialTheme.typography.bodySmall,
-					color = cs.onSurface.copy(alpha = 0.72f),
+					color = cs.onSurfaceVariant,
 					textAlign = TextAlign.Center,
 				)
 			}
@@ -1832,12 +1897,7 @@ private fun AchievementItemRow(
 				.size(44.dp)
 				.clip(RoundedCornerShape(14.dp))
 				.background(
-					if (achievement.isUnlocked) cs.primary.copy(alpha = 0.24f) else cs.onSurface.copy(alpha = 0.08f),
-				)
-				.border(
-					width = 1.dp,
-					color = if (achievement.isUnlocked) cs.primary.copy(alpha = 0.50f) else cs.onSurface.copy(alpha = 0.12f),
-					shape = RoundedCornerShape(14.dp),
+					if (achievement.isUnlocked) cs.primaryContainer else cs.surfaceContainerHigh,
 				),
 			contentAlignment = Alignment.Center,
 		) {
@@ -1846,7 +1906,7 @@ private fun AchievementItemRow(
 					if (achievement.isUnlocked) achievement.id.iconRes() else R.drawable.ic_lock,
 				),
 				contentDescription = null,
-				tint = if (achievement.isUnlocked) cs.onSurface else cs.onSurface.copy(alpha = 0.62f),
+				tint = if (achievement.isUnlocked) cs.onPrimaryContainer else cs.onSurfaceVariant,
 				modifier = Modifier.size(20.dp),
 			)
 		}
@@ -1875,7 +1935,7 @@ private fun AchievementItemRow(
 					modifier = Modifier
 						.clip(RoundedCornerShape(50))
 						.background(
-							if (achievement.isUnlocked) cs.primary.copy(alpha = 0.22f) else cs.onSurface.copy(alpha = 0.10f),
+							if (achievement.isUnlocked) cs.primaryContainer else cs.surfaceContainerHigh,
 						)
 						.padding(horizontal = 8.dp, vertical = 3.dp),
 				) {
@@ -1883,7 +1943,7 @@ private fun AchievementItemRow(
 						text = "+${achievement.id.xpReward} XP",
 						style = MaterialTheme.typography.labelSmall,
 						fontWeight = FontWeight.SemiBold,
-						color = cs.onSurface,
+						color = if (achievement.isUnlocked) cs.onPrimaryContainer else cs.onSurfaceVariant,
 					)
 				}
 			}
@@ -1891,7 +1951,7 @@ private fun AchievementItemRow(
 			Text(
 				text = stringResource(achievement.id.descRes),
 				style = MaterialTheme.typography.bodySmall,
-				color = cs.onSurface.copy(alpha = 0.74f),
+				color = cs.onSurfaceVariant,
 			)
 
 			if (achievement.isUnlocked) {
@@ -1906,7 +1966,7 @@ private fun AchievementItemRow(
 						modifier = Modifier.size(14.dp),
 					)
 					Text(
-						text = "Unlocked",
+						text = stringResource(R.string.home_hub_filter_unlocked),
 						style = MaterialTheme.typography.labelSmall,
 						fontWeight = FontWeight.SemiBold,
 						color = cs.primary,
@@ -1925,9 +1985,9 @@ private fun AchievementItemRow(
 						strokeCap = StrokeCap.Round,
 					)
 					Text(
-						text = "${formatCount(achievement.progress)} / ${formatCount(achievement.target)} ${achievement.id.metric.unitLabel()} ($percent%)",
+						text = "${formatCount(achievement.progress)} / ${formatCount(achievement.target)} ${stringResource(achievement.id.metric.unitLabelRes())} ($percent%)",
 						style = MaterialTheme.typography.labelSmall,
-						color = cs.onSurface.copy(alpha = 0.72f),
+						color = cs.onSurfaceVariant,
 					)
 				}
 			}
