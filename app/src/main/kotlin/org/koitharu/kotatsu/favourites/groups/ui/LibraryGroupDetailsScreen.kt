@@ -114,13 +114,22 @@ import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
 import org.koitharu.kotatsu.details.ui.resolveChapterPersonalKey
 import org.koitharu.kotatsu.details.ui.shouldApplyDetailsPilotGlass
+import org.koitharu.kotatsu.core.parser.favicon.faviconUri
 import org.koitharu.kotatsu.core.ui.model.MangaOverride
+import org.koitharu.kotatsu.core.util.ext.mangaSourceExtra
 import org.koitharu.kotatsu.favourites.groups.domain.LibraryGroup
 import org.koitharu.kotatsu.favourites.groups.tracking.LibraryGroupTracking
 import org.koitharu.kotatsu.parsers.model.MangaChapter
+import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.model.MangaTag
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
+
+private data class GroupSourceSummary(
+	val source: MangaSource,
+	val count: Int,
+)
 
 private data class AggregatedGroupTag(
 	val normalizedKey: String,
@@ -159,10 +168,10 @@ fun LibraryGroupDetailsScreen(
 	onResetCover: () -> Unit,
 	onEditGroup: () -> Unit,
 	onEditNote: () -> Unit,
-	onOpenMembersDialog: () -> Unit,
 	onAddMembers: () -> Unit,
 	onContinueChapter: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 	onManagePlacement: () -> Unit,
+	onOpenTracking: (ScrobblerService?) -> Unit,
 	onManageTracking: () -> Unit,
 	onSyncTracking: () -> Unit,
 	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
@@ -194,10 +203,10 @@ fun LibraryGroupDetailsScreen(
 			onResetCover = onResetCover,
 			onEditGroup = onEditGroup,
 			onEditNote = onEditNote,
-			onOpenMembersDialog = onOpenMembersDialog,
 			onAddMembers = onAddMembers,
 			onContinueChapter = onContinueChapter,
 			onManagePlacement = onManagePlacement,
+			onOpenTracking = onOpenTracking,
 			onManageTracking = onManageTracking,
 			onSyncTracking = onSyncTracking,
 			onMarkChaptersRead = onMarkChaptersRead,
@@ -255,10 +264,10 @@ private fun GroupExpressiveContent(
 	onResetCover: () -> Unit,
 	onEditGroup: () -> Unit,
 	onEditNote: () -> Unit,
-	onOpenMembersDialog: () -> Unit,
 	onAddMembers: () -> Unit,
 	onContinueChapter: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 	onManagePlacement: () -> Unit,
+	onOpenTracking: (ScrobblerService?) -> Unit,
 	onManageTracking: () -> Unit,
 	onSyncTracking: () -> Unit,
 	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
@@ -318,7 +327,8 @@ private fun GroupExpressiveContent(
 	var filterBookmarkedOnly by rememberSaveable(group.id) { mutableStateOf(false) }
 	var filterDownloadedOnly by rememberSaveable(group.id) { mutableStateOf(false) }
 	var activeDialogMode by remember { mutableStateOf<GroupFilterDialogMode?>(null) }
-	var showSources by remember { mutableStateOf(false) }
+	var showMembersSheet by remember { mutableStateOf(false) }
+	var showDistinctSources by remember { mutableStateOf(false) }
 	var showCoverPickerDialog by remember(group.id) { mutableStateOf(false) }
 	var topMenuExpanded by remember { mutableStateOf(false) }
 	var noteChapter by remember(group.id) { mutableStateOf<ChapterListItem?>(null) }
@@ -562,18 +572,24 @@ private fun GroupExpressiveContent(
 		)
 	}
 
-	val dummyActions = remember(group.id, onManageTracking, onAuthorClick) {
+	val distinctSources = remember(state.members) {
+		state.members
+			.groupBy { it.manga.source }
+			.map { (source, members) -> GroupSourceSummary(source = source, count = members.size) }
+	}
+
+	val dummyActions = remember(group.id, state.tracking, onOpenTracking, onAuthorClick) {
 		DetailsExpressiveActions(
 			onCoverClick = { showCoverPickerDialog = true },
 			onTitleClick = {},
-			onSourceClick = { showSources = true },
+			onSourceClick = { showDistinctSources = true },
 			onLocalClick = {},
 			onFavoriteClick = {},
 			onFavoriteLongClick = {},
 			onAuthorClick = onAuthorClick,
 			onTagClick = { _: MangaTag -> },
-			onScrobblingMore = onManageTracking,
-			onScrobblingCardClick = { onManageTracking() },
+			onScrobblingMore = { onOpenTracking(null) },
+			onScrobblingCardClick = { index -> onOpenTracking(state.tracking.getOrNull(index)?.service) },
 			onRelatedMore = {},
 			onRelatedClick = {},
 			onRelatedMangaClick = {},
@@ -653,16 +669,22 @@ private fun GroupExpressiveContent(
 
 				if (heroManga != null) {
 					item(contentType = "hero") {
+						val sourceLabel = when (distinctSources.size) {
+							0 -> null
+							1 -> distinctSources.first().source.getTitle(context)
+							else -> context.resources.getQuantityString(
+								R.plurals.library_group_sources,
+								distinctSources.size,
+								distinctSources.size,
+							)
+						}
 						ModernDetailsHero(
 							centered = false,
 							manga = heroManga,
 							details = heroDetails,
 							displayTitle = group.title,
-							sourceTitle = context.resources.getQuantityString(
-								R.plurals.library_group_members,
-								state.members.size,
-								state.members.size,
-							),
+							sourceTitle = sourceLabel,
+							useGenericSourceIcon = distinctSources.size > 1,
 							scrobblings = heroScrobblings,
 							accent = accentColor,
 							imageLoader = imageLoader,
@@ -862,7 +884,7 @@ private fun GroupExpressiveContent(
 										if (!isReorderMode) onChapterPersonalClick(row.member, row.chapter, row.item)
 									},
 									onDownloadClick = { onChapterDownloadClick(row.member, row.chapter) },
-									onManageClick = { showSources = true },
+									onManageClick = { showMembersSheet = true },
 									onPersonalClick = { onChapterPersonalClick(row.member, row.chapter, row.item) },
 									onNoteClick = { noteChapter = row.item },
 									hazeState = hazeState,
@@ -1086,7 +1108,7 @@ private fun GroupExpressiveContent(
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.library_group_tracking)) },
 								leadingIcon = { Icon(painterResource(R.drawable.ic_sync), null, Modifier.size(20.dp)) },
-								onClick = { topMenuExpanded = false; onManageTracking() },
+								onClick = { topMenuExpanded = false; onOpenTracking(state.tracking.firstOrNull()?.service) },
 							)
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.library_group_placement)) },
@@ -1137,7 +1159,7 @@ private fun GroupExpressiveContent(
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.library_group_members_section)) },
 								leadingIcon = { Icon(painterResource(R.drawable.ic_list), null, Modifier.size(20.dp)) },
-								onClick = { topMenuExpanded = false; onOpenMembersDialog() },
+								onClick = { topMenuExpanded = false; showMembersSheet = true },
 							)
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.library_group_add_members)) },
@@ -1227,14 +1249,24 @@ private fun GroupExpressiveContent(
 		)
 	}
 
-	if (showSources) {
+	if (showMembersSheet) {
 		SourceEntriesSheet(
 			members = state.members,
-			onDismiss = { showSources = false },
+			accent = accentColor,
+			onDismiss = { showMembersSheet = false },
 			onToggleMember = onToggleMember,
 			onRefreshMember = onRefreshMember,
 			onOpenMember = onOpenMember,
 			onChapterClick = onChapterClick,
+		)
+	}
+
+	if (showDistinctSources) {
+		DistinctSourcesSheet(
+			sources = distinctSources,
+			imageLoader = imageLoader,
+			accent = accentColor,
+			onDismiss = { showDistinctSources = false },
 		)
 	}
 }
@@ -1869,6 +1901,7 @@ private fun SortRadioRow(label: String, selected: Boolean, onClick: () -> Unit) 
 @Composable
 private fun SourceEntriesSheet(
 	members: List<LibraryGroupDetailsMemberUi>,
+	accent: Color,
 	onDismiss: () -> Unit,
 	onToggleMember: (Long) -> Unit,
 	onRefreshMember: (Long) -> Unit,
@@ -1876,7 +1909,41 @@ private fun SourceEntriesSheet(
 	onChapterClick: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 ) {
 	val context = LocalContext.current
-	ModalBottomSheet(onDismissRequest = onDismiss) {
+	val scheme = MaterialTheme.colorScheme
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val darkTheme = scheme.background.luminanceIsLight().not()
+	val applyStyle = surfaceConfig.isDetailsStyleActive()
+	val sheetContainerColor = if (applyStyle) {
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = scheme.surfaceContainerLow,
+			darkTheme = darkTheme,
+			accent = accent,
+			minSolidAlpha = 0.94f,
+			hasScrim = true,
+		)
+	} else {
+		scheme.surfaceContainerLow
+	}
+	val cardContainerColor = if (applyStyle) {
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = scheme.surfaceContainer,
+			darkTheme = darkTheme,
+			accent = accent,
+			minSolidAlpha = 0.88f,
+			hasScrim = false,
+		)
+	} else {
+		scheme.surfaceContainer
+	}
+	val cardBorder = if (applyStyle) {
+		surfaceConfig.detailsOverlayBorder(darkTheme = darkTheme, accent = accent)
+	} else null
+
+	ModalBottomSheet(
+		onDismissRequest = onDismiss,
+		containerColor = sheetContainerColor,
+		contentColor = scheme.onSurface,
+	) {
 		Column(
 			Modifier
 				.fillMaxWidth()
@@ -1886,12 +1953,13 @@ private fun SourceEntriesSheet(
 				text = stringResource(R.string.library_group_source_entries),
 				style = MaterialTheme.typography.headlineSmall,
 				fontWeight = FontWeight.SemiBold,
+				color = scheme.onSurface,
 			)
 			Spacer(Modifier.height(4.dp))
 			Text(
 				text = stringResource(R.string.library_group_source_entries_summary),
 				style = MaterialTheme.typography.bodyMedium,
-				color = MaterialTheme.colorScheme.onSurfaceVariant,
+				color = scheme.onSurface.copy(alpha = 0.78f),
 			)
 			Spacer(Modifier.height(12.dp))
 			LazyColumn(
@@ -1907,7 +1975,8 @@ private fun SourceEntriesSheet(
 						val cover = member.manga.coverUrl?.takeIf { it.isNotBlank() } ?: member.member.displayCoverUrl
 						Surface(
 							shape = RoundedCornerShape(18.dp),
-							color = MaterialTheme.colorScheme.surfaceContainer,
+							color = cardContainerColor,
+							border = cardBorder,
 							modifier = Modifier
 								.fillMaxWidth()
 								.clickable { onToggleMember(mangaId) },
@@ -1930,23 +1999,164 @@ private fun SourceEntriesSheet(
 										member.manga.title,
 										style = MaterialTheme.typography.titleMedium,
 										fontWeight = FontWeight.SemiBold,
+										color = scheme.onSurface,
 										maxLines = 2,
 										overflow = TextOverflow.Ellipsis,
 									)
 									Text(
 										member.manga.source.getTitle(context),
 										style = MaterialTheme.typography.bodySmall,
-										color = MaterialTheme.colorScheme.onSurfaceVariant,
+										color = scheme.onSurface.copy(alpha = 0.78f),
 										maxLines = 1,
 									)
 								}
 								IconButton(onClick = { onOpenMember(member) }) {
-									Icon(painterResource(R.drawable.ic_arrow_forward), stringResource(R.string.library_group_open_details))
+									Icon(
+										painter = painterResource(R.drawable.ic_arrow_forward),
+										contentDescription = stringResource(R.string.library_group_open_details),
+										tint = scheme.onSurface.copy(alpha = 0.85f),
+									)
 								}
 								IconButton(onClick = { onRefreshMember(mangaId) }, enabled = !member.isLoading) {
-									if (member.isLoading) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-									else Icon(painterResource(R.drawable.ic_refresh), stringResource(R.string.library_group_refresh_chapters))
+									if (member.isLoading) {
+										CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = accent)
+									} else {
+										Icon(
+											painter = painterResource(R.drawable.ic_refresh),
+											contentDescription = stringResource(R.string.library_group_refresh_chapters),
+											tint = scheme.onSurface.copy(alpha = 0.85f),
+										)
+									}
 								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DistinctSourcesSheet(
+	sources: List<GroupSourceSummary>,
+	imageLoader: ImageLoader,
+	accent: Color,
+	onDismiss: () -> Unit,
+) {
+	val context = LocalContext.current
+	val scheme = MaterialTheme.colorScheme
+	val surfaceConfig = LocalSurfaceStyleConfig.current
+	val darkTheme = scheme.background.luminanceIsLight().not()
+	val applyStyle = surfaceConfig.isDetailsStyleActive()
+	val sheetContainerColor = if (applyStyle) {
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = scheme.surfaceContainerLow,
+			darkTheme = darkTheme,
+			accent = accent,
+			minSolidAlpha = 0.94f,
+			hasScrim = true,
+		)
+	} else {
+		scheme.surfaceContainerLow
+	}
+	val cardContainerColor = if (applyStyle) {
+		surfaceConfig.detailsOverlayContainerColor(
+			baseColor = scheme.surfaceContainer,
+			darkTheme = darkTheme,
+			accent = accent,
+			minSolidAlpha = 0.88f,
+			hasScrim = false,
+		)
+	} else {
+		scheme.surfaceContainer
+	}
+	val cardBorder = if (applyStyle) {
+		surfaceConfig.detailsOverlayBorder(darkTheme = darkTheme, accent = accent)
+	} else null
+
+	ModalBottomSheet(
+		onDismissRequest = onDismiss,
+		containerColor = sheetContainerColor,
+		contentColor = scheme.onSurface,
+	) {
+		Column(
+			Modifier
+				.fillMaxWidth()
+				.padding(horizontal = 16.dp),
+		) {
+			Text(
+				text = stringResource(R.string.library_group_sources_title),
+				style = MaterialTheme.typography.headlineSmall,
+				fontWeight = FontWeight.SemiBold,
+				color = scheme.onSurface,
+			)
+			Spacer(Modifier.height(4.dp))
+			Text(
+				text = stringResource(R.string.library_group_sources_summary),
+				style = MaterialTheme.typography.bodyMedium,
+				color = scheme.onSurface.copy(alpha = 0.78f),
+			)
+			Spacer(Modifier.height(12.dp))
+			LazyColumn(
+				modifier = Modifier
+					.fillMaxWidth()
+					.heightIn(max = 480.dp),
+				verticalArrangement = Arrangement.spacedBy(8.dp),
+				contentPadding = PaddingValues(bottom = 24.dp),
+			) {
+				items(
+					items = sources,
+					key = { it.source.name },
+				) { entry ->
+					val faviconRequest = remember(entry.source) {
+						ImageRequest.Builder(context)
+							.data(entry.source.faviconUri())
+							.mangaSourceExtra(entry.source)
+							.crossfade(true)
+							.build()
+					}
+					Surface(
+						shape = RoundedCornerShape(18.dp),
+						color = cardContainerColor,
+						border = cardBorder,
+						modifier = Modifier.fillMaxWidth(),
+					) {
+						Row(
+							modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp),
+							verticalAlignment = Alignment.CenterVertically,
+						) {
+							AsyncImage(
+								model = faviconRequest,
+								imageLoader = imageLoader,
+								contentDescription = null,
+								error = painterResource(R.drawable.ic_manga_source),
+								fallback = painterResource(R.drawable.ic_manga_source),
+								modifier = Modifier
+									.size(28.dp)
+									.clip(RoundedCornerShape(6.dp)),
+							)
+							Spacer(Modifier.width(14.dp))
+							Column(Modifier.weight(1f)) {
+								Text(
+									text = entry.source.getTitle(context),
+									style = MaterialTheme.typography.titleMedium,
+									fontWeight = FontWeight.SemiBold,
+									color = scheme.onSurface,
+									maxLines = 1,
+									overflow = TextOverflow.Ellipsis,
+								)
+								Text(
+									text = context.resources.getQuantityString(
+										R.plurals.library_group_members,
+										entry.count,
+										entry.count,
+									),
+									style = MaterialTheme.typography.bodySmall,
+									color = scheme.onSurface.copy(alpha = 0.78f),
+									maxLines = 1,
+								)
 							}
 						}
 					}

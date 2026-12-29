@@ -64,7 +64,6 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 
 	private val viewModel by viewModels<LibraryGroupDetailsViewModel>()
 	private var activeEditDraft: EditGroupDraft? = null
-	private var resumeTrackingSetupAfterSettings = false
 
 	private val pickGroupCoverLauncher = registerForActivityResult(
 		ActivityResultContracts.PickVisualMedia(),
@@ -129,10 +128,10 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 						},
 						onEditGroup = ::openEditGroup,
 						onEditNote = ::openGroupNoteEditor,
-						onOpenMembersDialog = ::openMembersDialog,
 						onAddMembers = ::openAddMembers,
 						onContinueChapter = ::openContinueChapter,
 						onManagePlacement = ::openCategoryPlacement,
+						onOpenTracking = ::openGroupTrackingSelector,
 						onManageTracking = ::openTrackingManager,
 						onSyncTracking = ::syncTrackingProgress,
 						onMarkChaptersRead = { targets, isRead ->
@@ -196,11 +195,6 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 	override fun onResume() {
 		super.onResume()
 		viewModel.refreshReadingProgress()
-		if (!resumeTrackingSetupAfterSettings) return
-		resumeTrackingSetupAfterSettings = false
-		if (viewModel.availableTrackingServices().isNotEmpty()) {
-			view?.post { if (isAdded) openAddTracking() }
-		}
 	}
 
 	override fun onApplyWindowInsets(v: View, insets: WindowInsetsCompat): WindowInsetsCompat {
@@ -390,66 +384,65 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 		)
 	}
 
+	private fun openGroupTrackingSelector(service: ScrobblerService? = null) {
+		val snapshot = viewModel.state.value
+		val group = snapshot.group ?: return
+		val templateManga = snapshot.members.firstOrNull()?.manga ?: return
+		val coverUrl = group.coverUrl?.takeIf { it.isNotBlank() } ?: templateManga.coverUrl
+		val groupManga = templateManga.copy(
+			title = group.title,
+			altTitles = group.alternativeTitle?.takeIf { it.isNotBlank() }?.let { setOf(it) } ?: emptySet(),
+			coverUrl = coverUrl,
+			largeCoverUrl = coverUrl,
+		)
+		router.showGroupScrobblingSelectorSheet(
+			manga = groupManga,
+			groupId = viewModel.groupId,
+			favouriteSpaceValue = viewModel.favouriteSpace.dbValue,
+			groupProgress = snapshot.trackingProgress,
+			scrobblerService = service,
+		)
+	}
+
 	private fun openTrackingManager() {
 		val current = viewModel.state.value.tracking
 		if (current.isEmpty()) {
-			openAddTracking()
+			openGroupTrackingSelector(null)
 			return
 		}
 		val labels = current.map { getString(it.service.titleResId) } + getString(R.string.library_group_tracking_add)
 		MaterialAlertDialogBuilder(requireContext())
 			.setTitle(R.string.library_group_tracking_manage)
 			.setItems(labels.toTypedArray()) { _, which ->
-				if (which == current.size) openAddTracking() else openTrackingActions(current[which].service)
+				if (which == current.size) openGroupTrackingSelector(null) else openTrackingActions(current[which].service)
 			}
 			.setNegativeButton(android.R.string.cancel, null)
 			.show()
 	}
 
 	private fun openTrackingActions(service: ScrobblerService) {
-		val actions = arrayOf(getString(R.string.library_group_tracking_refresh), getString(R.string.library_group_tracking_unlink))
+		val actions = arrayOf(
+			getString(R.string.library_group_tracking_search),
+			getString(R.string.library_group_tracking_refresh),
+			getString(R.string.library_group_tracking_unlink),
+		)
 		MaterialAlertDialogBuilder(requireContext())
 			.setTitle(service.titleResId)
 			.setItems(actions) { _, which ->
 				when (which) {
-					0 -> viewLifecycleOwner.lifecycleScope.launch {
+					0 -> openGroupTrackingSelector(service)
+					1 -> viewLifecycleOwner.lifecycleScope.launch {
 						runCatching { viewModel.refreshTracking(service) }
 							.onSuccess { showMessage(R.string.library_group_tracking_updated) }
 							.onFailure { showMessage(R.string.library_group_tracking_error) }
 					}
-					1 -> viewLifecycleOwner.lifecycleScope.launch {
+					2 -> viewLifecycleOwner.lifecycleScope.launch {
 						runCatching { viewModel.unlinkTracking(service) }
 							.onSuccess { showMessage(R.string.library_group_tracking_unlinked) }
 							.onFailure { showMessage(R.string.library_group_tracking_error) }
 					}
 				}
 			}
-			.show()
-	}
-
-	private fun openAddTracking() {
-		val linked = viewModel.state.value.tracking.mapTo(HashSet()) { it.service }
-		val services = viewModel.availableTrackingServices().filterNot { it in linked }
-		if (services.isEmpty()) {
-			// Manage must remain actionable even before the first tracker login. Route users directly
-			// to Tracking settings and continue the add flow automatically when they come back signed in.
-			resumeTrackingSetupAfterSettings = true
-			startActivity(AppRouter.trackerSettingsIntent(requireContext()))
-			return
-		}
-		MaterialAlertDialogBuilder(requireContext())
-			.setTitle(R.string.library_group_tracking_add)
-			.setItems(services.map { getString(it.titleResId) }.toTypedArray()) { _, which ->
-				val service = services[which]
-				promptTrackingSearch(service) { target ->
-					viewLifecycleOwner.lifecycleScope.launch {
-						runCatching { viewModel.linkTracking(service, target) }
-							.onSuccess { showMessage(R.string.library_group_tracking_updated) }
-							.onFailure { showMessage(R.string.library_group_tracking_error) }
-					}
-				}
-			}
-			.setNegativeButton(android.R.string.cancel, null)
 			.show()
 	}
 
@@ -765,34 +758,6 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 			.setPositiveButton(android.R.string.ok) { _, _ ->
 				viewModel.saveGroupNote(input.text?.toString())
 			}
-			.show()
-	}
-
-	private fun openMembersDialog() {
-		val group = viewModel.state.value.group ?: return
-		val members = viewModel.state.value.members
-		if (members.isEmpty()) return
-		val labels = members.map { it.member.displayTitle }.toTypedArray()
-		MaterialAlertDialogBuilder(requireContext())
-			.setTitle(R.string.library_group_members_section)
-			.setItems(labels) { _, which ->
-				val selected = members[which]
-				MaterialAlertDialogBuilder(requireContext())
-					.setTitle(selected.member.displayTitle)
-					.setItems(
-						arrayOf(
-							getString(R.string.library_group_open_member),
-							getString(R.string.library_group_remove_member),
-						),
-					) { _, action ->
-						when (action) {
-							0 -> router.openDetails(selected.manga)
-							1 -> confirmRemoveGroupMember(group, LibraryGroupManageItem(selected.member, selected.manga))
-						}
-					}
-					.show()
-			}
-			.setNegativeButton(android.R.string.cancel, null)
 			.show()
 	}
 

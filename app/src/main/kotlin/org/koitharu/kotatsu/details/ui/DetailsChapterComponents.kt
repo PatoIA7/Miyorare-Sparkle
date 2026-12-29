@@ -111,6 +111,7 @@ internal fun ModernDetailsHero(
 	details: MangaDetails?,
 	displayTitle: String,
 	sourceTitle: String?,
+	useGenericSourceIcon: Boolean = false,
 	scrobblings: List<ScrobblingInfo> = emptyList(),
 	accent: Color,
 	imageLoader: ImageLoader,
@@ -162,6 +163,7 @@ internal fun ModernDetailsHero(
 					HeroSourceStatusRow(
 						manga = manga,
 						sourceTitle = sourceTitle,
+						useGenericSourceIcon = useGenericSourceIcon,
 						imageLoader = imageLoader,
 						status = manga.state?.let { stringResource(it.titleResId) },
 						showActiveRelease = manga.state?.titleResId == R.string.state_ongoing,
@@ -263,6 +265,7 @@ internal fun ModernDetailsHero(
 								HeroCompactSourceCapsule(
 									manga = manga,
 									sourceTitle = sourceTitle,
+									useGenericSourceIcon = useGenericSourceIcon,
 									imageLoader = imageLoader,
 									accent = accent,
 									hazeState = hazeState,
@@ -311,6 +314,7 @@ internal fun HeroSourceStatusRow(
 	accent: Color,
 	centered: Boolean,
 	compactExpanded: Boolean = false,
+	useGenericSourceIcon: Boolean = false,
 	onSourceClick: () -> Unit,
 ) {
 	val hasSource = !manga.isLocal
@@ -326,6 +330,7 @@ internal fun HeroSourceStatusRow(
 			HeroSourceCard(
 				manga = manga,
 				sourceTitle = sourceTitle,
+				useGenericSourceIcon = useGenericSourceIcon,
 				imageLoader = imageLoader,
 				onSourceClick = onSourceClick,
 				modifier = Modifier
@@ -351,6 +356,7 @@ internal fun HeroSourceStatusRow(
 private fun HeroSourceCard(
 	manga: Manga,
 	sourceTitle: String?,
+	useGenericSourceIcon: Boolean = false,
 	imageLoader: ImageLoader,
 	onSourceClick: () -> Unit,
 	modifier: Modifier = Modifier,
@@ -389,14 +395,23 @@ private fun HeroSourceCard(
 				verticalAlignment = Alignment.CenterVertically,
 				horizontalArrangement = Arrangement.spacedBy(6.dp),
 			) {
-				AsyncImage(
-					model = faviconRequest,
-					imageLoader = imageLoader,
-					contentDescription = null,
-					error = painterResource(R.drawable.ic_manga_source),
-					fallback = painterResource(R.drawable.ic_manga_source),
-					modifier = Modifier.size(16.dp).testTag("hero-source-favicon"),
-				)
+				if (useGenericSourceIcon) {
+					Icon(
+						painter = painterResource(R.drawable.ic_manga_source),
+						contentDescription = null,
+						tint = MaterialTheme.colorScheme.onSurface,
+						modifier = Modifier.size(16.dp).testTag("hero-source-favicon"),
+					)
+				} else {
+					AsyncImage(
+						model = faviconRequest,
+						imageLoader = imageLoader,
+						contentDescription = null,
+						error = painterResource(R.drawable.ic_manga_source),
+						fallback = painterResource(R.drawable.ic_manga_source),
+						modifier = Modifier.size(16.dp).testTag("hero-source-favicon"),
+					)
+				}
 				Text(
 					text = srcText,
 					style = MaterialTheme.typography.labelMedium,
@@ -805,6 +820,7 @@ private fun CreatorMetaRow(
 private fun HeroCompactSourceCapsule(
 	manga: Manga,
 	sourceTitle: String?,
+	useGenericSourceIcon: Boolean = false,
 	imageLoader: ImageLoader,
 	accent: Color,
 	hazeState: HazeState?,
@@ -832,16 +848,27 @@ private fun HeroCompactSourceCapsule(
 			verticalAlignment = Alignment.CenterVertically,
 			horizontalArrangement = Arrangement.spacedBy(6.dp),
 		) {
-			AsyncImage(
-				model = faviconRequest,
-				imageLoader = imageLoader,
-				contentDescription = null,
-				error = painterResource(R.drawable.ic_manga_source),
-				fallback = painterResource(R.drawable.ic_manga_source),
-				modifier = Modifier
-					.size(16.dp)
-					.testTag("hero-source-favicon"),
-			)
+			if (useGenericSourceIcon) {
+				Icon(
+					painter = painterResource(R.drawable.ic_manga_source),
+					contentDescription = null,
+					tint = MaterialTheme.colorScheme.onSurface,
+					modifier = Modifier
+						.size(16.dp)
+						.testTag("hero-source-favicon"),
+				)
+			} else {
+				AsyncImage(
+					model = faviconRequest,
+					imageLoader = imageLoader,
+					contentDescription = null,
+					error = painterResource(R.drawable.ic_manga_source),
+					fallback = painterResource(R.drawable.ic_manga_source),
+					modifier = Modifier
+						.size(16.dp)
+						.testTag("hero-source-favicon"),
+				)
+			}
 			Text(
 				text = srcText,
 				style = MaterialTheme.typography.labelMedium.copy(

@@ -27,6 +27,8 @@ import org.koitharu.kotatsu.core.util.ext.call
 import org.koitharu.kotatsu.core.util.ext.printStackTraceDebug
 import org.koitharu.kotatsu.core.util.ext.require
 import org.koitharu.kotatsu.core.util.ext.requireValue
+import org.koitharu.kotatsu.favourites.data.FavouriteSpace
+import org.koitharu.kotatsu.favourites.groups.tracking.LibraryGroupTrackingRepository
 import org.koitharu.kotatsu.history.data.HistoryRepository
 import org.koitharu.kotatsu.list.domain.ReadingProgress
 import org.koitharu.kotatsu.list.ui.model.ListModel
@@ -50,17 +52,31 @@ class ScrobblingSelectorViewModel internal constructor(
 	scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
 	private val readHistory: suspend (Manga) -> MangaHistory?,
 	private val database: MangaDatabase,
+	private val groupTrackingRepository: LibraryGroupTrackingRepository? = null,
 ) : BaseViewModel() {
-	@Inject constructor(savedStateHandle: SavedStateHandle, scrobblers: Set<@JvmSuppressWildcards Scrobbler>, historyRepository: HistoryRepository, database: MangaDatabase) :
-		this(savedStateHandle, scrobblers, historyRepository::getOne, database)
+	@Inject constructor(
+		savedStateHandle: SavedStateHandle,
+		scrobblers: Set<@JvmSuppressWildcards Scrobbler>,
+		historyRepository: HistoryRepository,
+		database: MangaDatabase,
+		groupTrackingRepository: LibraryGroupTrackingRepository,
+	) : this(savedStateHandle, scrobblers, historyRepository::getOne, database, groupTrackingRepository)
 
 	val manga = savedStateHandle.require<ParcelableManga>(AppRouter.KEY_MANGA).manga
+	private val groupId: Long = savedStateHandle.get<Long>(AppRouter.KEY_GROUP_ID) ?: 0L
+	private val isGroupMode: Boolean = groupId != 0L && groupTrackingRepository != null
+	private val favouriteSpace: FavouriteSpace = FavouriteSpace.fromArgument(
+		savedStateHandle.get<Int>(AppRouter.KEY_GROUP_SPACE) ?: FavouriteSpace.NORMAL.dbValue,
+	)
+	private val groupProgress: Int = savedStateHandle.get<Int>(AppRouter.KEY_GROUP_PROGRESS) ?: 0
 
-	val availableScrobblers = scrobblers.filter { it.isEnabled }
+	val availableScrobblers = scrobblers.filter {
+		it.isEnabled && (!isGroupMode || it.scrobblerService != ScrobblerService.MANGAUPDATES)
+	}
 
 	// null means the Room observation is not ready; Snapshot(null) means no association.
 	internal data class AssociationSnapshot(val targetId: Long?)
-	internal val mangaUpdatesAssociation: StateFlow<AssociationSnapshot?> = (if (availableScrobblers.any { it.scrobblerService == ScrobblerService.MANGAUPDATES }) {
+	internal val mangaUpdatesAssociation: StateFlow<AssociationSnapshot?> = (if (!isGroupMode && availableScrobblers.any { it.scrobblerService == ScrobblerService.MANGAUPDATES }) {
 		database.getScrobblingDao().observe(ScrobblerService.MANGAUPDATES.id, manga.id)
 			.map { AssociationSnapshot(it?.targetId) }
 	} else flowOf(null)).stateIn(viewModelScope, SharingStarted.Eagerly, null)
@@ -91,12 +107,17 @@ class ScrobblingSelectorViewModel internal constructor(
 
 	val content: StateFlow<List<ListModel>> = page.map { (items, hasNext, error) ->
 		when {
+			availableScrobblers.isEmpty() -> listOf(noServicesHint())
 			error != null -> items + errorHint(error)
 			hasNext -> items + LoadingFooter()
 			items.isEmpty() -> listOf(emptyResultsHint())
 			else -> items
 		}
-	}.stateIn(viewModelScope, SharingStarted.Eagerly, listOf(LoadingState))
+	}.stateIn(
+		viewModelScope,
+		SharingStarted.Eagerly,
+		if (availableScrobblers.isEmpty()) listOf(noServicesHint()) else listOf(LoadingState),
+	)
 
 	private val selection = MutableStateFlow(NO_ID)
 	val selectedItemId = selection.asStateFlow()
@@ -152,7 +173,15 @@ class ScrobblingSelectorViewModel internal constructor(
 			}
 			if (restoreLink) {
 				selection.value = runCatchingCancellable {
-					withContext(Dispatchers.Default) { service.getScrobblingInfoOrNull(manga.id)?.targetId }
+					withContext(Dispatchers.Default) {
+						if (isGroupMode) {
+							groupTrackingRepository?.get(groupId)
+								?.firstOrNull { it.service == service.scrobblerService }
+								?.targetId
+						} else {
+							service.getScrobblingInfoOrNull(manga.id)?.targetId
+						}
+					}
 				}.onFailure { it.printStackTraceDebug() }.getOrNull() ?: NO_ID
 			}
 			val result = runCatchingCancellable {
@@ -180,11 +209,26 @@ class ScrobblingSelectorViewModel internal constructor(
 			return
 		}
 		val targetId = selectedItemId.value
-		if (targetId == NO_ID) {
+		if (targetId == NO_ID || availableScrobblers.isEmpty()) {
 			onClose.call(Unit)
 			return
 		}
 		val service = currentScrobbler
+		if (isGroupMode) {
+			val repo = groupTrackingRepository ?: return
+			val target = page.value.items.firstOrNull { it.id == targetId } ?: return
+			doneJob = launchLoadingJob(Dispatchers.Default) {
+				repo.link(
+					groupId = groupId,
+					space = favouriteSpace,
+					service = service.scrobblerService,
+					target = target,
+					groupProgress = groupProgress,
+				)
+				onClose.call(Unit)
+			}
+			return
+		}
 		val mangaUpdates = service as? MangaUpdatesScrobbler
 		val association = if (mangaUpdates != null) mangaUpdatesAssociation.value ?: return else null
 		val edit = mangaUpdates?.captureEdit(manga.id, targetId)
@@ -238,8 +282,17 @@ class ScrobblingSelectorViewModel internal constructor(
 	}
 
 	private suspend fun isPrivateOnly(): Boolean {
+		if (isGroupMode) return false
 		return database.getPrivateFavouritesDao().isPrivateOnly(manga.id)
 	}
+
+	private fun noServicesHint() = ScrobblerHint(
+		icon = R.drawable.ic_empty_history,
+		textPrimary = R.string.library_group_tracking_no_service,
+		textSecondary = 0,
+		error = null,
+		actionStringRes = 0,
+	)
 
 	private fun emptyResultsHint() = ScrobblerHint(
 		icon = R.drawable.ic_empty_history,

@@ -687,6 +687,24 @@ class AppRouter private constructor(
         }.show()
     }
 
+    fun showGroupScrobblingSelectorSheet(
+        manga: Manga,
+        groupId: Long,
+        favouriteSpaceValue: Int,
+        groupProgress: Int,
+        scrobblerService: ScrobblerService?,
+    ) {
+        ScrobblingSelectorSheet().withArgs(5) {
+            putParcelable(KEY_MANGA, ParcelableManga(manga))
+            putLong(KEY_GROUP_ID, groupId)
+            putInt(KEY_GROUP_SPACE, favouriteSpaceValue)
+            putInt(KEY_GROUP_PROGRESS, groupProgress)
+            if (scrobblerService != null) {
+                putInt(KEY_ID, scrobblerService.id)
+            }
+        }.show()
+    }
+
     fun showScrobblingInfoSheet(index: Int) {
         ScrobblingInfoSheet().withArgs(1) {
             putInt(KEY_INDEX, index)
@@ -1075,6 +1093,9 @@ class AppRouter private constructor(
         const val KEY_FILE = "file"
         const val KEY_FILTER = "filter"
         const val KEY_ID = "id"
+        const val KEY_GROUP_ID = "group_id"
+        const val KEY_GROUP_SPACE = "group_space"
+        const val KEY_GROUP_PROGRESS = "group_progress"
         const val KEY_INDEX = "index"
         const val KEY_ACCENT_COLOR = "accent_color"
         const val KEY_IS_BOTTOMTAB = "is_btab"
