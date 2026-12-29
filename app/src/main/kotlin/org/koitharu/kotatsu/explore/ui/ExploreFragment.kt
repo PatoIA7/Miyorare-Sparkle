@@ -20,8 +20,6 @@ import org.koitharu.kotatsu.core.ui.applyNormalInputColors
 import org.koitharu.kotatsu.explore.ui.model.RecommendationsItem
 import org.koitharu.kotatsu.explore.ui.model.ExploreButtons
 import org.koitharu.kotatsu.favourites.vault.PrivateFavouritesIsolation
-import org.koitharu.kotatsu.favourites.data.EXTRA_FAVOURITE_SPACE
-import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.list.ui.model.ListModel
 import android.view.inputmethod.InputMethodManager
 import android.widget.HorizontalScrollView
@@ -215,11 +213,6 @@ class ExploreFragment :
 			callback = this,
 		)
 		val header = binding.header
-		if (arguments?.getInt(EXTRA_FAVOURITE_SPACE) != FavouriteSpace.PRIVATE.dbValue) {
-			header.bindContinue(
-				viewLifecycleOwner, viewModel.continueShelf, viewModel::isCurrentContinue, settings,
-			) { router.openDetails(it) }
-		}
 		val headerAdapter = ExploreAdapter(
 			this,
 			this,

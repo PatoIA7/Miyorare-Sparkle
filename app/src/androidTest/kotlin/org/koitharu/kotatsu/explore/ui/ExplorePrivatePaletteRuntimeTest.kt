@@ -131,14 +131,6 @@ class ExplorePrivatePaletteRuntimeTest {
 	@Inject lateinit var imageLoaderProvider: Provider<coil3.ImageLoader>
 
 	@Test
-	fun hidingContinueKeepsSuggestionsAndHeaderAcrossDetailStop() {
-		hiltRule.inject()
-		imageLoaderProvider.get()
-		compose.checkContinueHeader()
-	}
-
-
-	@Test
 	fun sourcesRememberCollapseAndSearchTemporarilyRevealsPinnedResults() = runBlocking {
 		val context = InstrumentationRegistry.getInstrumentation().targetContext
 		val prefs = PreferenceManager.getDefaultSharedPreferences(context)
