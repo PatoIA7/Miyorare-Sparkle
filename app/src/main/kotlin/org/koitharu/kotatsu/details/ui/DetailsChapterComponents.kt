@@ -235,14 +235,18 @@ internal fun ModernDetailsHero(
 							.fillMaxWidth()
 							.then(if (compactExpanded) Modifier.heightIn(min = 96.dp) else Modifier.weight(1f))
 							.padding(top = 4.dp),
-						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						horizontalArrangement = Arrangement.spacedBy(10.dp),
 						verticalAlignment = Alignment.Top,
 					) {
 						Column(
 							modifier = Modifier
 								.weight(1f)
 								.then(if (compactExpanded) Modifier else Modifier.fillMaxHeight()),
-							verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top),
+							verticalArrangement = if (compactExpanded) {
+								Arrangement.spacedBy(6.dp, Alignment.Top)
+							} else {
+								Arrangement.SpaceBetween
+							},
 							horizontalAlignment = Alignment.Start,
 						) {
 							CreatorMetaText(
@@ -704,7 +708,7 @@ private fun CreatorMetaText(
 	Column(
 		modifier = Modifier.fillMaxWidth(),
 		horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-		verticalArrangement = Arrangement.spacedBy(if (compactInline) 2.dp else 4.dp),
+		verticalArrangement = Arrangement.spacedBy(if (compactInline) 6.dp else 4.dp),
 	) {
 		if (author != null) {
 			CreatorMetaRow(
@@ -753,7 +757,8 @@ private fun CreatorMetaRow(
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
-			.clickable(onClick = onClick),
+			.clickable(onClick = onClick)
+			.then(if (compactInline) Modifier.padding(vertical = 4.dp) else Modifier),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = if (centered) Arrangement.Center else Arrangement.Start,
 	) {
@@ -761,9 +766,9 @@ private fun CreatorMetaRow(
 			painter = painterResource(iconRes),
 			contentDescription = null,
 			tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
-			modifier = Modifier.size(if (compactInline) 12.dp else 14.dp),
+			modifier = Modifier.size(if (compactInline) 16.dp else 14.dp),
 		)
-		Spacer(Modifier.width(if (compactInline) 4.dp else 6.dp))
+		Spacer(Modifier.width(if (compactInline) 6.dp else 6.dp))
 		if (centered) {
 			Text(
 				text = name,
@@ -778,9 +783,9 @@ private fun CreatorMetaRow(
 			Text(
 				text = name,
 				style = if (compactInline) {
-					MaterialTheme.typography.labelSmall.copy(
-						fontSize = 11.sp,
-						lineHeight = 14.sp,
+					MaterialTheme.typography.labelMedium.copy(
+						fontSize = 13.5.sp,
+						lineHeight = 16.sp,
 					)
 				} else {
 					MaterialTheme.typography.labelLarge
@@ -823,9 +828,9 @@ private fun HeroCompactSourceCapsule(
 			modifier = Modifier
 				.testTag("hero-source-content")
 				.clickable(onClick = onSourceClick)
-				.padding(horizontal = 7.dp, vertical = 3.dp),
+				.padding(horizontal = 8.dp, vertical = 4.dp),
 			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(5.dp),
+			horizontalArrangement = Arrangement.spacedBy(6.dp),
 		) {
 			AsyncImage(
 				model = faviconRequest,
@@ -834,14 +839,14 @@ private fun HeroCompactSourceCapsule(
 				error = painterResource(R.drawable.ic_manga_source),
 				fallback = painterResource(R.drawable.ic_manga_source),
 				modifier = Modifier
-					.size(13.dp)
+					.size(16.dp)
 					.testTag("hero-source-favicon"),
 			)
 			Text(
 				text = srcText,
-				style = MaterialTheme.typography.labelSmall.copy(
-					fontSize = 11.sp,
-					lineHeight = 13.sp,
+				style = MaterialTheme.typography.labelMedium.copy(
+					fontSize = 13.5.sp,
+					lineHeight = 16.sp,
 					fontWeight = FontWeight.SemiBold,
 				),
 				color = MaterialTheme.colorScheme.onSurface,
@@ -910,23 +915,23 @@ private fun HeroCompactStatusCapsule(
 		Row(
 			modifier = Modifier
 				.testTag("hero-status-card")
-				.padding(horizontal = 7.dp, vertical = 3.dp),
+				.padding(horizontal = 8.dp, vertical = 4.dp),
 			verticalAlignment = Alignment.CenterVertically,
-			horizontalArrangement = Arrangement.spacedBy(5.dp),
+			horizontalArrangement = Arrangement.spacedBy(6.dp),
 		) {
 			Icon(
 				painter = painterResource(if (showActiveRelease) R.drawable.ic_infinity else R.drawable.ic_timelapse),
 				contentDescription = null,
 				tint = statusIconTint,
 				modifier = Modifier
-					.size(13.dp)
+					.size(16.dp)
 					.testTag("hero-status-icon"),
 			)
 			Text(
 				text = status,
-				style = MaterialTheme.typography.labelSmall.copy(
-					fontSize = 11.sp,
-					lineHeight = 13.sp,
+				style = MaterialTheme.typography.labelMedium.copy(
+					fontSize = 13.5.sp,
+					lineHeight = 16.sp,
 					fontWeight = FontWeight.SemiBold,
 				),
 				color = scheme.onSurface,
