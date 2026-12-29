@@ -1859,4 +1859,10 @@
     <string name="home_hub_time_minutes_ago">Hace %1$dm</string>
     <string name="home_hub_time_hours_ago">Hace %1$dh</string>
     <string name="home_hub_time_yesterday_at">Ayer · %1$s</string>
+    <string name="add_tracker">Añadir rastreador</string>
+    <string name="primary_tracker">Principal</string>
+    <string name="set_primary_tracker">Fijar en cabecera</string>
+    <string name="chapters_read">Capítulos leídos</string>
+    <string name="chapter_number_invalid">Introduce un número de capítulo válido</string>
+    <string name="tracker_changes_saved">Seguimiento actualizado</string>
 </resources>
