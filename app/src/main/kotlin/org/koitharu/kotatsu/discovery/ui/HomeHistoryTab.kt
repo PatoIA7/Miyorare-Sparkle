@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.discovery.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,6 +29,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -34,8 +37,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -48,6 +54,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
@@ -67,10 +74,14 @@ import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.core.model.MangaNovelSection
+import org.koitharu.kotatsu.core.model.unwrap
+import org.koitharu.kotatsu.core.prefs.ListMode
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
+import org.koitharu.kotatsu.history.ui.HistoryPulseSummary
 import org.koitharu.kotatsu.history.ui.NativeHistoryEntry
 import org.koitharu.kotatsu.history.ui.NativeHistoryUiState
 import org.koitharu.kotatsu.list.domain.ListFilterOption
@@ -89,6 +100,8 @@ import kotlin.math.roundToInt
 
 private val HISTORY_NAV_BOTTOM_CLEARANCE = 108.dp
 private val HISTORY_STAR_AMBER = Color(0xFFFFC107)
+private val HISTORY_HEART_RED = Color(0xFFFF5C7A)
+private val HISTORY_SWIPE_DELETE = Color(0xFFB3261E)
 
 private data class HistoryEntryGroup(
 	val key: String,
@@ -128,21 +141,37 @@ fun HomeHistoryContent(
 	onSectionChange: (MangaNovelSection) -> Unit,
 	onToggleFilter: (ListFilterOption) -> Unit,
 	onCycleStatus: () -> Unit,
+	onToggleDoujins: () -> Unit,
 	onClearFilters: () -> Unit,
 	onSortChange: (ListSortOrder) -> Unit,
-	onToggleIncognito: () -> Unit,
+	onListModeChange: (ListMode) -> Unit,
 	onClearHistory: (Instant?) -> Unit,
 	onRemoveNotFavorite: () -> Unit,
 	onRemoveEntry: (Long) -> Unit,
+	onToggleFavorite: (Manga) -> Unit,
 	onMangaClick: (Manga) -> Unit,
 	onResumeClick: (Manga) -> Unit,
 	onLoadMore: () -> Unit,
+	sortDialogRequest: Int = 0,
+	clearDialogRequest: Int = 0,
+	displayDialogRequest: Int = 0,
 	modifier: Modifier = Modifier,
 ) {
 	val cs = MaterialTheme.colorScheme
 	val listState = rememberLazyListState()
 	var showSortDialog by rememberSaveable { mutableStateOf(false) }
 	var showClearDialog by rememberSaveable { mutableStateOf(false) }
+	var showDisplayDialog by rememberSaveable { mutableStateOf(false) }
+
+	LaunchedEffect(sortDialogRequest) {
+		if (sortDialogRequest > 0) showSortDialog = true
+	}
+	LaunchedEffect(clearDialogRequest) {
+		if (clearDialogRequest > 0) showClearDialog = true
+	}
+	LaunchedEffect(displayDialogRequest) {
+		if (displayDialogRequest > 0) showDisplayDialog = true
+	}
 
 	val groups = remember(state.entries, state.sortOrder, state.today) {
 		groupHistoryEntries(state.entries, state.sortOrder, state.today)
@@ -166,9 +195,7 @@ fun HomeHistoryContent(
 	val activeStatus = remember(state.appliedFilters) {
 		state.appliedFilters.filterIsInstance<ListFilterOption.State>().firstOrNull()?.state
 	}
-	val isOnDevice = ListFilterOption.Downloaded in state.appliedFilters
-	val isNewChapters = ListFilterOption.Macro.NEW_CHAPTERS in state.appliedFilters
-	val hasActiveFilters = state.appliedFilters.isNotEmpty() || state.searchQuery.isNotBlank()
+	val hasActiveFilters = state.appliedFilters.isNotEmpty() || state.isDoujinsOnly || state.searchQuery.isNotBlank()
 
 	LazyColumn(
 		state = listState,
@@ -190,20 +217,16 @@ fun HomeHistoryContent(
 			)
 		}
 
-		// 2. Horizontal scrollable filter chips & quick actions
-		item(key = "filters_and_actions") {
-			HistoryFiltersAndActionsRow(
+		// 2. Dynamic Horizontal Filter Chips Row (no Incognito / Clear)
+		item(key = "filters_row") {
+			HistoryDynamicFilterChipsRow(
 				activeStatus = activeStatus,
-				isOnDevice = isOnDevice,
-				isNewChapters = isNewChapters,
-				isIncognito = state.isIncognito,
-				sortOrder = state.sortOrder,
+				isDoujinsOnly = state.isDoujinsOnly,
+				availableFilters = state.availableFilters,
+				appliedFilters = state.appliedFilters,
 				onCycleStatus = onCycleStatus,
-				onToggleOnDevice = { onToggleFilter(ListFilterOption.Downloaded) },
-				onToggleNewChapters = { onToggleFilter(ListFilterOption.Macro.NEW_CHAPTERS) },
-				onOpenSort = { showSortDialog = true },
-				onToggleIncognito = onToggleIncognito,
-				onOpenClear = { showClearDialog = true },
+				onToggleDoujins = onToggleDoujins,
+				onToggleFilter = onToggleFilter,
 			)
 		}
 
@@ -214,7 +237,19 @@ fun HomeHistoryContent(
 			}
 		}
 
-		// 4. Content states
+		// 4. Compact History Pulse bar when history entries exist
+		if (state.entries.isNotEmpty()) {
+			item(key = "history_pulse") {
+				HistoryPulseBar(
+					pulse = state.pulse,
+					onContinueClick = {
+						state.pulse.mostRecentEntry?.let { onResumeClick(it.manga) }
+					},
+				)
+			}
+		}
+
+		// 5. Content states
 		when {
 			state.isLoading && state.entries.isEmpty() -> {
 				item(key = "loading_state") {
@@ -249,10 +284,12 @@ fun HomeHistoryContent(
 				) { group ->
 					HistoryDateGroupSection(
 						group = group,
+						listMode = state.listMode,
 						today = state.today,
 						imageLoader = imageLoader,
 						onMangaClick = onMangaClick,
 						onResumeClick = onResumeClick,
+						onToggleFavorite = onToggleFavorite,
 						onRemoveEntry = onRemoveEntry,
 					)
 				}
@@ -284,6 +321,17 @@ fun HomeHistoryContent(
 			onSelect = { newOrder ->
 				onSortChange(newOrder)
 				showSortDialog = false
+			},
+		)
+	}
+
+	if (showDisplayDialog) {
+		HistoryDisplayOptionsDialog(
+			current = state.listMode,
+			onDismiss = { showDisplayDialog = false },
+			onSelect = { mode ->
+				onListModeChange(mode)
+				showDisplayDialog = false
 			},
 		)
 	}
@@ -357,19 +405,18 @@ private fun HistorySectionToggle(
 }
 
 @Composable
-private fun HistoryFiltersAndActionsRow(
+private fun HistoryDynamicFilterChipsRow(
 	activeStatus: MangaState?,
-	isOnDevice: Boolean,
-	isNewChapters: Boolean,
-	isIncognito: Boolean,
-	sortOrder: ListSortOrder,
+	isDoujinsOnly: Boolean,
+	availableFilters: List<ListFilterOption>,
+	appliedFilters: Set<ListFilterOption>,
 	onCycleStatus: () -> Unit,
-	onToggleOnDevice: () -> Unit,
-	onToggleNewChapters: () -> Unit,
-	onOpenSort: () -> Unit,
-	onToggleIncognito: () -> Unit,
-	onOpenClear: () -> Unit,
+	onToggleDoujins: () -> Unit,
+	onToggleFilter: (ListFilterOption) -> Unit,
 ) {
+	val displayFilters = remember(availableFilters) {
+		availableFilters.filterNot { it is ListFilterOption.State }
+	}
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
@@ -377,43 +424,35 @@ private fun HistoryFiltersAndActionsRow(
 		horizontalArrangement = Arrangement.spacedBy(8.dp),
 		verticalAlignment = Alignment.CenterVertically,
 	) {
+		// Status cycle chip (Ongoing -> Finished -> Paused)
 		HistoryControlPill(
 			label = statusPillLabel(activeStatus),
 			iconRes = R.drawable.ic_status,
 			isSelected = activeStatus != null,
 			onClick = onCycleStatus,
 		)
+
+		// Doujins / One-shot quick filter chip
 		HistoryControlPill(
-			label = "On device",
-			iconRes = R.drawable.ic_storage,
-			isSelected = isOnDevice,
-			onClick = onToggleOnDevice,
+			label = "Doujins",
+			iconRes = R.drawable.ic_sparkles,
+			isSelected = isDoujinsOnly,
+			onClick = onToggleDoujins,
 		)
-		HistoryControlPill(
-			label = "New chapters",
-			iconRes = R.drawable.ic_updated,
-			isSelected = isNewChapters,
-			onClick = onToggleNewChapters,
-		)
-		HistoryControlPill(
-			label = sortShortLabel(sortOrder),
-			iconRes = R.drawable.ic_sort,
-			isSelected = false,
-			onClick = onOpenSort,
-		)
-		HistoryControlPill(
-			label = "Incognito",
-			iconRes = R.drawable.ic_incognito,
-			isSelected = isIncognito,
-			onClick = onToggleIncognito,
-		)
-		HistoryControlPill(
-			label = "Clear",
-			iconRes = R.drawable.ic_delete_all,
-			isSelected = false,
-			isDestructive = true,
-			onClick = onOpenClear,
-		)
+
+		// Dynamic options from HistoryListQuickFilter (On device, New chapters, Completed,
+		// Favorites, Not in favorites, 18+, popular tags, popular sources)
+		displayFilters.forEach { option ->
+			val label = historyFilterOptionLabel(option)
+			if (label.isNotBlank()) {
+				HistoryControlPill(
+					label = label,
+					iconRes = option.iconResId.takeIf { it != 0 } ?: R.drawable.ic_tag,
+					isSelected = option in appliedFilters,
+					onClick = { onToggleFilter(option) },
+				)
+			}
+		}
 	}
 }
 
@@ -422,24 +461,18 @@ private fun HistoryControlPill(
 	label: String,
 	@DrawableRes iconRes: Int,
 	isSelected: Boolean,
-	isDestructive: Boolean = false,
 	onClick: () -> Unit,
 ) {
 	val cs = MaterialTheme.colorScheme
 	val shape = RoundedCornerShape(50)
-	val contentColor = when {
-		isDestructive -> Color(0xFFFF6B6B)
-		isSelected -> cs.onSurface
-		else -> cs.onSurface.copy(alpha = 0.82f)
-	}
+	val contentColor = if (isSelected) cs.onPrimary else cs.onSurface.copy(alpha = 0.86f)
 	Row(
 		modifier = Modifier
 			.then(
 				if (isSelected) {
 					Modifier
 						.clip(shape)
-						.background(cs.primary.copy(alpha = 0.24f), shape)
-						.border(1.dp, cs.primary.copy(alpha = 0.58f), shape)
+						.background(cs.primary, shape)
 				} else {
 					Modifier.historySurface(shape = shape)
 				},
@@ -458,10 +491,98 @@ private fun HistoryControlPill(
 		Text(
 			text = label,
 			style = MaterialTheme.typography.labelMedium,
-			fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+			fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
 			color = contentColor,
 			maxLines = 1,
 		)
+	}
+}
+
+@Composable
+private fun HistoryPulseBar(
+	pulse: HistoryPulseSummary,
+	onContinueClick: () -> Unit,
+) {
+	val cs = MaterialTheme.colorScheme
+	val cardShape = RoundedCornerShape(18.dp)
+	val countSummary = buildString {
+		append("${pulse.todayCount} today")
+		append(" · ")
+		append("${pulse.weekCount} this week")
+	}
+	val totalTimeText = remember(pulse.totalReadingTimeMs) {
+		if (pulse.totalReadingTimeMs > 0L) "${formatHistoryDuration(pulse.totalReadingTimeMs)} total" else "Track time as you read"
+	}
+
+	Row(
+		modifier = Modifier
+			.fillMaxWidth()
+			.historySurface(shape = cardShape)
+			.padding(horizontal = 14.dp, vertical = 12.dp),
+		verticalAlignment = Alignment.CenterVertically,
+		horizontalArrangement = Arrangement.spacedBy(12.dp),
+	) {
+		Box(
+			modifier = Modifier
+				.size(38.dp)
+				.clip(CircleShape)
+				.background(cs.primary.copy(alpha = 0.18f)),
+			contentAlignment = Alignment.Center,
+		) {
+			Icon(
+				painter = painterResource(R.drawable.ic_timelapse),
+				contentDescription = null,
+				tint = cs.primary,
+				modifier = Modifier.size(20.dp),
+			)
+		}
+
+		Column(
+			modifier = Modifier.weight(1f),
+			verticalArrangement = Arrangement.spacedBy(2.dp),
+		) {
+			Text(
+				text = countSummary,
+				style = MaterialTheme.typography.labelLarge,
+				fontWeight = FontWeight.Bold,
+				color = cs.onSurface,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+			Text(
+				text = totalTimeText,
+				style = MaterialTheme.typography.labelSmall,
+				color = cs.onSurfaceVariant,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		}
+
+		if (pulse.mostRecentEntry != null) {
+			Row(
+				modifier = Modifier
+					.clip(RoundedCornerShape(50))
+					.background(cs.primary)
+					.clickable(onClick = onContinueClick)
+					.padding(horizontal = 14.dp, vertical = 8.dp),
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(5.dp),
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_play),
+					contentDescription = null,
+					tint = cs.onPrimary,
+					modifier = Modifier.size(14.dp),
+				)
+				Text(
+					text = "Continue",
+					style = MaterialTheme.typography.labelMedium,
+					fontWeight = FontWeight.Bold,
+					color = cs.onPrimary,
+					maxLines = 1,
+				)
+			}
+		}
 	}
 }
 
@@ -502,10 +623,12 @@ private fun HistoryIncognitoBanner() {
 @Composable
 private fun HistoryDateGroupSection(
 	group: HistoryEntryGroup,
+	listMode: ListMode,
 	today: LocalDate,
 	imageLoader: ImageLoader,
 	onMangaClick: (Manga) -> Unit,
 	onResumeClick: (Manga) -> Unit,
+	onToggleFavorite: (Manga) -> Unit,
 	onRemoveEntry: (Long) -> Unit,
 ) {
 	val cs = MaterialTheme.colorScheme
@@ -534,40 +657,150 @@ private fun HistoryDateGroupSection(
 			}
 		}
 
-		Column(
-			modifier = Modifier
-				.fillMaxWidth()
-				.historySurface(shape = cardShape),
-		) {
-			group.items.forEachIndexed { index, entry ->
-				HistoryEntryRow(
-					entry = entry,
-					today = today,
-					imageLoader = imageLoader,
-					onClick = { onMangaClick(entry.manga) },
-					onResumeClick = { onResumeClick(entry.manga) },
-					onRemoveClick = { onRemoveEntry(entry.manga.id) },
-				)
-				if (index < group.items.lastIndex) {
-					HorizontalDivider(
-						modifier = Modifier.padding(start = 82.dp, end = 14.dp),
-						thickness = 0.5.dp,
-						color = cs.onSurface.copy(alpha = 0.12f),
-					)
+		when (listMode) {
+			ListMode.GRID, ListMode.COVER_ONLY -> {
+				val showTitle = listMode == ListMode.GRID
+				val chunked = remember(group.items) { group.items.chunked(3) }
+				Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+					chunked.forEach { rowItems ->
+						Row(
+							modifier = Modifier.fillMaxWidth(),
+							horizontalArrangement = Arrangement.spacedBy(10.dp),
+						) {
+							rowItems.forEach { entry ->
+								HistoryGridCard(
+									entry = entry,
+									showTitle = showTitle,
+									imageLoader = imageLoader,
+									onClick = { onMangaClick(entry.manga) },
+									onToggleFavorite = { onToggleFavorite(entry.manga) },
+									modifier = Modifier.weight(1f),
+								)
+							}
+							repeat(3 - rowItems.size) {
+								Spacer(modifier = Modifier.weight(1f))
+							}
+						}
+					}
+				}
+			}
+
+			ListMode.LIST, ListMode.DETAILED_LIST -> {
+				val compact = listMode == ListMode.LIST
+				Column(
+					modifier = Modifier
+						.fillMaxWidth()
+						.historySurface(shape = cardShape),
+				) {
+					group.items.forEachIndexed { index, entry ->
+						SwipeableHistoryEntryRow(
+							entry = entry,
+							compact = compact,
+							today = today,
+							imageLoader = imageLoader,
+							onClick = { onMangaClick(entry.manga) },
+							onResumeClick = { onResumeClick(entry.manga) },
+							onToggleFavorite = { onToggleFavorite(entry.manga) },
+							onRemove = { onRemoveEntry(entry.manga.id) },
+						)
+						if (index < group.items.lastIndex) {
+							HorizontalDivider(
+								modifier = Modifier.padding(start = if (compact) 68.dp else 82.dp, end = 14.dp),
+								thickness = 0.5.dp,
+								color = cs.onSurface.copy(alpha = 0.12f),
+							)
+						}
+					}
 				}
 			}
 		}
 	}
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun HistoryEntryRow(
+private fun SwipeableHistoryEntryRow(
 	entry: NativeHistoryEntry,
+	compact: Boolean,
 	today: LocalDate,
 	imageLoader: ImageLoader,
 	onClick: () -> Unit,
 	onResumeClick: () -> Unit,
-	onRemoveClick: () -> Unit,
+	onToggleFavorite: () -> Unit,
+	onRemove: () -> Unit,
+) {
+	val dismissState = rememberSwipeToDismissBoxState(
+		confirmValueChange = { value ->
+			if (value == SwipeToDismissBoxValue.EndToStart) {
+				onRemove()
+				true
+			} else {
+				false
+			}
+		},
+	)
+
+	SwipeToDismissBox(
+		state = dismissState,
+		enableDismissFromStartToEnd = false,
+		enableDismissFromEndToStart = true,
+		backgroundContent = {
+			val bgColor by animateColorAsState(
+				targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart) {
+					HISTORY_SWIPE_DELETE.copy(alpha = 0.90f)
+				} else {
+					HISTORY_SWIPE_DELETE.copy(alpha = 0.25f)
+				},
+				label = "history_swipe_bg",
+			)
+			Box(
+				modifier = Modifier
+					.fillMaxSize()
+					.background(bgColor)
+					.padding(horizontal = 20.dp),
+				contentAlignment = Alignment.CenterEnd,
+			) {
+				Row(
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(6.dp),
+				) {
+					Icon(
+						painter = painterResource(R.drawable.ic_delete),
+						contentDescription = "Remove from history",
+						tint = Color.White,
+						modifier = Modifier.size(18.dp),
+					)
+					Text(
+						text = "Remove",
+						style = MaterialTheme.typography.labelMedium,
+						fontWeight = FontWeight.SemiBold,
+						color = Color.White,
+					)
+				}
+			}
+		},
+	) {
+		HistoryEntryRow(
+			entry = entry,
+			compact = compact,
+			today = today,
+			imageLoader = imageLoader,
+			onClick = onClick,
+			onResumeClick = onResumeClick,
+			onToggleFavorite = onToggleFavorite,
+		)
+	}
+}
+
+@Composable
+private fun HistoryEntryRow(
+	entry: NativeHistoryEntry,
+	compact: Boolean,
+	today: LocalDate,
+	imageLoader: ImageLoader,
+	onClick: () -> Unit,
+	onResumeClick: () -> Unit,
+	onToggleFavorite: () -> Unit,
 ) {
 	val context = LocalContext.current
 	val cs = MaterialTheme.colorScheme
@@ -595,19 +828,23 @@ private fun HistoryEntryRow(
 		}
 	}
 
+	val darkTheme = cs.background.luminance() < 0.5f
+	val rowBg = if (darkTheme && cs.background == Color.Black) Color(0xFF121216) else cs.surfaceContainer
+
 	Row(
 		modifier = Modifier
 			.fillMaxWidth()
+			.background(rowBg)
 			.clickable(onClick = onClick)
-			.padding(horizontal = 12.dp, vertical = 11.dp),
+			.padding(horizontal = 12.dp, vertical = if (compact) 8.dp else 11.dp),
 		verticalAlignment = Alignment.CenterVertically,
 		horizontalArrangement = Arrangement.spacedBy(12.dp),
 	) {
 		// Cover thumbnail
 		Box(
 			modifier = Modifier
-				.width(56.dp)
-				.height(80.dp)
+				.width(if (compact) 44.dp else 56.dp)
+				.height(if (compact) 62.dp else 80.dp)
 				.clip(RoundedCornerShape(10.dp))
 				.background(Color.White.copy(alpha = 0.06f)),
 		) {
@@ -626,19 +863,19 @@ private fun HistoryEntryRow(
 		// Middle info column
 		Column(
 			modifier = Modifier.weight(1f),
-			verticalArrangement = Arrangement.spacedBy(5.dp),
+			verticalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
 		) {
 			Text(
 				text = manga.title,
-				style = MaterialTheme.typography.titleSmall,
+				style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.titleSmall,
 				fontWeight = FontWeight.SemiBold,
 				color = cs.onSurface,
-				maxLines = 2,
+				maxLines = if (compact) 1 else 2,
 				overflow = TextOverflow.Ellipsis,
 			)
 
 			Text(
-				text = chapterText,
+				text = if (compact) "$chapterText · $timestampText" else chapterText,
 				style = MaterialTheme.typography.bodySmall,
 				color = cs.onSurface.copy(alpha = 0.78f),
 				maxLines = 1,
@@ -649,55 +886,56 @@ private fun HistoryEntryRow(
 				progress = { percent },
 				modifier = Modifier
 					.fillMaxWidth()
-					.height(4.dp)
+					.height(if (compact) 3.dp else 4.dp)
 					.clip(RoundedCornerShape(50)),
 				color = cs.primary,
 				trackColor = cs.onSurface.copy(alpha = 0.14f),
 				strokeCap = StrokeCap.Round,
 			)
 
-			// Timestamp + reading time badge + resolved personal rating badge
-			Row(
-				modifier = Modifier.fillMaxWidth(),
-				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(6.dp),
-			) {
-				Text(
-					text = timestampText,
-					style = MaterialTheme.typography.labelSmall,
-					color = cs.onSurface.copy(alpha = 0.70f),
-					maxLines = 1,
-				)
-
-				if (readingTimeText != null) {
-					HistoryMetaBadge(
-						iconRes = R.drawable.ic_timelapse,
-						text = readingTimeText,
-						tint = cs.onSurface.copy(alpha = 0.88f),
+			if (!compact) {
+				// Timestamp + reading time badge + resolved personal rating badge
+				Row(
+					modifier = Modifier.fillMaxWidth(),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(6.dp),
+				) {
+					Text(
+						text = timestampText,
+						style = MaterialTheme.typography.labelSmall,
+						color = cs.onSurface.copy(alpha = 0.70f),
+						maxLines = 1,
 					)
-				}
 
-				if (ratingText != null) {
-					HistoryMetaBadge(
-						iconRes = R.drawable.ic_star_small,
-						text = ratingText,
-						tint = HISTORY_STAR_AMBER,
-					)
+					if (readingTimeText != null) {
+						HistoryMetaBadge(
+							iconRes = R.drawable.ic_timelapse,
+							text = readingTimeText,
+							tint = cs.onSurface.copy(alpha = 0.88f),
+						)
+					}
+
+					if (ratingText != null) {
+						HistoryMetaBadge(
+							iconRes = R.drawable.ic_star_small,
+							text = ratingText,
+							tint = HISTORY_STAR_AMBER,
+						)
+					}
 				}
 			}
 		}
 
-		// Trailing actions: Resume + Remove
+		// Trailing actions: Resume + Quick Favorite toggle
 		Column(
 			horizontalAlignment = Alignment.CenterHorizontally,
 			verticalArrangement = Arrangement.spacedBy(4.dp),
 		) {
 			Box(
 				modifier = Modifier
-					.size(38.dp)
+					.size(if (compact) 34.dp else 38.dp)
 					.clip(CircleShape)
 					.background(cs.primary.copy(alpha = 0.22f))
-					.border(1.dp, cs.primary.copy(alpha = 0.45f), CircleShape)
 					.clickable(onClick = onResumeClick),
 				contentAlignment = Alignment.Center,
 			) {
@@ -705,21 +943,125 @@ private fun HistoryEntryRow(
 					painter = painterResource(R.drawable.ic_play),
 					contentDescription = "Resume reading",
 					tint = cs.onSurface,
-					modifier = Modifier.size(18.dp),
+					modifier = Modifier.size(if (compact) 16.dp else 18.dp),
 				)
 			}
 
 			IconButton(
-				onClick = onRemoveClick,
+				onClick = onToggleFavorite,
 				modifier = Modifier.size(30.dp),
 			) {
 				Icon(
-					painter = painterResource(R.drawable.ic_delete),
-					contentDescription = "Remove from history",
-					tint = cs.onSurface.copy(alpha = 0.65f),
+					painter = painterResource(
+						if (entry.isFavorite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
+					),
+					contentDescription = if (entry.isFavorite) "Manage favorites" else "Add to favorites",
+					tint = if (entry.isFavorite) HISTORY_HEART_RED else cs.onSurface.copy(alpha = 0.65f),
 					modifier = Modifier.size(16.dp),
 				)
 			}
+		}
+	}
+}
+
+@Composable
+private fun HistoryGridCard(
+	entry: NativeHistoryEntry,
+	showTitle: Boolean,
+	imageLoader: ImageLoader,
+	onClick: () -> Unit,
+	onToggleFavorite: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val context = LocalContext.current
+	val cs = MaterialTheme.colorScheme
+	val manga = entry.manga
+	val percent = entry.history.percent.takeIf { it.isFinite() }?.coerceIn(0f, 1f) ?: 0f
+	val shape = RoundedCornerShape(14.dp)
+
+	Column(
+		modifier = modifier
+			.clip(shape)
+			.clickable(onClick = onClick),
+		verticalArrangement = Arrangement.spacedBy(5.dp),
+	) {
+		Box(
+			modifier = Modifier
+				.fillMaxWidth()
+				.aspectRatio(2f / 3f)
+				.clip(shape)
+				.background(Color.White.copy(alpha = 0.06f)),
+		) {
+			AsyncImage(
+				model = ImageRequest.Builder(context)
+					.data(manga.coverUrl ?: manga.largeCoverUrl)
+					.crossfade(true)
+					.build(),
+				imageLoader = imageLoader,
+				contentDescription = manga.title,
+				contentScale = ContentScale.Crop,
+				modifier = Modifier.fillMaxSize(),
+			)
+
+			// Subtle bottom gradient for progress bar
+			Box(
+				modifier = Modifier
+					.fillMaxWidth()
+					.height(34.dp)
+					.align(Alignment.BottomCenter)
+					.background(
+						Brush.verticalGradient(
+							colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f)),
+						),
+					),
+			)
+
+			// Quick favorite icon in top-end
+			Box(
+				modifier = Modifier
+					.align(Alignment.TopEnd)
+					.padding(5.dp)
+					.size(26.dp)
+					.clip(CircleShape)
+					.background(Color.Black.copy(alpha = 0.52f))
+					.clickable(onClick = onToggleFavorite),
+				contentAlignment = Alignment.Center,
+			) {
+				Icon(
+					painter = painterResource(
+						if (entry.isFavorite) R.drawable.ic_heart else R.drawable.ic_heart_outline,
+					),
+					contentDescription = if (entry.isFavorite) "Manage favorites" else "Add to favorites",
+					tint = if (entry.isFavorite) HISTORY_HEART_RED else Color.White.copy(alpha = 0.88f),
+					modifier = Modifier.size(14.dp),
+				)
+			}
+
+			// Progress bar overlay at bottom
+			LinearProgressIndicator(
+				progress = { percent },
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(horizontal = 6.dp, vertical = 6.dp)
+					.height(3.dp)
+					.align(Alignment.BottomCenter)
+					.clip(RoundedCornerShape(50)),
+				color = cs.primary,
+				trackColor = Color.White.copy(alpha = 0.25f),
+				strokeCap = StrokeCap.Round,
+			)
+		}
+
+		if (showTitle) {
+			Text(
+				text = manga.title,
+				style = MaterialTheme.typography.labelMedium,
+				fontWeight = FontWeight.Medium,
+				color = cs.onSurface,
+				maxLines = 2,
+				overflow = TextOverflow.Ellipsis,
+				modifier = Modifier.padding(horizontal = 2.dp),
+			)
 		}
 	}
 }
@@ -824,7 +1166,7 @@ private fun HistorySortDialog(
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			Text(
-				text = "Sort History",
+				text = "Sorting order",
 				style = MaterialTheme.typography.titleLarge,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
@@ -912,6 +1254,83 @@ private fun HistorySortDialog(
 }
 
 @Composable
+private fun HistoryDisplayOptionsDialog(
+	current: ListMode,
+	onDismiss: () -> Unit,
+	onSelect: (ListMode) -> Unit,
+) {
+	val cs = MaterialTheme.colorScheme
+	val options = listOf(
+		Triple(ListMode.DETAILED_LIST, "Detailed list", "Cover, progress, reading time, rating"),
+		Triple(ListMode.LIST, "Compact list", "Slim rows with title and progress"),
+		Triple(ListMode.GRID, "Grid", "3-column cover grid with titles"),
+		Triple(ListMode.COVER_ONLY, "Cover only", "Clean 3-column poster grid"),
+	)
+
+	Dialog(onDismissRequest = onDismiss) {
+		Column(
+			modifier = Modifier
+				.fillMaxWidth()
+				.historySurface(shape = RoundedCornerShape(24.dp))
+				.padding(20.dp),
+			verticalArrangement = Arrangement.spacedBy(12.dp),
+		) {
+			Text(
+				text = "Display options",
+				style = MaterialTheme.typography.titleLarge,
+				fontWeight = FontWeight.Bold,
+				color = cs.onSurface,
+			)
+
+			Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+				options.forEach { (mode, title, subtitle) ->
+					val checked = mode == current
+					Row(
+						modifier = Modifier
+							.fillMaxWidth()
+							.clip(RoundedCornerShape(12.dp))
+							.clickable { onSelect(mode) }
+							.padding(horizontal = 4.dp, vertical = 6.dp),
+						verticalAlignment = Alignment.CenterVertically,
+					) {
+						RadioButton(
+							selected = checked,
+							onClick = { onSelect(mode) },
+							colors = RadioButtonDefaults.colors(
+								selectedColor = cs.primary,
+								unselectedColor = cs.onSurface.copy(alpha = 0.6f),
+							),
+						)
+						Column(modifier = Modifier.weight(1f)) {
+							Text(
+								text = title,
+								style = MaterialTheme.typography.bodyMedium,
+								fontWeight = if (checked) FontWeight.SemiBold else FontWeight.Normal,
+								color = cs.onSurface,
+							)
+							Text(
+								text = subtitle,
+								style = MaterialTheme.typography.bodySmall,
+								color = cs.onSurfaceVariant,
+							)
+						}
+					}
+				}
+			}
+
+			Row(
+				modifier = Modifier.fillMaxWidth(),
+				horizontalArrangement = Arrangement.End,
+			) {
+				TextButton(onClick = onDismiss) {
+					Text("Close", color = cs.onSurface.copy(alpha = 0.78f))
+				}
+			}
+		}
+	}
+}
+
+@Composable
 private fun HistoryClearDialog(
 	onDismiss: () -> Unit,
 	onConfirm: (Int) -> Unit,
@@ -934,7 +1353,7 @@ private fun HistoryClearDialog(
 			verticalArrangement = Arrangement.spacedBy(12.dp),
 		) {
 			Text(
-				text = "Clear History",
+				text = "Clear history",
 				style = MaterialTheme.typography.titleLarge,
 				fontWeight = FontWeight.Bold,
 				color = cs.onSurface,
@@ -1043,6 +1462,39 @@ private fun groupHistoryEntries(
 	}
 }
 
+private fun historyFilterOptionLabel(option: ListFilterOption): String = when (option) {
+	ListFilterOption.Downloaded -> "On device"
+	ListFilterOption.Macro.NEW_CHAPTERS -> "New chapters"
+	ListFilterOption.Macro.COMPLETED -> "Completed"
+	ListFilterOption.Macro.FAVORITE -> "Favorites"
+	ListFilterOption.Macro.NSFW -> "18+"
+	ListFilterOption.Macro.FEED_UNREAD -> "Unread"
+	is ListFilterOption.Inverted -> when (option.option) {
+		ListFilterOption.Macro.FAVORITE -> "Not in favorites"
+		ListFilterOption.Macro.NSFW -> "SFW"
+		ListFilterOption.Downloaded -> "Not downloaded"
+		else -> option.titleText?.toString().orEmpty()
+	}
+	is ListFilterOption.State -> statusPillLabel(option.state)
+	is ListFilterOption.Tag -> option.tag.title
+	is ListFilterOption.Source -> {
+		val customTitle = option.titleText?.toString()?.trim()
+		when {
+			!customTitle.isNullOrEmpty() -> customTitle
+			option.mangaSource.unwrap() == LocalMangaSource -> "Local storage"
+			else -> option.mangaSource.name
+		}
+	}
+	is ListFilterOption.Favorite -> option.category.title
+	is ListFilterOption.Branch -> option.titleText ?: "Default"
+	is ListFilterOption.ReadingProgress -> when (option) {
+		ListFilterOption.ReadingProgress.UNREAD -> "Unread"
+		ListFilterOption.ReadingProgress.IN_PROGRESS -> "Reading"
+		ListFilterOption.ReadingProgress.COMPLETED -> "Completed"
+	}
+	is ListFilterOption.SqlCondition -> historyFilterOptionLabel(option.delegate)
+}
+
 private fun formatHistoryDuration(durationMs: Long): String {
 	if (durationMs <= 0L) return "0m"
 	val totalMinutes = TimeUnit.MILLISECONDS.toMinutes(durationMs)
@@ -1092,15 +1544,4 @@ private fun sortTypeLabel(type: ListSortOrder.Type): String = when (type) {
 	ListSortOrder.Type.DATE_ADDED -> "Date added"
 	ListSortOrder.Type.PROGRESS -> "Progress"
 	ListSortOrder.Type.NEW_CHAPTERS -> "New chapters"
-}
-
-private fun sortShortLabel(order: ListSortOrder): String = when (order.type) {
-	ListSortOrder.Type.LAST_READ -> "Last read"
-	ListSortOrder.Type.ALPHABETICAL -> "Title"
-	ListSortOrder.Type.TOTAL_CHAPTERS -> "Chapters"
-	ListSortOrder.Type.UNREAD_COUNT -> "Unread"
-	ListSortOrder.Type.LATEST_CHAPTER -> "Latest"
-	ListSortOrder.Type.DATE_ADDED -> "Added"
-	ListSortOrder.Type.PROGRESS -> "Progress"
-	ListSortOrder.Type.NEW_CHAPTERS -> "New ch."
 }

@@ -19,7 +19,7 @@ class HistoryListQuickFilter @Inject constructor(
 		setFilterOption(ListFilterOption.Downloaded, !networkState.value)
 	}
 
-	override suspend fun getAvailableFilterOptions(): List<ListFilterOption> = buildList {
+	public override suspend fun getAvailableFilterOptions(): List<ListFilterOption> = buildList {
 		add(ListFilterOption.Downloaded)
 		if (settings.isTrackerEnabled) {
 			add(ListFilterOption.Macro.NEW_CHAPTERS)

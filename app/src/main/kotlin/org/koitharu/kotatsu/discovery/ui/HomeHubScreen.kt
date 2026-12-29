@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -82,6 +83,7 @@ import kotlinx.coroutines.flow.Flow
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.model.FavouriteCategory
 import org.koitharu.kotatsu.core.model.MangaNovelSection
+import org.koitharu.kotatsu.core.prefs.ListMode
 import org.koitharu.kotatsu.core.ui.LocalHazeState
 import org.koitharu.kotatsu.core.ui.LocalSurfaceStyleConfig
 import org.koitharu.kotatsu.core.ui.surfaceStyleFinish
@@ -196,14 +198,19 @@ fun HomeHubScreen(
 	onHistorySectionChange: (MangaNovelSection) -> Unit,
 	onHistoryToggleFilter: (ListFilterOption) -> Unit,
 	onHistoryCycleStatus: () -> Unit,
+	onHistoryToggleDoujins: () -> Unit,
 	onHistoryClearFilters: () -> Unit,
 	onHistorySortChange: (ListSortOrder) -> Unit,
-	onHistoryToggleIncognito: () -> Unit,
+	onHistoryListModeChange: (ListMode) -> Unit,
 	onHistoryClearAll: (Instant?) -> Unit,
 	onHistoryRemoveNotFavorite: () -> Unit,
 	onHistoryRemoveEntry: (Long) -> Unit,
+	onHistoryToggleFavorite: (Manga) -> Unit,
 	onHistoryResumeClick: (Manga) -> Unit,
 	onHistoryLoadMore: () -> Unit,
+	historySortDialogRequest: Int = 0,
+	historyClearDialogRequest: Int = 0,
+	historyDisplayDialogRequest: Int = 0,
 	onModeChange: (HomeHubMode) -> Unit = {},
 ) {
 	var mode by rememberSaveable { mutableStateOf(HomeHubMode.SUMMARY) }
@@ -216,7 +223,7 @@ fun HomeHubScreen(
 	}
 
 	val density = LocalDensity.current
-	var headerHeightPx by remember { mutableFloatStateOf(with(density) { 260.dp.toPx() }) }
+	var headerHeightPx by remember { mutableFloatStateOf(0f) }
 	var headerOffsetPx by remember { mutableFloatStateOf(0f) }
 
 	val nestedScrollConnection = remember {
@@ -266,7 +273,10 @@ fun HomeHubScreen(
 			Box(
 				modifier = Modifier
 					.fillMaxWidth()
-					.height(visibleHeaderHeightDp)
+					.then(
+						if (headerHeightPx > 0f) Modifier.height(visibleHeaderHeightDp)
+						else Modifier.wrapContentHeight(),
+					)
 					.clip(RoundedCornerShape(0.dp)),
 			) {
 				ProfileHubHeader(
@@ -276,6 +286,7 @@ fun HomeHubScreen(
 					onEditClick = { showEditDialog = true },
 					modifier = Modifier
 						.fillMaxWidth()
+						.wrapContentHeight(align = Alignment.Top, unbounded = true)
 						.onSizeChanged { size ->
 							if (size.height > 0 && headerOffsetPx == 0f) {
 								headerHeightPx = size.height.toFloat()
@@ -396,15 +407,20 @@ fun HomeHubScreen(
 							onSectionChange = onHistorySectionChange,
 							onToggleFilter = onHistoryToggleFilter,
 							onCycleStatus = onHistoryCycleStatus,
+							onToggleDoujins = onHistoryToggleDoujins,
 							onClearFilters = onHistoryClearFilters,
 							onSortChange = onHistorySortChange,
-							onToggleIncognito = onHistoryToggleIncognito,
+							onListModeChange = onHistoryListModeChange,
 							onClearHistory = onHistoryClearAll,
 							onRemoveNotFavorite = onHistoryRemoveNotFavorite,
 							onRemoveEntry = onHistoryRemoveEntry,
+							onToggleFavorite = onHistoryToggleFavorite,
 							onMangaClick = onMangaClick,
 							onResumeClick = onHistoryResumeClick,
 							onLoadMore = onHistoryLoadMore,
+							sortDialogRequest = historySortDialogRequest,
+							clearDialogRequest = historyClearDialogRequest,
+							displayDialogRequest = historyDisplayDialogRequest,
 						)
 					}
 				}
@@ -648,51 +664,54 @@ private fun ProfileHubHeader(
 				}
 			}
 
-			// Active Reader Title pill
+			// Active Reader Title pill + XP summary aligned side-by-side without clipping
 			Row(
+				modifier = Modifier.fillMaxWidth(),
 				verticalAlignment = Alignment.CenterVertically,
-				horizontalArrangement = Arrangement.spacedBy(8.dp),
+				horizontalArrangement = Arrangement.spacedBy(10.dp),
 			) {
 				Text(
 					text = titleText,
 					style = MaterialTheme.typography.labelMedium,
 					fontWeight = FontWeight.SemiBold,
 					color = cs.onSurface,
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
 					modifier = Modifier
 						.hubSurface(
 							shape = RoundedCornerShape(50),
 							accent = cs.primary,
 						)
-						.padding(horizontal = 10.dp, vertical = 4.dp),
+						.padding(horizontal = 10.dp, vertical = 5.dp),
+				)
+				Spacer(modifier = Modifier.weight(1f))
+				val xpLabel = progress.xpForNextLevel?.let { next ->
+					"${progress.xpIntoLevel} / $next XP"
+				} ?: "${progress.lifetimeXp} XP"
+				Text(
+					text = xpLabel,
+					style = MaterialTheme.typography.labelMedium,
+					color = cs.onSurface.copy(alpha = 0.82f),
+					maxLines = 1,
+					modifier = Modifier.padding(vertical = 2.dp),
 				)
 			}
 
 			// Level + XP progress bar
-			Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-				Row(
-					modifier = Modifier
-						.fillMaxWidth()
-						.padding(horizontal = 2.dp),
-					horizontalArrangement = Arrangement.SpaceBetween,
-					verticalAlignment = Alignment.CenterVertically,
-				) {
-					Text(
-						text = "Lv. ${progress.level}",
-						style = MaterialTheme.typography.labelMedium,
-						fontWeight = FontWeight.Bold,
-						color = cs.onSurface,
-						maxLines = 1,
-					)
-					val xpLabel = progress.xpForNextLevel?.let { next ->
-						"${progress.xpIntoLevel} / $next XP"
-					} ?: "${progress.lifetimeXp} XP"
-					Text(
-						text = xpLabel,
-						style = MaterialTheme.typography.labelSmall,
-						color = cs.onSurface.copy(alpha = 0.78f),
-						maxLines = 1,
-					)
-				}
+			Column(
+				modifier = Modifier
+					.fillMaxWidth()
+					.padding(bottom = 4.dp),
+				verticalArrangement = Arrangement.spacedBy(5.dp),
+			) {
+				Text(
+					text = "Lv. ${progress.level}",
+					style = MaterialTheme.typography.labelMedium,
+					fontWeight = FontWeight.Bold,
+					color = cs.onSurface,
+					maxLines = 1,
+					modifier = Modifier.padding(horizontal = 2.dp),
+				)
 				LinearProgressIndicator(
 					progress = { progress.levelFraction },
 					modifier = Modifier

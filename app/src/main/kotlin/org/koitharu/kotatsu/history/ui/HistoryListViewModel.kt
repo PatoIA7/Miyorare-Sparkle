@@ -19,8 +19,10 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.plus
 import org.koitharu.kotatsu.R
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.entity.toEntity
 import org.koitharu.kotatsu.core.model.MangaHistory
 import org.koitharu.kotatsu.core.model.MangaNovelSection
+import org.koitharu.kotatsu.discovery.data.DoujinClassifier
 import org.koitharu.kotatsu.core.parser.MangaDataRepository
 import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.core.prefs.ListMode
@@ -72,6 +74,13 @@ private const val HISTORY_MAX_DAYS = 30
 
 internal data class HistoryHeaderAction(val key: String, val loadMore: Boolean = false)
 
+data class HistoryPulseSummary(
+	val todayCount: Int = 0,
+	val weekCount: Int = 0,
+	val totalReadingTimeMs: Long = 0L,
+	val mostRecentEntry: NativeHistoryEntry? = null,
+)
+
 data class NativeHistoryEntry(
 	val manga: Manga,
 	val history: MangaHistory,
@@ -79,6 +88,7 @@ data class NativeHistoryEntry(
 	val readingTimeMs: Long = 0L,
 	val resolvedRating: Float? = null,
 	val isNotecardRating: Boolean = false,
+	val isFavorite: Boolean = false,
 )
 
 data class NativeHistoryUiState(
@@ -88,9 +98,13 @@ data class NativeHistoryUiState(
 	val isIncognito: Boolean = false,
 	val selectedSection: MangaNovelSection = MangaNovelSection.MANGA,
 	val sortOrder: ListSortOrder = ListSortOrder.LAST_READ,
+	val listMode: ListMode = ListMode.DETAILED_LIST,
+	val availableFilters: List<ListFilterOption> = emptyList(),
 	val appliedFilters: Set<ListFilterOption> = emptySet(),
+	val isDoujinsOnly: Boolean = false,
 	val searchQuery: String = "",
 	val today: LocalDate = LocalDate.now(),
+	val pulse: HistoryPulseSummary = HistoryPulseSummary(),
 )
 
 @HiltViewModel
@@ -278,12 +292,38 @@ class HistoryListViewModel @Inject constructor(
 		)
 	}
 
+	private val doujinsOnlyState = MutableStateFlow(
+		savedStateHandle.get<Boolean>(KEY_HISTORY_DOUJINS_ONLY) ?: false,
+	)
+
 	private val enrichmentChanges = database.invalidationTracker.createFlow(
 		"stats",
 		"chapter_personal",
 		"scrobblings",
+		"favourites",
 		emitInitialState = true,
 	)
+
+	private val favoriteIdsFlow: StateFlow<Set<Long>> = database.getFavouritesDao()
+		.observeNormalLibraryIds()
+		.map { it.toSet() }
+		.catch { emit(emptySet()) }
+		.stateIn(
+			scope = viewModelScope + Dispatchers.IO,
+			started = SharingStarted.WhileSubscribed(5_000),
+			initialValue = emptySet(),
+		)
+
+	private val availableNativeFilters: StateFlow<List<ListFilterOption>> = database.invalidationTracker
+		.createFlow("history", "manga", "tags", "manga_tags", emitInitialState = true)
+		.map {
+			runCatching { quickFilter.getAvailableFilterOptions() }.getOrDefault(emptyList())
+		}
+		.stateIn(
+			scope = viewModelScope + Dispatchers.IO,
+			started = SharingStarted.WhileSubscribed(5_000),
+			initialValue = emptyList(),
+		)
 
 	val isIncognitoEnabled: StateFlow<Boolean> = settings.observeAsStateFlow(
 		scope = viewModelScope + Dispatchers.Default,
@@ -292,39 +332,62 @@ class HistoryListViewModel @Inject constructor(
 	)
 
 	val nativeHistoryState: StateFlow<NativeHistoryUiState> = combine(
-		sortOrder,
+		combine(sortOrder, listMode) { order, mode -> order to mode },
 		combine(
 			quickFilter.appliedOptions.combineWithSettings(),
 			selectedSectionState,
 			searchQueryState,
-		) { filters, section, query ->
-			Triple(filters, section, query)
+			doujinsOnlyState,
+		) { filters, section, query, doujinsOnly ->
+			NativeHistoryFilterTuple(filters, section, query, doujinsOnly)
 		},
-		nativeLimit,
-		combine(currentDate, localIndexChanges) { today, _ -> today },
+		combine(nativeLimit, availableNativeFilters) { itemLimit, available -> itemLimit to available },
+		combine(currentDate, localIndexChanges, favoriteIdsFlow) { today, _, favIds -> today to favIds },
 		combine(isIncognitoEnabled, enrichmentChanges) { incognito, _ -> incognito },
-	) { order, (filters, section, query), itemLimit, today, incognito ->
+	) { (order, mode), filterTuple, (itemLimit, available), (today, favIds), incognito ->
 		NativeHistoryRequest(
 			order = order,
-			filters = filters,
-			section = section,
-			query = query,
+			mode = mode,
+			filters = filterTuple.filters,
+			section = filterTuple.section,
+			query = filterTuple.query,
+			isDoujinsOnly = filterTuple.isDoujinsOnly,
+			availableFilters = available,
 			limit = itemLimit,
 			today = today,
+			favoriteIds = favIds,
 			isIncognito = incognito,
 		)
 	}.map { req ->
+		val fetchLimit = if (req.isDoujinsOnly) maxOf(req.limit * 4, 120) else req.limit + 1
 		repository.observeAllWithHistory(
 			order = req.order,
 			filterOptions = req.filters,
-			limit = req.limit + 1,
+			limit = fetchLimit,
 			space = favouriteSpace,
 			section = req.section,
 			searchQuery = req.query.trim(),
 		).map { rows ->
-			val hasMore = rows.size > req.limit
-			val pageRows = if (hasMore) rows.take(req.limit) else rows
-			val enriched = enrichNativeEntries(pageRows)
+			val filteredRows = if (req.isDoujinsOnly) {
+				rows.filter { row ->
+					DoujinClassifier.isDoujinOrOneShot(
+						source = row.manga.source,
+						title = row.manga.title,
+						tags = row.manga.tags.map { it.toEntity() },
+						chapterCount = row.history.chaptersCount,
+					)
+				}
+			} else {
+				rows
+			}
+			val hasMore = if (req.isDoujinsOnly) {
+				filteredRows.size > req.limit || rows.size >= fetchLimit
+			} else {
+				filteredRows.size > req.limit
+			}
+			val pageRows = if (filteredRows.size > req.limit) filteredRows.take(req.limit) else filteredRows
+			val enriched = enrichNativeEntries(pageRows, req.favoriteIds)
+			val pulse = computePulseSummary(enriched, req.today)
 			NativeHistoryUiState(
 				isLoading = false,
 				entries = enriched,
@@ -332,9 +395,13 @@ class HistoryListViewModel @Inject constructor(
 				isIncognito = req.isIncognito,
 				selectedSection = req.section,
 				sortOrder = req.order,
+				listMode = req.mode,
+				availableFilters = req.availableFilters,
 				appliedFilters = quickFilter.appliedOptions.value,
+				isDoujinsOnly = req.isDoujinsOnly,
 				searchQuery = req.query,
 				today = req.today,
+				pulse = pulse,
 			)
 		}
 	}.flattenLatest()
@@ -347,7 +414,10 @@ class HistoryListViewModel @Inject constructor(
 					isIncognito = isIncognitoEnabled.value,
 					selectedSection = selectedSectionState.value,
 					sortOrder = sortOrder.value,
+					listMode = listMode.value,
+					availableFilters = availableNativeFilters.value,
 					appliedFilters = quickFilter.appliedOptions.value,
+					isDoujinsOnly = doujinsOnlyState.value,
 					searchQuery = searchQueryState.value,
 					today = currentDate.value,
 				),
@@ -361,7 +431,10 @@ class HistoryListViewModel @Inject constructor(
 				isIncognito = settings.isIncognitoModeEnabled,
 				selectedSection = selectedSectionState.value,
 				sortOrder = settings.historySortOrder,
+				listMode = settings.historyListMode,
+				availableFilters = emptyList(),
 				appliedFilters = quickFilter.appliedOptions.value,
+				isDoujinsOnly = doujinsOnlyState.value,
 				searchQuery = searchQueryState.value,
 				today = currentDate.value,
 			),
@@ -373,6 +446,25 @@ class HistoryListViewModel @Inject constructor(
 		settings.historySortOrder = order
 	}
 
+	fun setListMode(mode: ListMode) {
+		settings.historyListMode = mode
+	}
+
+	fun toggleDoujinsOnly() {
+		val next = !doujinsOnlyState.value
+		nativeLimit.value = NATIVE_PAGE_SIZE
+		savedStateHandle[KEY_HISTORY_DOUJINS_ONLY] = next
+		doujinsOnlyState.value = next
+	}
+
+	fun clearAllNativeFilters() {
+		quickFilter.clearFilter()
+		if (doujinsOnlyState.value) {
+			savedStateHandle[KEY_HISTORY_DOUJINS_ONLY] = false
+			doujinsOnlyState.value = false
+		}
+	}
+
 	fun toggleIncognitoMode() {
 		settings.isIncognitoModeEnabled = !settings.isIncognitoModeEnabled
 	}
@@ -381,17 +473,63 @@ class HistoryListViewModel @Inject constructor(
 		nativeLimit.value += NATIVE_PAGE_SIZE
 	}
 
-	private data class NativeHistoryRequest(
-		val order: ListSortOrder,
+	private data class NativeHistoryFilterTuple(
 		val filters: Set<ListFilterOption>,
 		val section: MangaNovelSection,
 		val query: String,
+		val isDoujinsOnly: Boolean,
+	)
+
+	private data class NativeHistoryRequest(
+		val order: ListSortOrder,
+		val mode: ListMode,
+		val filters: Set<ListFilterOption>,
+		val section: MangaNovelSection,
+		val query: String,
+		val isDoujinsOnly: Boolean,
+		val availableFilters: List<ListFilterOption>,
 		val limit: Int,
 		val today: LocalDate,
+		val favoriteIds: Set<Long>,
 		val isIncognito: Boolean,
 	)
 
-	private suspend fun enrichNativeEntries(rows: List<MangaWithHistory>): List<NativeHistoryEntry> {
+	private fun computePulseSummary(
+		entries: List<NativeHistoryEntry>,
+		today: LocalDate,
+	): HistoryPulseSummary {
+		if (entries.isEmpty()) return HistoryPulseSummary()
+		val zone = ZoneId.systemDefault()
+		val weekStart = today.minusDays(6)
+		var todayCount = 0
+		var weekCount = 0
+		var totalReadingTimeMs = 0L
+		var mostRecent: NativeHistoryEntry? = null
+		for (entry in entries) {
+			val entryDate = entry.history.updatedAt.atZone(zone).toLocalDate()
+			if (entryDate == today) {
+				todayCount++
+			}
+			if (!entryDate.isBefore(weekStart)) {
+				weekCount++
+			}
+			totalReadingTimeMs += entry.readingTimeMs.coerceAtLeast(0L)
+			if (mostRecent == null || entry.history.updatedAt.isAfter(mostRecent.history.updatedAt)) {
+				mostRecent = entry
+			}
+		}
+		return HistoryPulseSummary(
+			todayCount = todayCount,
+			weekCount = weekCount,
+			totalReadingTimeMs = totalReadingTimeMs,
+			mostRecentEntry = mostRecent,
+		)
+	}
+
+	private suspend fun enrichNativeEntries(
+		rows: List<MangaWithHistory>,
+		favoriteIds: Set<Long>,
+	): List<NativeHistoryEntry> {
 		if (rows.isEmpty()) return emptyList()
 		val mangaIds = rows.map { it.manga.id }.distinct()
 		val chapterIds = rows.map { it.history.chapterId }.filter { it != 0L }.distinct()
@@ -466,6 +604,7 @@ class HistoryListViewModel @Inject constructor(
 				readingTimeMs = readingTimeByMangaId[manga.id] ?: 0L,
 				resolvedRating = resolvedRating,
 				isNotecardRating = notecard != null,
+				isFavorite = manga.id in favoriteIds,
 			)
 		}
 	}
@@ -765,3 +904,4 @@ class HistoryListViewModel @Inject constructor(
 private const val KEY_HISTORY_SECTION = "history_manga_novel_section"
 private const val KEY_HISTORY_SEARCH_QUERY = "history_inline_search_query"
 private const val KEY_HISTORY_EXPANDED = "history_expanded_groups"
+private const val KEY_HISTORY_DOUJINS_ONLY = "history_doujins_only"

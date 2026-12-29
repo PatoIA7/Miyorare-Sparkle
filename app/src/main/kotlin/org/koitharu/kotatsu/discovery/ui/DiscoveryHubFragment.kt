@@ -4,6 +4,9 @@ import android.content.Context
 import android.os.Bundle
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.Menu
+import android.view.MenuInflater
+import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.InputMethodManager
@@ -15,8 +18,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.view.MenuProvider
 import androidx.core.view.isGone
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
@@ -71,6 +76,9 @@ class DiscoveryHubFragment : Fragment() {
 	private var inlineSearchEdit: AppCompatEditText? = null
 	private var inlineSearchActive = false
 	private var searchBackCallback: OnBackPressedCallback? = null
+	private val historySortDialogRequest = mutableIntStateOf(0)
+	private val historyClearDialogRequest = mutableIntStateOf(0)
+	private val historyDisplayDialogRequest = mutableIntStateOf(0)
 
 	fun scrollToTop() { scrollRequests.tryEmit(Unit) }
 
@@ -166,14 +174,19 @@ class DiscoveryHubFragment : Fragment() {
 					},
 					onHistoryToggleFilter = historyViewModel::toggleFilterOption,
 					onHistoryCycleStatus = { historyViewModel.toggleFilterOption(ListFilterOption.State(null)) },
-					onHistoryClearFilters = historyViewModel::clearFilter,
+					onHistoryToggleDoujins = historyViewModel::toggleDoujinsOnly,
+					onHistoryClearFilters = historyViewModel::clearAllNativeFilters,
 					onHistorySortChange = historyViewModel::setSortOrder,
-					onHistoryToggleIncognito = historyViewModel::toggleIncognitoMode,
+					onHistoryListModeChange = historyViewModel::setListMode,
 					onHistoryClearAll = historyViewModel::clearHistory,
 					onHistoryRemoveNotFavorite = historyViewModel::removeNotFavorite,
 					onHistoryRemoveEntry = { mangaId -> historyViewModel.removeFromHistory(setOf(mangaId)) },
+					onHistoryToggleFavorite = { manga -> router.showFavoriteDialog(manga) },
 					onHistoryResumeClick = { manga -> router.openReader(manga) },
 					onHistoryLoadMore = historyViewModel::requestMoreNativeItems,
+					historySortDialogRequest = historySortDialogRequest.intValue,
+					historyClearDialogRequest = historyClearDialogRequest.intValue,
+					historyDisplayDialogRequest = historyDisplayDialogRequest.intValue,
 					onModeChange = ::onHomeModeChanged,
 				)
 			}
@@ -206,6 +219,66 @@ class DiscoveryHubFragment : Fragment() {
 		searchBackCallback = object : OnBackPressedCallback(false) {
 			override fun handleOnBackPressed() = exitInlineHistorySearch(clearQuery = true)
 		}.also { requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, it) }
+
+		requireActivity().addMenuProvider(
+			object : MenuProvider {
+				override fun onCreateMenu(menu: Menu, menuInflater: MenuInflater) {
+					if (isHidden || activeMode != HomeHubMode.HISTORY) return
+					menu.add(Menu.NONE, MENU_ID_HISTORY_INCOGNITO, 10, "Incognito mode").apply {
+						setIcon(R.drawable.ic_incognito)
+						isCheckable = true
+						isChecked = historyViewModel.isIncognitoEnabled.value
+						setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+					}
+					menu.add(Menu.NONE, MENU_ID_HISTORY_CLEAR, 20, "Clear history").apply {
+						setIcon(R.drawable.ic_delete_all)
+						setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+					}
+					menu.add(Menu.NONE, MENU_ID_HISTORY_SORT, 30, "Sorting order").apply {
+						setIcon(R.drawable.ic_sort)
+						setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+					}
+					menu.add(Menu.NONE, MENU_ID_HISTORY_DISPLAY, 40, "Display options").apply {
+						setIcon(R.drawable.ic_list)
+						setShowAsAction(MenuItem.SHOW_AS_ACTION_NEVER)
+					}
+				}
+
+				override fun onPrepareMenu(menu: Menu) {
+					if (!isHidden && activeMode == HomeHubMode.HISTORY) {
+						// Hide MainMenuProvider's localized item so only our 4 English items appear.
+						menu.findItem(R.id.action_incognito)?.isVisible = false
+						menu.findItem(MENU_ID_HISTORY_INCOGNITO)?.isChecked =
+							historyViewModel.isIncognitoEnabled.value
+					}
+				}
+
+				override fun onMenuItemSelected(menuItem: MenuItem): Boolean {
+					if (isHidden || activeMode != HomeHubMode.HISTORY) return false
+					return when (menuItem.itemId) {
+						MENU_ID_HISTORY_INCOGNITO -> {
+							historyViewModel.toggleIncognitoMode()
+							true
+						}
+						MENU_ID_HISTORY_CLEAR -> {
+							historyClearDialogRequest.intValue++
+							true
+						}
+						MENU_ID_HISTORY_SORT -> {
+							historySortDialogRequest.intValue++
+							true
+						}
+						MENU_ID_HISTORY_DISPLAY -> {
+							historyDisplayDialogRequest.intValue++
+							true
+						}
+						else -> false
+					}
+				}
+			},
+			viewLifecycleOwner,
+			Lifecycle.State.RESUMED,
+		)
 
 		viewLifecycleOwner.lifecycleScope.launch {
 			viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -386,5 +459,12 @@ class DiscoveryHubFragment : Fragment() {
 	private fun openTrackerSearch() {
 		val request = viewModel.state.value.request
 		startActivity(TrackerCatalogActivity.searchIntent(requireContext(), request.service, request.filter))
+	}
+
+	private companion object {
+		const val MENU_ID_HISTORY_INCOGNITO = 0x6A420101
+		const val MENU_ID_HISTORY_CLEAR = 0x6A420102
+		const val MENU_ID_HISTORY_SORT = 0x6A420103
+		const val MENU_ID_HISTORY_DISPLAY = 0x6A420104
 	}
 }
