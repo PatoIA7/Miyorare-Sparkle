@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -50,14 +51,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -91,9 +97,12 @@ import org.koitharu.kotatsu.details.data.MangaDetails
 import org.koitharu.kotatsu.details.domain.NextChapterReleasePrediction
 import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.details.ui.model.HistoryInfo
+import org.koitharu.kotatsu.details.ui.scrobbling.labelResId
 import org.koitharu.kotatsu.parsers.model.ContentRating
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaTag
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
 
 @Composable
 internal fun ModernDetailsHero(
@@ -102,9 +111,11 @@ internal fun ModernDetailsHero(
 	details: MangaDetails?,
 	displayTitle: String,
 	sourceTitle: String?,
+	scrobblings: List<ScrobblingInfo> = emptyList(),
 	accent: Color,
 	imageLoader: ImageLoader,
 	coverUrl: String?,
+	hazeState: HazeState? = null,
 	actions: DetailsExpressiveActions,
 	compactExpanded: Boolean = false,
 	onTitleOverflowChanged: (Boolean) -> Unit = {},
@@ -139,18 +150,37 @@ internal fun ModernDetailsHero(
 			Spacer(Modifier.height(if (palette.isModern) 16.dp else 20.dp))
 			HeroTexts(centered = true, manga = manga, accent = accent, actions = actions, showAuthors = false, displayTitle = displayTitle)
 			CreatorMetaText(centered = true, manga = manga, details = details, accent = accent, actions = actions)
-			if (!manga.isLocal || manga.state != null) {
-				Spacer(Modifier.height(if (palette.isModern) 12.dp else 14.dp))
-
-				HeroSourceStatusRow(
-					manga = manga,
-					sourceTitle = sourceTitle,
+			Spacer(Modifier.height(if (palette.isModern) 12.dp else 14.dp))
+			Row(
+				modifier = Modifier
+					.wrapContentWidth()
+					.height(IntrinsicSize.Min),
+				horizontalArrangement = Arrangement.spacedBy(8.dp),
+				verticalAlignment = Alignment.CenterVertically,
+			) {
+				if (!manga.isLocal || manga.state != null) {
+					HeroSourceStatusRow(
+						manga = manga,
+						sourceTitle = sourceTitle,
+						imageLoader = imageLoader,
+						status = manga.state?.let { stringResource(it.titleResId) },
+						showActiveRelease = manga.state?.titleResId == R.string.state_ongoing,
+						accent = accent,
+						centered = true,
+						onSourceClick = { actions.onSourceClick(manga) },
+					)
+				}
+				HeroTrackingCard(
+					scrobblings = scrobblings,
 					imageLoader = imageLoader,
-					status = manga.state?.let { stringResource(it.titleResId) },
-					showActiveRelease = manga.state?.titleResId == R.string.state_ongoing,
 					accent = accent,
-					centered = true,
-					onSourceClick = { actions.onSourceClick(manga) },
+					hazeState = hazeState,
+					onClick = {
+						if (scrobblings.isNotEmpty()) actions.onScrobblingCardClick(0) else actions.onScrobblingMore()
+					},
+					modifier = Modifier
+						.width(80.dp)
+						.height(104.dp),
 				)
 			}
 		}
@@ -159,6 +189,9 @@ internal fun ModernDetailsHero(
 			val coverWidth = (maxWidth * 0.29f).coerceIn(116.dp, 132.dp)
 			val coverHeight = coverWidth * 1.34f
 			val heroGap = (maxWidth * 0.034f).coerceIn(12.dp, 16.dp)
+			val trackingCardWidth = (maxWidth * 0.205f).coerceIn(68.dp, 86.dp)
+			val statusLabel = manga.state?.let { stringResource(it.titleResId) }
+			val showActiveRelease = manga.state?.titleResId == R.string.state_ongoing
 			Row(
 				modifier = Modifier
 					.fillMaxWidth()
@@ -166,54 +199,95 @@ internal fun ModernDetailsHero(
 				horizontalArrangement = Arrangement.spacedBy(heroGap),
 				verticalAlignment = Alignment.Top,
 			) {
-			CoverCard(
-				manga = manga,
-				coverUrl = coverUrl,
-				imageLoader = imageLoader,
-				modifier = Modifier
-					.width(coverWidth)
-					.height(coverHeight),
-				corner = if (palette.isModern) MiyorareVisualTokens.RADIUS_CARD_DP.dp else 20.dp,
-				nsfwLabel = nsfwLabel,
-				forceRefresh = details?.isLoaded == true,
-				actions = actions,
-			)
-			Column(modifier = Modifier.weight(1f)) {
-				HeroTexts(
-					centered = false,
+				CoverCard(
 					manga = manga,
-					accent = accent,
+					coverUrl = coverUrl,
+					imageLoader = imageLoader,
+					modifier = Modifier
+						.width(coverWidth)
+						.height(coverHeight),
+					corner = if (palette.isModern) MiyorareVisualTokens.RADIUS_CARD_DP.dp else 20.dp,
+					nsfwLabel = nsfwLabel,
+					forceRefresh = details?.isLoaded == true,
 					actions = actions,
-					showAuthors = false,
-					displayTitle = displayTitle,
-					compactExpanded = compactExpanded,
-					onTitleLayout = { if (!compactExpanded) onTitleOverflowChanged(it.hasVisualOverflow) },
 				)
-				CreatorMetaText(
-					centered = false,
-					manga = manga,
-					details = details,
-					accent = accent,
-					actions = actions,
-					compactExpanded = compactExpanded,
-					onOverflowChanged = onCreatorOverflowChanged,
-				)
-				if (!manga.isLocal || manga.state != null) {
-					Spacer(Modifier.height(if (compactExpanded) if (palette.isModern) 8.dp else 14.dp else 4.dp))
-
-					HeroSourceStatusRow(
-						manga = manga,
-						sourceTitle = sourceTitle,
-						imageLoader = imageLoader,
-						status = manga.state?.let { stringResource(it.titleResId) },
-						showActiveRelease = manga.state?.titleResId == R.string.state_ongoing,
-						accent = accent,
+				Column(
+					modifier = if (compactExpanded) {
+						Modifier.weight(1f)
+					} else {
+						Modifier
+							.weight(1f)
+							.height(coverHeight)
+					},
+				) {
+					HeroTexts(
 						centered = false,
+						manga = manga,
+						accent = accent,
+						actions = actions,
+						showAuthors = false,
+						displayTitle = displayTitle,
 						compactExpanded = compactExpanded,
-						onSourceClick = { actions.onSourceClick(manga) },
+						onTitleLayout = { if (!compactExpanded) onTitleOverflowChanged(it.hasVisualOverflow) },
 					)
+					Row(
+						modifier = Modifier
+							.fillMaxWidth()
+							.then(if (compactExpanded) Modifier.heightIn(min = 96.dp) else Modifier.weight(1f))
+							.padding(top = 4.dp),
+						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						verticalAlignment = Alignment.Top,
+					) {
+						Column(
+							modifier = Modifier
+								.weight(1f)
+								.then(if (compactExpanded) Modifier else Modifier.fillMaxHeight()),
+							verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.Top),
+							horizontalAlignment = Alignment.Start,
+						) {
+							CreatorMetaText(
+								centered = false,
+								manga = manga,
+								details = details,
+								accent = accent,
+								actions = actions,
+								compactExpanded = compactExpanded,
+								compactInline = true,
+								onOverflowChanged = onCreatorOverflowChanged,
+							)
+							if (!manga.isLocal) {
+								HeroCompactSourceCapsule(
+									manga = manga,
+									sourceTitle = sourceTitle,
+									imageLoader = imageLoader,
+									accent = accent,
+									hazeState = hazeState,
+									onSourceClick = { actions.onSourceClick(manga) },
+								)
+							}
+							if (statusLabel != null) {
+								HeroCompactStatusCapsule(
+									status = statusLabel,
+									showActiveRelease = showActiveRelease,
+									accent = accent,
+									hazeState = hazeState,
+								)
+							}
+						}
+						HeroTrackingCard(
+							scrobblings = scrobblings,
+							imageLoader = imageLoader,
+							accent = accent,
+							hazeState = hazeState,
+							onClick = {
+								if (scrobblings.isNotEmpty()) actions.onScrobblingCardClick(0) else actions.onScrobblingMore()
+							},
+							modifier = Modifier
+								.width(trackingCardWidth)
+								.then(if (compactExpanded) Modifier.height(112.dp) else Modifier.fillMaxHeight()),
+						)
+					}
 				}
-			}
 			}
 		}
 	}
@@ -604,6 +678,7 @@ private fun CreatorMetaText(
 	accent: Color,
 	actions: DetailsExpressiveActions,
 	compactExpanded: Boolean = false,
+	compactInline: Boolean = false,
 	onOverflowChanged: (Boolean) -> Unit = {},
 ) {
 	val creators = resolveMangaCreators(
@@ -613,7 +688,7 @@ private fun CreatorMetaText(
 	val author = creators.author
 	val artist = creators.artist
 	if (author == null && artist == null) {
-		if (!centered && !compactExpanded) {
+		if (!centered && !compactExpanded && !compactInline) {
 			val creatorLineHeight = with(LocalDensity.current) { MaterialTheme.typography.labelLarge.lineHeight.toDp() }
 			Spacer(Modifier.height(5.dp + creatorLineHeight))
 		}
@@ -623,11 +698,13 @@ private fun CreatorMetaText(
 	var authorOverflow by remember(author, compactExpanded) { mutableStateOf(false) }
 	var artistOverflow by remember(artist, compactExpanded) { mutableStateOf(false) }
 
-	Spacer(Modifier.height(5.dp))
+	if (!compactInline) {
+		Spacer(Modifier.height(5.dp))
+	}
 	Column(
 		modifier = Modifier.fillMaxWidth(),
 		horizontalAlignment = if (centered) Alignment.CenterHorizontally else Alignment.Start,
-		verticalArrangement = Arrangement.spacedBy(4.dp),
+		verticalArrangement = Arrangement.spacedBy(if (compactInline) 2.dp else 4.dp),
 	) {
 		if (author != null) {
 			CreatorMetaRow(
@@ -636,6 +713,7 @@ private fun CreatorMetaText(
 				centered = centered,
 				accent = accent,
 				compactExpanded = compactExpanded,
+				compactInline = compactInline,
 				onClick = { actions.onAuthorClick(author) },
 				onOverflowChanged = { hasOverflow ->
 					authorOverflow = hasOverflow
@@ -650,6 +728,7 @@ private fun CreatorMetaText(
 				centered = centered,
 				accent = accent,
 				compactExpanded = compactExpanded,
+				compactInline = compactInline,
 				onClick = { actions.onAuthorClick(artist) },
 				onOverflowChanged = { hasOverflow ->
 					artistOverflow = hasOverflow
@@ -667,6 +746,7 @@ private fun CreatorMetaRow(
 	centered: Boolean,
 	accent: Color,
 	compactExpanded: Boolean,
+	compactInline: Boolean = false,
 	onClick: () -> Unit,
 	onOverflowChanged: (Boolean) -> Unit,
 ) {
@@ -680,31 +760,404 @@ private fun CreatorMetaRow(
 		Icon(
 			painter = painterResource(iconRes),
 			contentDescription = null,
-			tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
-			modifier = Modifier.size(14.dp),
+			tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
+			modifier = Modifier.size(if (compactInline) 12.dp else 14.dp),
 		)
-		Spacer(Modifier.width(6.dp))
+		Spacer(Modifier.width(if (compactInline) 4.dp else 6.dp))
 		if (centered) {
 			Text(
 				text = name,
 				style = MaterialTheme.typography.labelLarge,
 				fontWeight = FontWeight.Medium,
 				color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-				textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+				textAlign = TextAlign.Center,
 				maxLines = 2,
 				overflow = TextOverflow.Ellipsis,
 			)
 		} else {
 			Text(
 				text = name,
-				style = MaterialTheme.typography.labelLarge,
+				style = if (compactInline) {
+					MaterialTheme.typography.labelSmall.copy(
+						fontSize = 11.sp,
+						lineHeight = 14.sp,
+					)
+				} else {
+					MaterialTheme.typography.labelLarge
+				},
 				fontWeight = FontWeight.Medium,
 				color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
-				maxLines = if (compactExpanded) Int.MAX_VALUE else 1,
+				maxLines = if (compactExpanded && !compactInline) Int.MAX_VALUE else 1,
 				overflow = TextOverflow.Ellipsis,
 				onTextLayout = { if (!compactExpanded) onOverflowChanged(it.hasVisualOverflow) },
 				modifier = Modifier.weight(1f),
 			)
+		}
+	}
+}
+
+@Composable
+private fun HeroCompactSourceCapsule(
+	manga: Manga,
+	sourceTitle: String?,
+	imageLoader: ImageLoader,
+	accent: Color,
+	hazeState: HazeState?,
+	onSourceClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val context = LocalContext.current
+	val palette = LocalMiyorareVisualPalette.current
+	val applyPilotGlass = shouldApplyDetailsPilotGlass()
+	val srcText = sourceTitle?.takeUnless { it.isBlank() } ?: manga.source.getTitle(context)
+	val faviconRequest = remember(manga.source) {
+		ImageRequest.Builder(context)
+			.data(manga.source.faviconUri())
+			.mangaSourceExtra(manga.source)
+			.crossfade(true)
+			.build()
+	}
+	val shape = RoundedCornerShape(if (palette.isModern) 10.dp else 12.dp)
+	val rowContent: @Composable () -> Unit = {
+		Row(
+			modifier = Modifier
+				.testTag("hero-source-content")
+				.clickable(onClick = onSourceClick)
+				.padding(horizontal = 7.dp, vertical = 3.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(5.dp),
+		) {
+			AsyncImage(
+				model = faviconRequest,
+				imageLoader = imageLoader,
+				contentDescription = null,
+				error = painterResource(R.drawable.ic_manga_source),
+				fallback = painterResource(R.drawable.ic_manga_source),
+				modifier = Modifier
+					.size(13.dp)
+					.testTag("hero-source-favicon"),
+			)
+			Text(
+				text = srcText,
+				style = MaterialTheme.typography.labelSmall.copy(
+					fontSize = 11.sp,
+					lineHeight = 13.sp,
+					fontWeight = FontWeight.SemiBold,
+				),
+				color = MaterialTheme.colorScheme.onSurface,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+				modifier = Modifier.testTag("hero-source-title"),
+			)
+		}
+	}
+
+	if (applyPilotGlass) {
+		Box(
+			modifier = modifier.detailsPilotGlassSurface(
+				shape = shape,
+				accent = accent,
+				hazeState = hazeState,
+			),
+		) {
+			rowContent()
+		}
+	} else {
+		DetailsMaterialSurface(
+			role = DetailsMaterialRole.METADATA,
+			shape = shape,
+			color = MaterialTheme.colorScheme.surfaceContainerHigh,
+			border = BorderStroke(
+				0.75.dp,
+				if (palette.isModern) palette.borderHighlight.copy(alpha = 0.22f)
+				else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+			),
+			tonalElevation = 0.dp,
+			shadowElevation = 0.dp,
+			modifier = modifier,
+		) {
+			rowContent()
+		}
+	}
+}
+
+@Composable
+private fun HeroCompactStatusCapsule(
+	status: String,
+	showActiveRelease: Boolean,
+	accent: Color,
+	hazeState: HazeState?,
+	modifier: Modifier = Modifier,
+) {
+	val palette = LocalMiyorareVisualPalette.current
+	val applyPilotGlass = shouldApplyDetailsPilotGlass()
+	val scheme = MaterialTheme.colorScheme
+	val isDarkSurface = scheme.background.luminance() < 0.5f
+	val rawStatusColor = LocalMangaDetailsMaterial.current?.accent ?: if (palette.isModern) {
+		if (palette.effectLevel == VisualEffectLevel.LIGHT) palette.primary else accent
+	} else {
+		accent
+	}
+	val statusIconTint = if (isDarkSurface && rawStatusColor.luminance() < 0.18f) {
+		scheme.onSurface
+	} else if (!isDarkSurface && rawStatusColor.luminance() > 0.82f) {
+		scheme.onSurface
+	} else {
+		rawStatusColor
+	}
+	val shape = RoundedCornerShape(if (palette.isModern) 10.dp else 12.dp)
+	val rowContent: @Composable () -> Unit = {
+		Row(
+			modifier = Modifier
+				.testTag("hero-status-card")
+				.padding(horizontal = 7.dp, vertical = 3.dp),
+			verticalAlignment = Alignment.CenterVertically,
+			horizontalArrangement = Arrangement.spacedBy(5.dp),
+		) {
+			Icon(
+				painter = painterResource(if (showActiveRelease) R.drawable.ic_infinity else R.drawable.ic_timelapse),
+				contentDescription = null,
+				tint = statusIconTint,
+				modifier = Modifier
+					.size(13.dp)
+					.testTag("hero-status-icon"),
+			)
+			Text(
+				text = status,
+				style = MaterialTheme.typography.labelSmall.copy(
+					fontSize = 11.sp,
+					lineHeight = 13.sp,
+					fontWeight = FontWeight.SemiBold,
+				),
+				color = scheme.onSurface,
+				maxLines = 1,
+				overflow = TextOverflow.Ellipsis,
+			)
+		}
+	}
+
+	if (applyPilotGlass) {
+		Box(
+			modifier = modifier.detailsPilotGlassSurface(
+				shape = shape,
+				accent = rawStatusColor,
+				hazeState = hazeState,
+			),
+		) {
+			rowContent()
+		}
+	} else {
+		DetailsMaterialSurface(
+			role = DetailsMaterialRole.METADATA,
+			shape = shape,
+			color = scheme.surfaceContainerHigh,
+			border = BorderStroke(
+				0.75.dp,
+				if (palette.isModern) rawStatusColor.copy(alpha = 0.28f)
+				else rawStatusColor.copy(alpha = 0.34f),
+			),
+			tonalElevation = 0.dp,
+			shadowElevation = 0.dp,
+			modifier = modifier,
+		) {
+			rowContent()
+		}
+	}
+}
+
+@Composable
+private fun HeroTrackingCard(
+	scrobblings: List<ScrobblingInfo>,
+	imageLoader: ImageLoader,
+	accent: Color,
+	hazeState: HazeState?,
+	onClick: () -> Unit,
+	modifier: Modifier = Modifier,
+) {
+	val palette = LocalMiyorareVisualPalette.current
+	val applyPilotGlass = shouldApplyDetailsPilotGlass()
+	val scheme = MaterialTheme.colorScheme
+	val isDarkSurface = scheme.background.luminance() < 0.5f
+	val readableAccent = if (isDarkSurface && accent.luminance() < 0.18f) {
+		scheme.onSurface
+	} else if (!isDarkSurface && accent.luminance() > 0.82f) {
+		scheme.onSurface
+	} else {
+		accent
+	}
+	val shape = RoundedCornerShape(if (palette.isModern) MiyorareVisualTokens.RADIUS_CONTROL_DP.dp else 14.dp)
+	val primary = scrobblings.firstOrNull()
+	val extraCount = (scrobblings.size - 1).coerceAtLeast(0)
+
+	val cardBody: @Composable () -> Unit = {
+		if (primary != null) {
+			Column(
+				modifier = Modifier
+					.fillMaxSize()
+					.clickable(onClick = onClick)
+					.padding(4.dp),
+				verticalArrangement = Arrangement.spacedBy(2.dp),
+				horizontalAlignment = Alignment.CenterHorizontally,
+			) {
+				Row(
+					modifier = Modifier.fillMaxWidth(),
+					verticalAlignment = Alignment.CenterVertically,
+					horizontalArrangement = Arrangement.spacedBy(3.dp),
+				) {
+					Icon(
+						painter = painterResource(
+							if (primary.scrobbler == ScrobblerService.SHIKIMORI) {
+								R.drawable.ic_shikimori_raw
+							} else {
+								primary.scrobbler.iconResId
+							},
+						),
+						contentDescription = null,
+						tint = Color.Unspecified,
+						modifier = Modifier.size(12.dp),
+					)
+					Text(
+						text = stringResource(primary.scrobbler.titleResId),
+						style = MaterialTheme.typography.labelSmall.copy(
+							fontSize = 10.sp,
+							lineHeight = 11.sp,
+							fontWeight = FontWeight.SemiBold,
+						),
+						color = scheme.onSurface,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis,
+						modifier = Modifier.weight(1f),
+					)
+					if (extraCount > 0) {
+						Text(
+							text = "+$extraCount",
+							style = MaterialTheme.typography.labelSmall.copy(
+								fontSize = 9.sp,
+								lineHeight = 10.sp,
+								fontWeight = FontWeight.Bold,
+							),
+							color = scheme.onSurface.copy(alpha = 0.78f),
+							maxLines = 1,
+						)
+					}
+				}
+				AsyncImage(
+					model = primary.coverUrl,
+					imageLoader = imageLoader,
+					contentDescription = primary.title,
+					contentScale = ContentScale.Crop,
+					modifier = Modifier
+						.fillMaxWidth()
+						.weight(1f)
+						.clip(RoundedCornerShape(8.dp)),
+				)
+				primary.status?.let { status ->
+					Text(
+						text = stringResource(status.labelResId),
+						style = MaterialTheme.typography.labelSmall.copy(
+							fontSize = 10.sp,
+							lineHeight = 11.sp,
+							fontWeight = FontWeight.SemiBold,
+						),
+						color = readableAccent,
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis,
+						modifier = Modifier.fillMaxWidth(),
+						textAlign = TextAlign.Center,
+					)
+				}
+				if (primary.chapter > 0 || primary.rating > 0f) {
+					val progressText = when {
+						primary.chapter <= 0 -> null
+						primary.totalChapters > 0 -> "${primary.chapter}/${primary.totalChapters}"
+						else -> "${primary.chapter}"
+					}
+					val scoreText = if (primary.rating > 0f) "%.1f".format(primary.rating * 5f) else null
+					val metaAnnotated = buildAnnotatedString {
+						if (progressText != null) {
+							append(progressText)
+						}
+						if (progressText != null && scoreText != null) {
+							append(" • ")
+						}
+						if (scoreText != null) {
+							withStyle(SpanStyle(color = Color(0xFFFFC107))) {
+								append("★")
+							}
+							append(" $scoreText")
+						}
+					}
+					Text(
+						text = metaAnnotated,
+						style = MaterialTheme.typography.labelSmall.copy(
+							fontSize = 10.sp,
+							lineHeight = 11.sp,
+							fontWeight = FontWeight.Medium,
+						),
+						color = scheme.onSurface.copy(alpha = 0.80f),
+						maxLines = 1,
+						overflow = TextOverflow.Ellipsis,
+						textAlign = TextAlign.Center,
+						modifier = Modifier.fillMaxWidth(),
+					)
+				}
+			}
+		} else {
+			Column(
+				modifier = Modifier
+					.fillMaxSize()
+					.clickable(onClick = onClick)
+					.padding(6.dp),
+				verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+				horizontalAlignment = Alignment.CenterHorizontally,
+			) {
+				Icon(
+					painter = painterResource(R.drawable.ic_sync),
+					contentDescription = null,
+					tint = scheme.onSurface.copy(alpha = 0.82f),
+					modifier = Modifier.size(20.dp),
+				)
+				Text(
+					text = stringResource(R.string.tracking),
+					style = MaterialTheme.typography.labelSmall.copy(
+						fontSize = 10.sp,
+						lineHeight = 12.sp,
+						fontWeight = FontWeight.Medium,
+					),
+					color = scheme.onSurface.copy(alpha = 0.82f),
+					maxLines = 1,
+					overflow = TextOverflow.Ellipsis,
+					textAlign = TextAlign.Center,
+				)
+			}
+		}
+	}
+
+	if (applyPilotGlass) {
+		Box(
+			modifier = modifier.detailsPilotGlassSurface(
+				shape = shape,
+				accent = accent,
+				hazeState = hazeState,
+			),
+		) {
+			cardBody()
+		}
+	} else {
+		DetailsMaterialSurface(
+			role = DetailsMaterialRole.METADATA,
+			shape = shape,
+			color = scheme.surfaceContainerHigh,
+			border = BorderStroke(
+				0.75.dp,
+				if (palette.isModern) palette.borderHighlight.copy(alpha = 0.24f)
+				else scheme.outlineVariant.copy(alpha = 0.5f),
+			),
+			tonalElevation = 0.dp,
+			shadowElevation = 0.dp,
+			modifier = modifier,
+		) {
+			cardBody()
 		}
 	}
 }

@@ -522,9 +522,11 @@ internal fun DetailsExpressiveScreen(
 							details = details,
 							displayTitle = visibleTitle,
 							sourceTitle = sourceTitle,
+							scrobblings = scrobblings,
 							accent = accentColor,
 							imageLoader = imageLoader,
 							coverUrl = coverUrl,
+							hazeState = pilotHazeState,
 							actions = actions,
 							compactExpanded = heroExpanded,
 							onTitleOverflowChanged = { if (!heroExpanded) titleOverflow = it },
@@ -804,18 +806,6 @@ internal fun DetailsExpressiveScreen(
 							state = trackerPeople, imageLoader = imageLoader,
 							onRetry = actions.onTrackerPeopleRetry, onRefresh = actions.onTrackerPeopleRefresh,
 						)
-					}
-
-					if (scrobblings.isNotEmpty()) {
-						item(contentType = "scrobbling") {
-							ScrobblingSection(
-								items = scrobblings,
-								imageLoader = imageLoader,
-								accent = accentColor,
-								onMore = actions.onScrobblingMore,
-								onCardClick = actions.onScrobblingCardClick,
-							)
-						}
 					}
 
 					if (!managed) item(key = "tracker-recommendations", contentType = "tracker-recommendations") {
