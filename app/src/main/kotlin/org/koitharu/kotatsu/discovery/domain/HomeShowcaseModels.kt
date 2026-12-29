@@ -84,6 +84,46 @@ fun formatShowcaseReadingTime(durationMs: Long): String? {
 	}
 }
 
+fun normalizeShowcaseCreatorName(raw: String): String {
+	val lines = raw.split('\n', '\r')
+		.map { it.trim() }
+		.filter { it.isNotEmpty() }
+		.distinctBy { it.lowercase(Locale.ROOT) }
+	if (lines.size != 1) return lines.joinToString(", ")
+	val single = lines[0]
+	val parts = single.split(Regex("\\s+"))
+	if (parts.size >= 2 && parts.size % 2 == 0) {
+		val mid = parts.size / 2
+		val first = parts.subList(0, mid).joinToString(" ")
+		val second = parts.subList(mid, parts.size).joinToString(" ")
+		if (first.equals(second, ignoreCase = true)) {
+			return first
+		}
+	}
+	return single
+}
+
+fun extractShowcaseCreators(
+	rawAuthors: String?,
+	authorOverride: String? = null,
+	artistOverride: String? = null,
+): List<String> {
+	val storedLines = rawAuthors
+		?.split('\n', '\r')
+		?.map { it.trim() }
+		?.filter { it.isNotEmpty() }
+		.orEmpty()
+	val effectiveAuthor = authorOverride?.trim()?.takeIf { it.isNotEmpty() }
+		?: storedLines.firstOrNull()
+	val effectiveArtist = artistOverride?.trim()?.takeIf { it.isNotEmpty() }
+		?: storedLines.drop(1).joinToString("\n").takeIf { it.isNotEmpty() }
+	return listOfNotNull(effectiveAuthor, effectiveArtist)
+		.flatMap { it.split('\n', '\r', ',', ';', '/') }
+		.map(::normalizeShowcaseCreatorName)
+		.filter { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
+		.distinctBy { it.lowercase(Locale.ROOT) }
+}
+
 data class PodiumSlotOverride(
 	val mangaId: Long? = null,
 	val customTag: String? = null,

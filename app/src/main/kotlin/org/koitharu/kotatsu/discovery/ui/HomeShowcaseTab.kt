@@ -87,6 +87,7 @@ import org.koitharu.kotatsu.discovery.domain.ShowcaseAuthorItem
 import org.koitharu.kotatsu.discovery.domain.ShowcaseFormat
 import org.koitharu.kotatsu.discovery.domain.ShowcaseResolvedRating
 import org.koitharu.kotatsu.discovery.domain.ShowcaseWorkItem
+import org.koitharu.kotatsu.discovery.domain.normalizeShowcaseCreatorName
 import org.koitharu.kotatsu.parsers.model.Manga
 
 private val SHOWCASE_BOTTOM_CLEARANCE = 108.dp
@@ -720,6 +721,9 @@ private fun ShowcaseAuthorsCarousel(
 						horizontalAlignment = Alignment.CenterHorizontally,
 						verticalArrangement = Arrangement.spacedBy(6.dp),
 					) {
+						val displayName = remember(author.name) {
+							normalizeShowcaseCreatorName(author.name)
+						}
 						Box(
 							modifier = Modifier
 								.size(64.dp)
@@ -737,7 +741,7 @@ private fun ShowcaseAuthorsCarousel(
 								AsyncImage(
 									model = avatarRequest,
 									imageLoader = imageLoader,
-									contentDescription = author.name,
+									contentDescription = displayName,
 									contentScale = ContentScale.Crop,
 									modifier = Modifier
 										.fillMaxSize()
@@ -753,7 +757,7 @@ private fun ShowcaseAuthorsCarousel(
 							}
 						}
 						Text(
-							text = author.name,
+							text = displayName,
 							style = MaterialTheme.typography.labelSmall,
 							fontWeight = FontWeight.Medium,
 							color = cs.onSurface,

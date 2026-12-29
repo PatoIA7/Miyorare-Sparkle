@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.discovery.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.entity.MangaPrefsEntity
 import org.koitharu.kotatsu.core.db.entity.MangaWithTags
 import org.koitharu.kotatsu.core.db.entity.TagEntity
 import org.koitharu.kotatsu.core.db.entity.toManga
@@ -16,6 +17,7 @@ import org.koitharu.kotatsu.discovery.domain.ShowcaseOverrides
 import org.koitharu.kotatsu.discovery.domain.ShowcaseRatingSource
 import org.koitharu.kotatsu.discovery.domain.ShowcaseResolvedRating
 import org.koitharu.kotatsu.discovery.domain.ShowcaseWorkItem
+import org.koitharu.kotatsu.discovery.domain.extractShowcaseCreators
 import org.koitharu.kotatsu.stats.data.StatsTagClassifier
 import org.koitharu.kotatsu.stats.domain.StatsMatureMode
 import java.util.Locale
@@ -63,7 +65,7 @@ class HomeShowcaseRepository @Inject constructor(
 		}
 
 		val loadedEntries = ArrayList<MangaWithTags>(candidateIds.size)
-		val prefsOverrides = HashMap<Long, String?>()
+		val prefsOverrides = HashMap<Long, MangaPrefsEntity>()
 		val chapterCounts = HashMap<Long, Int>(candidateIds.size)
 		val notecardRatings = HashMap<Long, Pair<Float, Int>>() // mangaId -> (avgOutOf10, count)
 		val trackerRatings = HashMap<Long, Float>() // mangaId -> bestScoreOutOf10
@@ -76,7 +78,7 @@ class HomeShowcaseRepository @Inject constructor(
 			runCatching { db.getPreferencesDao().findByIds(chunk) }
 				.getOrDefault(emptyList())
 				.forEach { prefs ->
-					prefsOverrides[prefs.mangaId] = prefs.contentRatingOverride
+					prefsOverrides[prefs.mangaId] = prefs
 				}
 
 			// Logical chapter counts (max branch count per manga)
@@ -121,7 +123,7 @@ class HomeShowcaseRepository @Inject constructor(
 					val detectedMature = entry.manga.isNsfw ||
 						entry.manga.contentRating.equals("ADULT", ignoreCase = true) ||
 						entry.tags.any(StatsTagClassifier::isMatureTag)
-					val isMature = when (prefsOverrides[entry.manga.id]?.uppercase(Locale.ROOT)) {
+					val isMature = when (prefsOverrides[entry.manga.id]?.contentRatingOverride?.uppercase(Locale.ROOT)) {
 						"ADULT" -> true
 						"SAFE" -> false
 						else -> detectedMature
@@ -146,7 +148,12 @@ class HomeShowcaseRepository @Inject constructor(
 				notecardRatings = notecardRatings,
 				trackerRatings = trackerRatings,
 			)
-			val authors = extractAuthors(entry.manga.authors)
+			val prefs = prefsOverrides[manga.id]
+			val authors = extractShowcaseCreators(
+				rawAuthors = entry.manga.authors,
+				authorOverride = prefs?.authorOverride,
+				artistOverride = prefs?.artistOverride,
+			)
 			val autoTag = deriveAutoTag(entry.tags, format)
 			val readingTimeMs = readingTimeByMangaId[manga.id] ?: 0L
 			ShowcaseWorkItem(
@@ -267,14 +274,6 @@ class HomeShowcaseRepository @Inject constructor(
 		}
 	}
 
-	private fun extractAuthors(raw: String?): List<String> {
-		if (raw.isNullOrBlank()) return emptyList()
-		return raw.split(',', ';', '/')
-			.map { it.trim() }
-			.filter { it.isNotEmpty() && !it.equals("unknown", ignoreCase = true) }
-			.distinctBy { it.lowercase(Locale.ROOT) }
-	}
-
 	private fun buildAuthors(
 		works: List<ShowcaseWorkItem>,
 		overrides: ShowcaseOverrides,
@@ -292,14 +291,19 @@ class HomeShowcaseRepository @Inject constructor(
 
 		// Ensure pinned authors remain visible even if metadata changes slightly
 		for (pinned in overrides.pinnedAuthors) {
-			val key = pinned.lowercase(Locale.ROOT)
-			canonicalNames.putIfAbsent(key, pinned)
-			grouped.putIfAbsent(key, ArrayList())
+			for (creator in extractShowcaseCreators(pinned)) {
+				val key = creator.lowercase(Locale.ROOT)
+				canonicalNames.putIfAbsent(key, creator)
+				grouped.putIfAbsent(key, ArrayList())
+			}
 		}
 
 		return grouped.entries.mapNotNull { (key, authorWorks) ->
 			val name = canonicalNames[key] ?: key
-			val isPinned = overrides.pinnedAuthors.any { it.equals(name, ignoreCase = true) }
+			val isPinned = overrides.pinnedAuthors.any { pinned ->
+				pinned.equals(name, ignoreCase = true) ||
+					extractShowcaseCreators(pinned).any { it.equals(name, ignoreCase = true) }
+			}
 			val readWorks = authorWorks.filter { it.readingTimeMs > 0L }
 			val totalReadingTimeMs = readWorks.sumOf { it.readingTimeMs }
 

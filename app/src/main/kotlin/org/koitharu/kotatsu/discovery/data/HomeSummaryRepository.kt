@@ -3,6 +3,7 @@ package org.koitharu.kotatsu.discovery.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.koitharu.kotatsu.core.db.MangaDatabase
+import org.koitharu.kotatsu.core.db.entity.MangaPrefsEntity
 import org.koitharu.kotatsu.core.db.entity.MangaWithTags
 import org.koitharu.kotatsu.core.db.entity.TagEntity
 import org.koitharu.kotatsu.core.db.entity.toManga
@@ -11,6 +12,7 @@ import org.koitharu.kotatsu.core.prefs.AppSettings
 import org.koitharu.kotatsu.details.domain.ChapterReleasePredictionItem
 import org.koitharu.kotatsu.details.domain.FavouriteReleasePredictionsUseCase
 import org.koitharu.kotatsu.details.domain.NextChapterReleaseState
+import org.koitharu.kotatsu.discovery.domain.extractShowcaseCreators
 import org.koitharu.kotatsu.discovery.ui.HomeFormatBucket
 import org.koitharu.kotatsu.discovery.ui.HomeGenreBucket
 import org.koitharu.kotatsu.discovery.ui.HomeHourlyActivity
@@ -409,6 +411,14 @@ class HomeSummaryRepository @Inject constructor(
 		}.distinctBy { it.manga.id }
 
 		val visibleIds = visible.map { it.manga.id }
+		val prefsById: Map<Long, MangaPrefsEntity> = if (visibleIds.isEmpty()) {
+			emptyMap()
+		} else {
+			visibleIds.chunked(500).flatMap { chunk ->
+				runCatching { db.getPreferencesDao().findByIds(chunk) }
+					.getOrDefault(emptyList())
+			}.associateBy { it.mangaId }
+		}
 		val chapterCountsById: Map<Long, Int> = if (visibleIds.isEmpty()) {
 			emptyMap()
 		} else {
@@ -421,7 +431,7 @@ class HomeSummaryRepository @Inject constructor(
 		val mangaList = ArrayList<String>()
 		val novelList = ArrayList<String>()
 		val doujinList = ArrayList<String>()
-		val authorsSeen = LinkedHashMap<String, String>() // author -> coverUrl
+		val authorsSeen = LinkedHashMap<String, String>() // normalized creator key -> coverUrl
 
 		for (fav in visible) {
 			val manga = fav.toManga()
@@ -438,12 +448,18 @@ class HomeSummaryRepository @Inject constructor(
 				HomeReadingFormat.NOVELS -> novelList += cover
 				HomeReadingFormat.DOUJINS -> doujinList += cover
 			}
-			val author = fav.manga.authors
-				?.split(',', ';', '/')
-				?.firstOrNull { it.isNotBlank() }
-				?.trim()
-			if (!author.isNullOrBlank() && author !in authorsSeen) {
-				authorsSeen[author] = cover
+			val prefs = prefsById[fav.manga.id]
+			val creators = extractShowcaseCreators(
+				rawAuthors = fav.manga.authors,
+				authorOverride = prefs?.authorOverride,
+				artistOverride = prefs?.artistOverride,
+			)
+			for (creator in creators) {
+				val key = creator.lowercase(Locale.ROOT)
+				val existing = authorsSeen[key]
+				if (existing == null || (existing.isBlank() && cover.isNotBlank())) {
+					authorsSeen[key] = cover
+				}
 			}
 		}
 
