@@ -241,10 +241,8 @@ class OverrideConfigActivity : BaseActivity<ActivityOverrideEditBinding>(), View
 		val (manga, override) = data
 		originalTitle = manga.title
 		val sourceCreators = resolveMangaCreators(manga.authors)
-		val effectiveCreators = resolveMangaCreators(
-			rawAuthors = if (!override.author.isNullOrEmpty()) listOf(override.author) else manga.authors,
-			explicitArtist = override.artist,
-		)
+		val effectiveAuthor = override.author?.trim()?.takeIf { it.isNotEmpty() } ?: sourceCreators.author
+		val effectiveArtist = override.artist?.trim()?.takeIf { it.isNotEmpty() } ?: sourceCreators.artist
 		viewBinding.imageViewCover.setImageAsync(override.coverUrl.ifNullOrEmpty { manga.coverUrl }, manga)
 		viewBinding.layoutName.placeholderText = manga.title
 		viewBinding.layoutAuthor.placeholderText = sourceCreators.author
@@ -253,8 +251,8 @@ class OverrideConfigActivity : BaseActivity<ActivityOverrideEditBinding>(), View
 			isApplyingMetadata = true
 			try {
 				viewBinding.editName.setText(override.title.ifNullOrEmpty { manga.title })
-				viewBinding.editAuthor.setText(effectiveCreators.author.orEmpty())
-				viewBinding.editArtist.setText(effectiveCreators.artist.orEmpty())
+				viewBinding.editAuthor.setText(effectiveAuthor.orEmpty())
+				viewBinding.editArtist.setText(effectiveArtist.orEmpty())
 				viewBinding.editDescription.setText(override.description.ifNullOrEmpty { manga.description?.toString() })
 			} finally {
 				isApplyingMetadata = false

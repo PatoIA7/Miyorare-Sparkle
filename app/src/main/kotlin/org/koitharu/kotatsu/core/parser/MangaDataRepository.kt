@@ -23,6 +23,7 @@ import org.koitharu.kotatsu.core.db.entity.toMangaTags
 import org.koitharu.kotatsu.core.model.LocalMangaSource
 import org.koitharu.kotatsu.core.model.MangaSource as ResolveMangaSource
 import org.koitharu.kotatsu.core.model.isLocal
+import org.koitharu.kotatsu.core.model.resolveMangaCreators
 import org.koitharu.kotatsu.core.nav.MangaIntent
 import org.koitharu.kotatsu.core.os.AppShortcutManager
 import org.koitharu.kotatsu.core.prefs.ReaderMode
@@ -300,7 +301,7 @@ class MangaDataRepository @Inject constructor(
 		if (override.contentRating != null && contentRating == override.contentRating) {
 			result = result.copy(contentRating = ContentRating(existing.contentRating))
 		}
-		if (!override.author.isNullOrEmpty() && authors.joinToString(", ") == override.author) {
+		if (!override.author.isNullOrEmpty() && resolveMangaCreators(authors).author == override.author) {
 			result = result.copy(authors = existing.authors.toAuthorSet())
 		}
 		if (!override.description.isNullOrEmpty() && description == override.description) {
@@ -318,7 +319,7 @@ class MangaDataRepository @Inject constructor(
 			title = title?.trim()?.nullIfEmpty()?.takeUnless { it == source.title },
 			coverUrl = coverUrl?.nullIfEmpty()?.takeUnless { it == source.coverUrl || it == source.largeCoverUrl },
 			contentRating = contentRating?.takeUnless { it == ContentRating(source.contentRating) },
-			author = author?.trim()?.nullIfEmpty()?.takeUnless { it == source.authors.toAuthorSet().joinToString(", ") },
+			author = author?.trim()?.nullIfEmpty()?.takeUnless { it == resolveMangaCreators(source.authors.toAuthorSet()).author },
 			artist = artist?.trim()?.nullIfEmpty(),
 			description = description?.trim()?.nullIfEmpty()?.takeUnless { it == source.description?.trim() },
 		)

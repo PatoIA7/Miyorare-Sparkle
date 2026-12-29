@@ -706,13 +706,6 @@ private fun CreatorMetaRow(
 				modifier = Modifier.weight(1f),
 			)
 		}
-		Spacer(Modifier.width(6.dp))
-		Icon(
-			painter = painterResource(R.drawable.ic_chevron_right),
-			contentDescription = null,
-			tint = accent,
-			modifier = Modifier.size(16.dp),
-		)
 	}
 }
 

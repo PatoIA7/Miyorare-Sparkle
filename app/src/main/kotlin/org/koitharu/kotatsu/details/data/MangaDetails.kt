@@ -52,7 +52,13 @@ data class MangaDetails(
             ?: if (isOfficialExhentai && !full) ExhentaiTitlePolicy.compactTitle(manga.title) else manga.title
 
     val artist: String?
-        get() = resolveMangaCreators(mergedManga.authors, override?.artist).artist
+        get() {
+            val authorOverride = override?.author?.trim()?.takeIf { it.isNotEmpty() }
+            val effectiveAuthor = authorOverride ?: manga.authors.map { it.trim() }.firstOrNull { it.isNotEmpty() }
+            val rawArtist = override?.artist?.trim()?.takeIf { it.isNotEmpty() }
+                ?: resolveMangaCreators(manga.authors).artist
+            return rawArtist?.takeIf { !it.equals(effectiveAuthor, ignoreCase = true) }
+        }
 
     val displayDescription: CharSequence?
         get() = override?.description?.takeIf { it.isNotBlank() } ?: description ?: manga.description
@@ -165,10 +171,10 @@ data class MangaDetails(
 
     private fun String?.toAuthorsOrNull(): Set<String>? {
         val values = this
-            ?.split(',', '\n')
+            ?.split('\n')
             ?.map { it.trim() }
             ?.filter { it.isNotEmpty() }
-            ?.toSet()
+            ?.toCollection(LinkedHashSet())
             .orEmpty()
         return values.takeIf { it.isNotEmpty() }
     }

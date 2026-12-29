@@ -233,24 +233,8 @@ fun resolveMangaCreators(
 	explicitArtist: String? = null,
 ): MangaCreators {
 	val cleaned = rawAuthors.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-	val explicitArtistClean = explicitArtist?.trim()?.takeIf { it.isNotEmpty() }
-	val firstEntry = cleaned.firstOrNull()
-	val secondEntry = cleaned.getOrNull(1)
-	val hasNoSeparateArtist = explicitArtistClean == null && secondEntry == null
-	val (author, fallbackArtist) = if (hasNoSeparateArtist && firstEntry != null && firstEntry.contains(',')) {
-		val commaIndex = firstEntry.indexOf(',')
-		val splitAuthor = firstEntry.substring(0, commaIndex).trim().takeIf { it.isNotEmpty() }
-		val splitArtist = firstEntry.substring(commaIndex + 1).trim().takeIf { it.isNotEmpty() }
-		splitAuthor to splitArtist
-	} else {
-		val combinedAuthor = if (explicitArtistClean != null && cleaned.size > 1) {
-			cleaned.joinToString(", ")
-		} else {
-			firstEntry
-		}
-		combinedAuthor to secondEntry
-	}
-	val rawArtist = explicitArtistClean ?: fallbackArtist
+	val author = cleaned.firstOrNull()
+	val rawArtist = explicitArtist?.trim()?.takeIf { it.isNotEmpty() } ?: cleaned.getOrNull(1)
 	val artist = rawArtist?.takeIf { !it.equals(author, ignoreCase = true) }
 	return MangaCreators(author = author, artist = artist)
 }
