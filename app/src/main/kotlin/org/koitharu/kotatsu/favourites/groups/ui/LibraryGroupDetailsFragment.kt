@@ -132,7 +132,9 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 						onContinueChapter = ::openContinueChapter,
 						onManagePlacement = ::openCategoryPlacement,
 						onOpenTracking = ::openGroupTrackingSelector,
-						onManageTracking = ::openTrackingManager,
+						onManageTracking = {
+							openGroupTrackingSelector(viewModel.state.value.tracking.firstOrNull()?.service)
+						},
 						onSyncTracking = ::syncTrackingProgress,
 						onMarkChaptersRead = { targets, isRead ->
 							viewModel.setChaptersReadState(targets, isRead)
@@ -402,48 +404,6 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 			groupProgress = snapshot.trackingProgress,
 			scrobblerService = service,
 		)
-	}
-
-	private fun openTrackingManager() {
-		val current = viewModel.state.value.tracking
-		if (current.isEmpty()) {
-			openGroupTrackingSelector(null)
-			return
-		}
-		val labels = current.map { getString(it.service.titleResId) } + getString(R.string.library_group_tracking_add)
-		MaterialAlertDialogBuilder(requireContext())
-			.setTitle(R.string.library_group_tracking_manage)
-			.setItems(labels.toTypedArray()) { _, which ->
-				if (which == current.size) openGroupTrackingSelector(null) else openTrackingActions(current[which].service)
-			}
-			.setNegativeButton(android.R.string.cancel, null)
-			.show()
-	}
-
-	private fun openTrackingActions(service: ScrobblerService) {
-		val actions = arrayOf(
-			getString(R.string.library_group_tracking_search),
-			getString(R.string.library_group_tracking_refresh),
-			getString(R.string.library_group_tracking_unlink),
-		)
-		MaterialAlertDialogBuilder(requireContext())
-			.setTitle(service.titleResId)
-			.setItems(actions) { _, which ->
-				when (which) {
-					0 -> openGroupTrackingSelector(service)
-					1 -> viewLifecycleOwner.lifecycleScope.launch {
-						runCatching { viewModel.refreshTracking(service) }
-							.onSuccess { showMessage(R.string.library_group_tracking_updated) }
-							.onFailure { showMessage(R.string.library_group_tracking_error) }
-					}
-					2 -> viewLifecycleOwner.lifecycleScope.launch {
-						runCatching { viewModel.unlinkTracking(service) }
-							.onSuccess { showMessage(R.string.library_group_tracking_unlinked) }
-							.onFailure { showMessage(R.string.library_group_tracking_error) }
-					}
-				}
-			}
-			.show()
 	}
 
 	private fun syncTrackingProgress() {
