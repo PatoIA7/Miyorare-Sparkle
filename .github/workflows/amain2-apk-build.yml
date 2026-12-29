@@ -44,7 +44,7 @@ jobs:
           for attempt in 1 2 3; do
             echo "Debug build attempt ${attempt}/3..."
             set +e
-            ./gradlew :app:assembleDebug --max-workers=4 --no-daemon --stacktrace "${EXTRA_FLAGS[@]}" 2>&1 | tee "$GRADLE_LOG"
+            ./gradlew :app:assembleDebug --max-workers=2 --no-daemon --stacktrace "${EXTRA_FLAGS[@]}" 2>&1 | tee "$GRADLE_LOG"
             STATUS=${PIPESTATUS[0]}
             set -e
 
