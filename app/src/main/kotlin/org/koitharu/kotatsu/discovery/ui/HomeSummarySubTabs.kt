@@ -142,17 +142,9 @@ private fun Modifier.summaryCardSurface(
 @Composable
 private fun Modifier.summaryInsetSurface(
 	shape: Shape = RoundedCornerShape(16.dp),
-	accent: Color = MaterialTheme.colorScheme.primary,
 ): Modifier {
-	val darkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
-	val fill = if (darkTheme) Color.White.copy(alpha = 0.055f) else Color.Black.copy(alpha = 0.045f)
-	return clip(shape)
-		.background(fill, shape)
-		.summaryCardSurface(
-			shape = shape,
-			baseColor = fill,
-			accent = accent,
-		)
+	val containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+	return clip(shape).background(containerColor, shape)
 }
 
 private fun formatColor(format: HomeReadingFormat, primary: Color, tertiary: Color): Color = when (format) {
