@@ -307,6 +307,7 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         var isDoubleOnLandscape by remember { mutableStateOf(settings.isReaderDoubleOnLandscape) }
         var isDoubleOnFoldable by remember { mutableStateOf(settings.isReaderDoubleOnFoldable) }
         var sensitivity by remember { mutableFloatStateOf(settings.readerDoublePagesSensitivity * 100f) }
+        var isWebtoonZoomOutEnabled by remember { mutableStateOf(settings.isWebtoonZoomOutEnabled) }
 
         // StateFlow observations from ViewModel and OrientationHelper flow
         val isBookmarkAdded by viewModel.isBookmarkAdded.collectAsState()
@@ -444,6 +445,13 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                                                 dismissAllowingStateLoss()
                                             }
                                         } else null,
+                                        isWebtoonMode = currentMode == ReaderMode.WEBTOON,
+                                        isWebtoonZoomOutEnabled = isWebtoonZoomOutEnabled,
+                                        onWebtoonZoomOutToggle = {
+                                            val enabled = !isWebtoonZoomOutEnabled
+                                            settings.isWebtoonZoomOutEnabled = enabled
+                                            isWebtoonZoomOutEnabled = enabled
+                                        },
                                         modifier = Modifier,
                                     )
 
@@ -1618,6 +1626,9 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         onBookmarkClick: () -> Unit,
         onSettingsClick: () -> Unit,
         onTouchLockClick: (() -> Unit)?,
+        isWebtoonMode: Boolean,
+        isWebtoonZoomOutEnabled: Boolean,
+        onWebtoonZoomOutToggle: () -> Unit,
         modifier: Modifier = Modifier,
     ) {
         val rotationTitle = if (isAutoRotationEnabled) {
@@ -1699,13 +1710,28 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                 )
             }
             if (onTouchLockClick != null) {
-                ToolWideCard(
-                    icon = R.drawable.ic_lock,
-                    title = stringResource(R.string.reader_touch_lock),
-                    subtitle = stringResource(R.string.reader_touch_lock_description),
-                    onClick = onTouchLockClick,
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ReaderQuickToolCard(
+                        icon = R.drawable.ic_lock,
+                        label = stringResource(R.string.reader_touch_lock),
+                        onClick = onTouchLockClick,
+                        modifier = Modifier.weight(1f),
+                        contentDescription = stringResource(R.string.reader_touch_lock_description),
+                    )
+                    ReaderQuickToolCard(
+                        icon = R.drawable.ic_zoom_out,
+                        label = stringResource(R.string.webtoon_zoom_out_toggle),
+                        subtitle = stringResource(R.string.webtoon_zoom_out_toggle_description),
+                        checked = isWebtoonMode && isWebtoonZoomOutEnabled,
+                        enabled = isWebtoonMode,
+                        onClick = onWebtoonZoomOutToggle,
+                        modifier = Modifier.weight(1f),
+                        contentDescription = stringResource(R.string.webtoon_zoom_out_toggle_description),
+                    )
+                }
             }
         }
     }
@@ -1716,7 +1742,9 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         label: String?,
         onClick: () -> Unit,
         modifier: Modifier = Modifier,
+        subtitle: String? = null,
         checked: Boolean = false,
+        enabled: Boolean = true,
         contentDescription: String? = label,
     ) {
         val background = if (checked) {
@@ -1731,10 +1759,13 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
         }
         Surface(
             onClick = onClick,
+            enabled = enabled,
             shape = RoundedCornerShape(20.dp),
             color = background,
             contentColor = foreground,
-            modifier = modifier.heightIn(min = 76.dp),
+            modifier = modifier
+                .heightIn(min = 76.dp)
+                .alpha(if (enabled) 1f else 0.38f),
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -1749,14 +1780,40 @@ class ReaderConfigSheet : BaseAdaptiveSheet<SheetReaderConfigBinding>() {
                 )
                 if (label != null) {
                     Spacer(modifier = Modifier.width(10.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
+                    if (subtitle != null) {
+                        Column(
+                            modifier = Modifier.weight(1f, fill = false),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (checked) {
+                                    foreground.copy(alpha = 0.8f)
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f)
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                    }
                 }
             }
         }

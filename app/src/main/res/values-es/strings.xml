@@ -1584,6 +1584,8 @@
     <string name="reader_touch_lock">Touch lock</string>
     <string name="reader_touch_lock_description">Scroll or swipe only</string>
     <string name="reader_touch_unlock">Unlock reader controls</string>
+    <string name="webtoon_zoom_out_toggle">Alejar</string>
+    <string name="webtoon_zoom_out_toggle_description">Reducir viñeta</string>
     <string name="reader_advanced_options">Advanced reader options</string>
     <string name="exhentai_delete_shared_source_warning">ExHentai Main and ExHentai Gekko can share this CBZ. Deleting this file removes its offline availability for both sources. Other CBZ files and reading history are kept.</string>
     <string name="exhentai_delete_choose_target">Choose the CBZ to delete</string>

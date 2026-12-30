@@ -100,6 +100,10 @@ class WebtoonReaderFragment : BaseReaderFragment<FragmentReaderWebtoonBinding>()
 		viewModel.isWebtoonZoomEnabled.observe(viewLifecycleOwner) {
 			binding.frame.isZoomEnable = it
 		}
+		binding.frame.isZoomOutEnabled = viewModel.isWebtoonZoomOutEnabled.value
+		viewModel.isWebtoonZoomOutEnabled.observe(viewLifecycleOwner) {
+			binding.frame.isZoomOutEnabled = it
+		}
 		viewModel.defaultWebtoonZoomOut.take(1).observe(viewLifecycleOwner) {
 			binding.frame.zoom = 1f - it
 		}
