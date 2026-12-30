@@ -94,6 +94,29 @@ class LibraryGroupChapterOverridesStore @Inject constructor(
 		return updatedMembers to updatedChapters
 	}
 
+	fun setMemberChapterSubtitles(
+		groupId: Long,
+		space: Int,
+		mangaId: Long,
+		subtitlesByChapterId: Map<Long, String>,
+	): Pair<Map<Long, String>, Map<Pair<Long, Long>, String>> {
+		val updatedMembers = readMemberSubtitles(groupId, space).toMutableMap()
+		updatedMembers.remove(mangaId)
+		writeMemberSubtitles(groupId, space, updatedMembers)
+
+		val updatedChapters = readChapterSubtitles(groupId, space)
+			.filterKeys { it.first != mangaId }
+			.toMutableMap()
+		subtitlesByChapterId.forEach { (chapterId, subtitle) ->
+			val normalized = subtitle.trim()
+			if (normalized.isNotEmpty()) {
+				updatedChapters[mangaId to chapterId] = normalized
+			}
+		}
+		writeChapterSubtitles(groupId, space, updatedChapters)
+		return updatedMembers to updatedChapters
+	}
+
 	private fun readExcludedSet(groupId: Long, space: Int): Set<Pair<Long, Long>> {
 		val raw = preferences.getStringSet(excludedKey(groupId, space), emptySet()).orEmpty()
 		if (raw.isEmpty()) return emptySet()

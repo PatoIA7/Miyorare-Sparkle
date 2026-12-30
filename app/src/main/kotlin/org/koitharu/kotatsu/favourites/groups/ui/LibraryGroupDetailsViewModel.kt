@@ -733,6 +733,21 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 		}
 	}
 
+	fun setMemberChapterSubtitles(mangaId: Long, subtitlesByChapterId: Map<Long, String>) {
+		val (updatedMembers, updatedChapters) = chapterOverridesStore.setMemberChapterSubtitles(
+			groupId = groupId,
+			space = favouriteSpace.dbValue,
+			mangaId = mangaId,
+			subtitlesByChapterId = subtitlesByChapterId,
+		)
+		_state.update {
+			it.copy(
+				memberSubtitleOverrides = updatedMembers,
+				chapterSubtitleOverrides = updatedChapters,
+			)
+		}
+	}
+
 	suspend fun setCoverUrl(coverUrl: String) = withContext(Dispatchers.Default) {
 		val group = requireNotNull(_state.value.group) { "Library group is no longer available" }
 		val normalized = coverUrl.trim().takeIf { it.isNotEmpty() }

@@ -181,6 +181,7 @@ fun LibraryGroupDetailsScreen(
 	onRestoreExcludedChapters: () -> Unit,
 	onSetChapterSubtitle: (Long, Long, String?) -> Unit,
 	onSetMemberSubtitle: (Long, String?) -> Unit,
+	onSetMemberChapterSubtitles: (Long, Map<Long, String>) -> Unit,
 	onAuthorClick: (String) -> Unit = {},
 	onTagClick: (MangaTag) -> Unit,
 	onDeleteGroup: () -> Unit,
@@ -216,6 +217,7 @@ fun LibraryGroupDetailsScreen(
 			onRestoreExcludedChapters = onRestoreExcludedChapters,
 			onSetChapterSubtitle = onSetChapterSubtitle,
 			onSetMemberSubtitle = onSetMemberSubtitle,
+			onSetMemberChapterSubtitles = onSetMemberChapterSubtitles,
 			onAuthorClick = onAuthorClick,
 			onTagClick = onTagClick,
 			onDeleteGroup = onDeleteGroup,
@@ -277,6 +279,7 @@ private fun GroupExpressiveContent(
 	onRestoreExcludedChapters: () -> Unit,
 	onSetChapterSubtitle: (Long, Long, String?) -> Unit,
 	onSetMemberSubtitle: (Long, String?) -> Unit,
+	onSetMemberChapterSubtitles: (Long, Map<Long, String>) -> Unit,
 	onAuthorClick: (String) -> Unit,
 	onTagClick: (MangaTag) -> Unit,
 	onDeleteGroup: () -> Unit,
@@ -1187,14 +1190,29 @@ private fun GroupExpressiveContent(
 	}
 
 	editingSubtitleRow?.let { row ->
+		val originalChapterTitle = row.chapter.title?.trim()?.takeIf { it.isNotEmpty() }
 		FrostedEditChapterSubtitleDialog(
 			initialSubtitle = row.subtitle,
+			originalChapterTitle = originalChapterTitle,
 			accent = accentColor,
-			onSave = { newText, applyToAll ->
-				if (applyToAll) {
-					onSetMemberSubtitle(row.member.member.mangaId, newText)
+			onSave = { newText, applyToAll, useRealTitle ->
+				val mangaId = row.member.member.mangaId
+				if (useRealTitle && originalChapterTitle != null) {
+					if (applyToAll) {
+						val subtitlesByChapterId = row.member.chapters.mapNotNull { ch ->
+							val realTitle = ch.title?.trim()?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+							ch.id to realTitle
+						}.toMap()
+						onSetMemberChapterSubtitles(mangaId, subtitlesByChapterId)
+					} else {
+						onSetChapterSubtitle(mangaId, row.chapter.id, originalChapterTitle)
+					}
 				} else {
-					onSetChapterSubtitle(row.member.member.mangaId, row.chapter.id, newText)
+					if (applyToAll) {
+						onSetMemberSubtitle(mangaId, newText)
+					} else {
+						onSetChapterSubtitle(mangaId, row.chapter.id, newText)
+					}
 				}
 				editingSubtitleRow = null
 			},
@@ -1686,8 +1704,9 @@ private fun FrostedGroupChapterOptionsDialog(
 @Composable
 private fun FrostedEditChapterSubtitleDialog(
 	initialSubtitle: String,
+	originalChapterTitle: String?,
 	accent: Color,
-	onSave: (String?, Boolean) -> Unit,
+	onSave: (String?, Boolean, Boolean) -> Unit,
 	onDismiss: () -> Unit,
 ) {
 	val scheme = MaterialTheme.colorScheme
@@ -1710,8 +1729,15 @@ private fun FrostedEditChapterSubtitleDialog(
 		surfaceConfig.detailsOverlayBorder(darkTheme = darkTheme, accent = accent)
 	} else null
 
-	var text by remember(initialSubtitle) { mutableStateOf(initialSubtitle) }
-	var applyToAll by remember(initialSubtitle) { mutableStateOf(false) }
+	var text by remember(initialSubtitle, originalChapterTitle) { mutableStateOf(initialSubtitle) }
+	var applyToAll by remember(initialSubtitle, originalChapterTitle) { mutableStateOf(false) }
+	var useRealTitle by remember(initialSubtitle, originalChapterTitle) { mutableStateOf(false) }
+
+	val displayedSubtitle = if (useRealTitle && originalChapterTitle != null) {
+		originalChapterTitle
+	} else {
+		text
+	}
 
 	Dialog(onDismissRequest = onDismiss) {
 		Surface(
@@ -1729,8 +1755,9 @@ private fun FrostedEditChapterSubtitleDialog(
 				)
 				Spacer(Modifier.height(14.dp))
 				OutlinedTextField(
-					value = text,
-					onValueChange = { text = it },
+					value = displayedSubtitle,
+					onValueChange = { if (!useRealTitle) text = it },
+					enabled = !useRealTitle,
 					label = { Text(stringResource(R.string.library_group_subtitle_hint)) },
 					singleLine = true,
 					modifier = Modifier.fillMaxWidth(),
@@ -1744,21 +1771,45 @@ private fun FrostedEditChapterSubtitleDialog(
 					label = stringResource(R.string.library_group_subtitle_scope_manga),
 					selected = applyToAll,
 				) { applyToAll = true }
+				if (originalChapterTitle != null) {
+					FilterCheckRow(
+						label = stringResource(R.string.library_group_subtitle_use_real_title),
+						checked = useRealTitle,
+						onChange = { useRealTitle = it },
+					)
+				}
 				Spacer(Modifier.height(12.dp))
 				Row(
 					modifier = Modifier.fillMaxWidth(),
 					horizontalArrangement = Arrangement.SpaceBetween,
 					verticalAlignment = Alignment.CenterVertically,
 				) {
-					TextButton(onClick = { onSave(null, applyToAll) }) {
-						Text(stringResource(R.string.reset))
+					TextButton(onClick = { onSave(null, applyToAll, false) }) {
+						Text(
+							text = stringResource(R.string.reset),
+							color = scheme.onSurface.copy(alpha = 0.78f),
+						)
 					}
 					Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
 						TextButton(onClick = onDismiss) {
-							Text(stringResource(android.R.string.cancel))
+							Text(
+								text = stringResource(android.R.string.cancel),
+								color = scheme.onSurface.copy(alpha = 0.78f),
+							)
 						}
-						TextButton(onClick = { onSave(text.trim().takeIf { it.isNotEmpty() }, applyToAll) }) {
-							Text(stringResource(R.string.save))
+						TextButton(
+							onClick = {
+								onSave(
+									text.trim().takeIf { it.isNotEmpty() },
+									applyToAll,
+									useRealTitle,
+								)
+							},
+						) {
+							Text(
+								text = stringResource(R.string.save),
+								color = scheme.onSurface,
+							)
 						}
 					}
 				}

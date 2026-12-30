@@ -157,6 +157,7 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 						onRestoreExcludedChapters = viewModel::restoreExcludedChapters,
 						onSetChapterSubtitle = viewModel::setChapterSubtitle,
 						onSetMemberSubtitle = viewModel::setMemberSubtitle,
+						onSetMemberChapterSubtitles = viewModel::setMemberChapterSubtitles,
 						onAuthorClick = { author ->
 							val template = state.members.firstOrNull()?.manga ?: return@LibraryGroupDetailsScreen
 							showDetailsTextActions(
