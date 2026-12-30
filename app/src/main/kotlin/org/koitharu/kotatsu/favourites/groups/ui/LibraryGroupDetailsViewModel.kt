@@ -30,6 +30,7 @@ import org.koitharu.kotatsu.details.data.ChapterPersonalMetadata
 import org.koitharu.kotatsu.details.data.ChapterPersonalRepository
 import org.koitharu.kotatsu.details.data.ChapterProgressRepository
 import org.koitharu.kotatsu.details.data.MangaNotesRepository
+import org.koitharu.kotatsu.details.domain.DetailsInteractor
 import org.koitharu.kotatsu.details.domain.DetailsLoadUseCase
 import org.koitharu.kotatsu.details.ui.resolveChapterPersonalKey
 import org.koitharu.kotatsu.download.ui.worker.DownloadTask
@@ -49,9 +50,11 @@ import org.koitharu.kotatsu.favourites.ui.FavouritesActivity
 import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.reader.ui.ReaderState
+import org.koitharu.kotatsu.scrobbling.common.data.ScrobblingEntity
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerMangaInfo
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
+import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
 import javax.inject.Inject
 
 data class LibraryGroupDetailsMemberUi(
@@ -71,6 +74,7 @@ data class LibraryGroupDetailsState(
 	val members: List<LibraryGroupDetailsMemberUi> = emptyList(),
 	val timeline: List<LibraryGroupTimelineItem> = emptyList(),
 	val tracking: List<LibraryGroupTracking> = emptyList(),
+	val scrobblings: List<ScrobblingInfo> = emptyList(),
 	val trackingProgress: Int = 0,
 	val continuePosition: Int = 0,
 	val note: String? = null,
@@ -109,6 +113,7 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 	private val groupsRepository: LibraryGroupsRepository,
 	private val favouritesRepository: FavouritesRepository,
 	private val mangaDataRepository: MangaDataRepository,
+	private val detailsInteractor: DetailsInteractor,
 	private val detailsLoadUseCase: DetailsLoadUseCase,
 	private val customCoverCodec: CustomCoverCodec,
 	private val database: MangaDatabase,
@@ -126,6 +131,8 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 		savedStateHandle.get<Int>(EXTRA_FAVOURITE_SPACE) ?: FavouriteSpace.NORMAL.dbValue,
 	)
 	private val memberJobs = HashMap<Long, Job>()
+	private var representativeMangaId: Long = 0L
+	private var scrobblingObserverJob: Job? = null
 	private val _state = MutableStateFlow(LibraryGroupDetailsState())
 	val state: StateFlow<LibraryGroupDetailsState> = _state.asStateFlow()
 
@@ -217,12 +224,14 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 				)
 			}.onSuccess { data ->
 				val firstId = data.members.first().member.mangaId
+				val existingScrobblings = if (representativeMangaId == firstId) _state.value.scrobblings else emptyList()
 				_state.value = LibraryGroupDetailsState(
 					group = data.group,
 					categories = data.categories,
 					members = data.members.map { it.copy(isExpanded = it.member.mangaId == firstId) },
 					timeline = data.timeline,
 					tracking = data.tracking,
+					scrobblings = existingScrobblings,
 					trackingProgress = data.progress,
 					continuePosition = data.continuePosition,
 					note = data.note,
@@ -235,6 +244,7 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 					memberSubtitleOverrides = data.memberSubtitleOverrides,
 					isLoading = false,
 				)
+				ensureScrobblingObserver(firstId)
 				// Automatically fetch chapters for any members that have none cached yet so the unified timeline is populated.
 				data.members.filter { it.chapters.isEmpty() }.forEach { member ->
 					loadMember(member.member.mangaId, force = false)
@@ -370,6 +380,45 @@ class LibraryGroupDetailsViewModel @Inject constructor(
 		_state.update { current ->
 			current.copy(group = current.group?.copy(coverUrl = storedUrl))
 		}
+	}
+
+	private fun ensureScrobblingObserver(mangaId: Long) {
+		if (representativeMangaId == mangaId && scrobblingObserverJob?.isActive == true) return
+		scrobblingObserverJob?.cancel()
+		representativeMangaId = mangaId
+		scrobblingObserverJob = detailsInteractor.observeScrobblingInfo(mangaId)
+			.onEach { scrobblings ->
+				_state.update { current -> current.copy(scrobblings = scrobblings) }
+			}
+			.launchIn(viewModelScope)
+	}
+
+	/**
+	 * Ensures the representative manga has rows in `scrobblings` so the shared
+	 * [org.koitharu.kotatsu.details.ui.scrobbling.ScrobblingInfoSheet] can display and edit them.
+	 * Seeds from legacy `library_group_tracking` only if the representative manga has no tracker links yet.
+	 */
+	suspend fun prepareRepresentativeTracking(representativeMangaId: Long): Boolean = withContext(Dispatchers.IO) {
+		ensureScrobblingObserver(representativeMangaId)
+		val existing = database.getScrobblingDao().findAll(representativeMangaId)
+		if (existing.isNotEmpty()) return@withContext true
+		val groupTracking = trackingRepository.get(groupId)
+		if (groupTracking.isEmpty()) return@withContext false
+		for (item in groupTracking) {
+			database.getScrobblingDao().upsert(
+				ScrobblingEntity(
+					scrobbler = item.service.id,
+					id = item.rateId.toInt(),
+					mangaId = representativeMangaId,
+					targetId = item.targetId,
+					status = item.status,
+					chapter = item.progress,
+					comment = item.comment,
+					rating = item.rating,
+				),
+			)
+		}
+		true
 	}
 
 	fun availableTrackingServices(): List<ScrobblerService> = trackingRepository.availableServices()

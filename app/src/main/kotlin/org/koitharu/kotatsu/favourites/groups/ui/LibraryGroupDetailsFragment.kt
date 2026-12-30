@@ -1,6 +1,7 @@
 package org.koitharu.kotatsu.favourites.groups.ui
 
 import android.content.DialogInterface
+import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -23,9 +24,12 @@ import androidx.core.widget.doAfterTextChanged
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.updatePadding
 import androidx.fragment.app.viewModels
+import androidx.lifecycle.DEFAULT_ARGS_KEY
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.lifecycle.viewmodel.MutableCreationExtras
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -38,6 +42,7 @@ import com.google.android.material.textfield.TextInputEditText
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.launch
 import org.koitharu.kotatsu.R
+import org.koitharu.kotatsu.core.model.parcelable.ParcelableManga
 import org.koitharu.kotatsu.core.nav.AppRouter
 import org.koitharu.kotatsu.core.nav.ReaderIntent
 import org.koitharu.kotatsu.core.nav.router
@@ -48,8 +53,11 @@ import org.koitharu.kotatsu.core.util.ext.tryLaunch
 import org.koitharu.kotatsu.databinding.FragmentLibraryGroupDetailsBinding
 import org.koitharu.kotatsu.details.ui.ChapterPersonalEditor
 import org.koitharu.kotatsu.details.ui.DetailsTextActionKind
+import org.koitharu.kotatsu.details.ui.DetailsViewModel
 import org.koitharu.kotatsu.details.ui.model.ChapterListItem
 import org.koitharu.kotatsu.details.ui.showDetailsTextActions
+import org.koitharu.kotatsu.favourites.data.EXTRA_FAVOURITE_SPACE
+import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.reader.ui.ReaderState
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerManga
@@ -131,8 +139,8 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 						onAddMembers = ::openAddMembers,
 						onContinueChapter = ::openContinueChapter,
 						onManagePlacement = ::openCategoryPlacement,
-						onOpenTracking = ::openGroupTrackingSelector,
-						onManageTracking = ::openTrackingManager,
+						onOpenTracking = ::openTrackingSheet,
+						onManageTracking = { openTrackingSheet(0) },
 						onSyncTracking = ::syncTrackingProgress,
 						onMarkChaptersRead = { targets, isRead ->
 							viewModel.setChaptersReadState(targets, isRead)
@@ -384,66 +392,37 @@ class LibraryGroupDetailsFragment : BaseFragment<FragmentLibraryGroupDetailsBind
 		)
 	}
 
-	private fun openGroupTrackingSelector(service: ScrobblerService? = null) {
-		val snapshot = viewModel.state.value
-		val group = snapshot.group ?: return
-		val templateManga = snapshot.members.firstOrNull()?.manga ?: return
-		val coverUrl = group.coverUrl?.takeIf { it.isNotBlank() } ?: templateManga.coverUrl
-		val groupManga = templateManga.copy(
-			title = group.title,
-			altTitles = group.alternativeTitle?.takeIf { it.isNotBlank() }?.let { setOf(it) } ?: emptySet(),
-			coverUrl = coverUrl,
-			largeCoverUrl = coverUrl,
-		)
-		router.showGroupScrobblingSelectorSheet(
-			manga = groupManga,
-			groupId = viewModel.groupId,
-			favouriteSpaceValue = viewModel.favouriteSpace.dbValue,
-			groupProgress = snapshot.trackingProgress,
-			scrobblerService = service,
-		)
-	}
-
-	private fun openTrackingManager() {
-		val current = viewModel.state.value.tracking
-		if (current.isEmpty()) {
-			openGroupTrackingSelector(null)
-			return
+	private fun ensureRepresentativeDetailsViewModel(manga: Manga): DetailsViewModel {
+		val activity = requireActivity()
+		val args = Bundle(3).apply {
+			putLong(AppRouter.KEY_ID, manga.id)
+			putParcelable(AppRouter.KEY_MANGA, ParcelableManga(manga, withDescription = false))
+			putInt(EXTRA_FAVOURITE_SPACE, viewModel.favouriteSpace.dbValue)
 		}
-		val labels = current.map { getString(it.service.titleResId) } + getString(R.string.library_group_tracking_add)
-		MaterialAlertDialogBuilder(requireContext())
-			.setTitle(R.string.library_group_tracking_manage)
-			.setItems(labels.toTypedArray()) { _, which ->
-				if (which == current.size) openGroupTrackingSelector(null) else openTrackingActions(current[which].service)
-			}
-			.setNegativeButton(android.R.string.cancel, null)
-			.show()
+		val extras = MutableCreationExtras(activity.defaultViewModelCreationExtras).apply {
+			set(DEFAULT_ARGS_KEY, args)
+		}
+		return ViewModelProvider(
+			activity.viewModelStore,
+			activity.defaultViewModelProviderFactory,
+			extras,
+		)[DetailsViewModel::class.java]
 	}
 
-	private fun openTrackingActions(service: ScrobblerService) {
-		val actions = arrayOf(
-			getString(R.string.library_group_tracking_search),
-			getString(R.string.library_group_tracking_refresh),
-			getString(R.string.library_group_tracking_unlink),
-		)
-		MaterialAlertDialogBuilder(requireContext())
-			.setTitle(service.titleResId)
-			.setItems(actions) { _, which ->
-				when (which) {
-					0 -> openGroupTrackingSelector(service)
-					1 -> viewLifecycleOwner.lifecycleScope.launch {
-						runCatching { viewModel.refreshTracking(service) }
-							.onSuccess { showMessage(R.string.library_group_tracking_updated) }
-							.onFailure { showMessage(R.string.library_group_tracking_error) }
-					}
-					2 -> viewLifecycleOwner.lifecycleScope.launch {
-						runCatching { viewModel.unlinkTracking(service) }
-							.onSuccess { showMessage(R.string.library_group_tracking_unlinked) }
-							.onFailure { showMessage(R.string.library_group_tracking_error) }
-					}
-				}
+	private fun openTrackingSheet(index: Int) {
+		val representative = viewModel.state.value.members.firstOrNull()?.manga ?: return
+		viewLifecycleOwner.lifecycleScope.launch {
+			val hasLinkedTrackers = runCatching {
+				viewModel.prepareRepresentativeTracking(representative.id)
+			}.getOrDefault(false)
+			if (!isAdded) return@launch
+			if (hasLinkedTrackers) {
+				ensureRepresentativeDetailsViewModel(representative)
+				router.showScrobblingInfoSheet(index)
+			} else {
+				router.showScrobblingSelectorSheet(representative, null)
 			}
-			.show()
+		}
 	}
 
 	private fun syncTrackingProgress() {

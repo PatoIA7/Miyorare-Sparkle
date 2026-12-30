@@ -123,7 +123,6 @@ import org.koitharu.kotatsu.favourites.groups.tracking.LibraryGroupTracking
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.model.MangaSource
 import org.koitharu.kotatsu.parsers.model.MangaTag
-import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblerService
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingInfo
 import org.koitharu.kotatsu.scrobbling.common.domain.model.ScrobblingStatus
 
@@ -172,7 +171,7 @@ fun LibraryGroupDetailsScreen(
 	onAddMembers: () -> Unit,
 	onContinueChapter: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 	onManagePlacement: () -> Unit,
-	onOpenTracking: (ScrobblerService?) -> Unit,
+	onOpenTracking: (Int) -> Unit,
 	onManageTracking: () -> Unit,
 	onSyncTracking: () -> Unit,
 	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
@@ -268,7 +267,7 @@ private fun GroupExpressiveContent(
 	onAddMembers: () -> Unit,
 	onContinueChapter: (LibraryGroupDetailsMemberUi, MangaChapter) -> Unit,
 	onManagePlacement: () -> Unit,
-	onOpenTracking: (ScrobblerService?) -> Unit,
+	onOpenTracking: (Int) -> Unit,
 	onManageTracking: () -> Unit,
 	onSyncTracking: () -> Unit,
 	onMarkChaptersRead: (List<Pair<Long, Long>>, Boolean) -> Unit,
@@ -498,22 +497,26 @@ private fun GroupExpressiveContent(
 			)
 		}
 	}
-	val heroScrobblings = remember(state.tracking, smartCoverUrl, group.id) {
-		state.tracking.map { item ->
-			ScrobblingInfo(
-				scrobbler = item.service,
-				mangaId = group.id,
-				targetId = item.targetId,
-				status = parseScrobblingStatus(item.status),
-				chapter = item.progress,
-				totalChapters = 0,
-				comment = item.comment,
-				rating = item.rating,
-				title = item.targetTitle,
-				coverUrl = smartCoverUrl.orEmpty(),
-				description = null,
-				externalUrl = item.targetUrl.orEmpty(),
-			)
+	val heroScrobblings = remember(state.scrobblings, state.tracking, smartCoverUrl, group.id) {
+		if (state.scrobblings.isNotEmpty()) {
+			state.scrobblings
+		} else {
+			state.tracking.map { item ->
+				ScrobblingInfo(
+					scrobbler = item.service,
+					mangaId = group.id,
+					targetId = item.targetId,
+					status = parseScrobblingStatus(item.status),
+					chapter = item.progress,
+					totalChapters = 0,
+					comment = item.comment,
+					rating = item.rating,
+					title = item.targetTitle,
+					coverUrl = smartCoverUrl.orEmpty(),
+					description = null,
+					externalUrl = item.targetUrl.orEmpty(),
+				)
+			}
 		}
 	}
 
@@ -589,8 +592,8 @@ private fun GroupExpressiveContent(
 			onFavoriteLongClick = {},
 			onAuthorClick = onAuthorClick,
 			onTagClick = { _: MangaTag -> },
-			onScrobblingMore = { onOpenTracking(null) },
-			onScrobblingCardClick = { index -> onOpenTracking(state.tracking.getOrNull(index)?.service) },
+			onScrobblingMore = { onOpenTracking(0) },
+			onScrobblingCardClick = { index -> onOpenTracking(index) },
 			onRelatedMore = {},
 			onRelatedClick = {},
 			onRelatedMangaClick = {},
@@ -1109,7 +1112,7 @@ private fun GroupExpressiveContent(
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.library_group_tracking)) },
 								leadingIcon = { Icon(painterResource(R.drawable.ic_sync), null, Modifier.size(20.dp)) },
-								onClick = { topMenuExpanded = false; onOpenTracking(state.tracking.firstOrNull()?.service) },
+								onClick = { topMenuExpanded = false; onOpenTracking(0) },
 							)
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.library_group_placement)) },
