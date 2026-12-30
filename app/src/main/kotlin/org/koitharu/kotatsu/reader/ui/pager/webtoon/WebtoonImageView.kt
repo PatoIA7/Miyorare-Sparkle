@@ -113,11 +113,9 @@ class WebtoonImageView @JvmOverloads constructor(
 
 	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
 		super.onSizeChanged(w, h, oldw, oldh)
-		if (w > 0 && h > 0 && (oldw <= 0 || oldh <= 0 || w != oldw) && isReady) {
+		if (w > 0 && h > 0 && (oldw <= 0 || oldh <= 0 || w != oldw || h != oldh) && isReady) {
 			adjustScale()
-			if (scrollPos > 0) {
-				scrollTo(scrollPos)
-			}
+			scrollTo(scrollPos)
 		}
 	}
 
@@ -154,6 +152,9 @@ class WebtoonImageView @JvmOverloads constructor(
 		minScale = width / sWidth.toFloat()
 		maxScale = minScale
 		minimumScaleType = SCALE_TYPE_CUSTOM
+		if (height > 0) {
+			scrollTo(scrollPos)
+		}
 		requestLayout()
 	}
 
