@@ -59,13 +59,23 @@ class AppUpdateRepository @Inject constructor(
 			val asset = json.optJSONArray("assets")?.find { jo ->
 				jo.optString("content_type") == CONTENT_TYPE_APK
 			} ?: return@mapJSONNotNull null
+			val tagName = json.optString("tag_name").trim().removePrefix("v")
+			val rawName = json.optString("name").trim()
+			val versionName = tagName.ifEmpty {
+				val vIndex = rawName.indexOf('v')
+				if (vIndex >= 0 && vIndex + 1 < rawName.length && rawName[vIndex + 1].isDigit()) {
+					rawName.substring(vIndex + 1)
+				} else {
+					rawName.dropWhile { !it.isDigit() }.ifEmpty { rawName.removePrefix("v") }
+				}
+			}
 			AppVersion(
 				id = json.getLong("id"),
 				url = json.getString("html_url"),
-				name = json.getString("name").removePrefix("v"),
+				name = versionName,
 				apkSize = asset.getLong("size"),
 				apkUrl = asset.getString("browser_download_url"),
-				description = json.getString("body"),
+				description = json.optString("body"),
 			)
 		}
 	}

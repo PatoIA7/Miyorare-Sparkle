@@ -1,0 +1,34 @@
+changelog:
+  exclude:
+    labels:
+      - ignore-for-release
+      - duplicate
+      - invalid
+  categories:
+    - title: "✨ Nuevas funciones"
+      labels:
+        - feature
+        - enhancement
+        - feat
+    - title: "🐛 Correcciones"
+      labels:
+        - bug
+        - fix
+        - bugfix
+    - title: "🎨 Interfaz y diseño"
+      labels:
+        - ui
+        - design
+        - style
+        - ux
+    - title: "⚡ Mejoras y optimización"
+      labels:
+        - perf
+        - performance
+        - refactor
+        - chore
+        - i18n
+        - ci
+    - title: "📦 Otros cambios"
+      labels:
+        - "*"

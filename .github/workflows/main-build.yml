@@ -225,7 +225,18 @@ jobs:
         TAG="v${VERSION_NAME}"
         NOTES_FILE="release_notes.md"
 
+        GENERATED_NOTES=""
+        if ! GENERATED_NOTES="$(gh api "repos/${GITHUB_REPOSITORY}/releases/generate-notes" \
+          -f tag_name="$TAG" \
+          -f target_commitish="$GITHUB_SHA" \
+          --jq '.body' 2>/dev/null)"; then
+          GENERATED_NOTES=""
+        fi
+
         {
+          if [ -n "$GENERATED_NOTES" ]; then
+            printf '%s\n\n---\n\n' "$GENERATED_NOTES"
+          fi
           echo "## Miyorare Sparkle ${TAG} (arm64-v8a Release)"
           echo
           echo "- **Package:** \`com.patola7.miyoraresparkle\`"
@@ -241,10 +252,10 @@ jobs:
 
         if gh release view "$TAG" >/dev/null 2>&1; then
           gh release upload "$TAG" release/*.apk --clobber
-          gh release edit "$TAG" --notes-file "$NOTES_FILE"
+          gh release edit "$TAG" --title "$TAG" --notes-file "$NOTES_FILE"
         else
           gh release create "$TAG" release/*.apk \
-            --title "Miyorare Sparkle ${TAG}" \
+            --title "$TAG" \
             --target "$GITHUB_SHA" \
             --notes-file "$NOTES_FILE"
         fi
