@@ -1555,6 +1555,7 @@ internal fun InlineChapterHeader(
 	onSearchNotes: () -> Unit = {},
 	isReorderMode: Boolean = false,
 	onToggleReorder: (() -> Unit)? = null,
+	showManageAction: Boolean = onToggleReorder == null,
 ) {
 	val palette = LocalMiyorareVisualPalette.current
 	var moreExpanded by remember { mutableStateOf(false) }
@@ -1592,45 +1593,51 @@ internal fun InlineChapterHeader(
 				)
 			}
 			ChapterHeaderTitle(title, prediction, Modifier.weight(1f), estimatedTimeText, onPredictionClick)
-			if (onToggleReorder != null) {
-				val scheme = MaterialTheme.colorScheme
-				val isDarkSurface = manageSurface?.dark ?: (scheme.background.luminance() < 0.5f)
-				val accentReadable = if (isDarkSurface) accent.luminance() >= 0.25f else accent.luminance() <= 0.72f
-				val actionShape = RoundedCornerShape(8.dp)
-				val actionModifier = if (isReorderMode) {
-					val pillColor = if (accentReadable) accent.copy(alpha = 0.22f) else scheme.onSurface.copy(alpha = 0.16f)
-					val pillBorder = if (accentReadable) accent.copy(alpha = 0.55f) else scheme.onSurface.copy(alpha = 0.28f)
-					Modifier
-						.clip(actionShape)
-						.background(pillColor)
-						.border(BorderStroke(0.75.dp, pillBorder), actionShape)
-				} else {
-					manageBackground
+			Row(
+				verticalAlignment = Alignment.CenterVertically,
+				horizontalArrangement = Arrangement.spacedBy(12.dp),
+			) {
+				if (onToggleReorder != null) {
+					val scheme = MaterialTheme.colorScheme
+					val isDarkSurface = manageSurface?.dark ?: (scheme.background.luminance() < 0.5f)
+					val accentReadable = if (isDarkSurface) accent.luminance() >= 0.25f else accent.luminance() <= 0.72f
+					val actionShape = RoundedCornerShape(8.dp)
+					val actionModifier = if (isReorderMode) {
+						val pillColor = if (accentReadable) accent.copy(alpha = 0.22f) else scheme.onSurface.copy(alpha = 0.16f)
+						val pillBorder = if (accentReadable) accent.copy(alpha = 0.55f) else scheme.onSurface.copy(alpha = 0.28f)
+						Modifier
+							.clip(actionShape)
+							.background(pillColor)
+							.border(BorderStroke(0.75.dp, pillBorder), actionShape)
+					} else {
+						manageBackground
+					}
+					val actionTextColor = if (isReorderMode && accentReadable) {
+						if (isDarkSurface) lerp(accent, Color.White, 0.22f) else lerp(accent, Color.Black, 0.15f)
+					} else {
+						scheme.onSurface
+					}
+					Text(
+						text = stringResource(if (isReorderMode) R.string.done else R.string.edit),
+						color = actionTextColor,
+						fontWeight = FontWeight.SemiBold,
+						maxLines = 1,
+						modifier = actionModifier
+							.clickable(onClick = onToggleReorder)
+							.padding(horizontal = if (isReorderMode) 10.dp else 4.dp, vertical = 4.dp),
+					)
 				}
-				val actionTextColor = if (isReorderMode && accentReadable) {
-					if (isDarkSurface) lerp(accent, Color.White, 0.22f) else lerp(accent, Color.Black, 0.15f)
-				} else {
-					scheme.onSurface
+				if (showManageAction) {
+					Text(
+						text = stringResource(R.string.manage),
+						color = MaterialTheme.colorScheme.onSurface,
+						fontWeight = FontWeight.SemiBold,
+						maxLines = 1,
+						modifier = manageBackground
+							.clickable(onClick = onManage)
+							.padding(horizontal = 4.dp, vertical = 4.dp),
+					)
 				}
-				Text(
-					text = stringResource(if (isReorderMode) R.string.done else R.string.edit),
-					color = actionTextColor,
-					fontWeight = FontWeight.SemiBold,
-					maxLines = 1,
-					modifier = actionModifier
-						.clickable(onClick = onToggleReorder)
-						.padding(horizontal = 10.dp, vertical = 4.dp),
-				)
-			} else {
-				Text(
-					text = stringResource(R.string.manage),
-					color = MaterialTheme.colorScheme.onSurface,
-					fontWeight = FontWeight.SemiBold,
-					maxLines = 1,
-					modifier = manageBackground
-						.clickable(onClick = onManage)
-						.padding(horizontal = 4.dp, vertical = 4.dp),
-				)
 			}
 		}
 		if (!expanded) return@Column

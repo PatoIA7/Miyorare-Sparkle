@@ -105,6 +105,7 @@ abstract class ChaptersPagesViewModel(
 	protected val chapterProgressRepository: ChapterProgressRepository,
     private val localContentReader: LocalContentReader,
 	private val chapterListOptionsStore: ChapterListOptionsStore? = null,
+	protected val chapterOverridesStore: MangaChapterOverridesStore? = null,
 ) : BaseViewModel() {
 
 	val mangaDetails = MutableStateFlow<MangaDetails?>(null)
@@ -390,6 +391,28 @@ abstract class ChaptersPagesViewModel(
 		}.combine(chapterProgressRepository.resetRevisions) { progress, _ -> progress }
 		.withErrorHandling()
 
+	val chapterOverrides: StateFlow<MangaChapterOverrides> = combine(
+		mangaDetails.map { it?.id }.distinctUntilChanged(),
+		chapterOverridesStore?.overridesVersion ?: flowOf(0L),
+	) { id, _ ->
+		if (id != null) chapterOverridesStore?.get(id) ?: MangaChapterOverrides() else MangaChapterOverrides()
+	}.stateIn(viewModelScope + Dispatchers.Default, SharingStarted.Eagerly, MangaChapterOverrides())
+
+	fun excludeChapter(chapterId: Long) {
+		val mangaId = mangaDetails.value?.id ?: return
+		chapterOverridesStore?.excludeChapter(mangaId, chapterId)
+	}
+
+	fun restoreExcludedChapters() {
+		val mangaId = mangaDetails.value?.id ?: return
+		chapterOverridesStore?.restoreExcludedChapters(mangaId)
+	}
+
+	fun saveChapterOrder(orderedChapterIds: List<Long>) {
+		val mangaId = mangaDetails.value?.id ?: return
+		chapterOverridesStore?.saveChapterOrder(mangaId, orderedChapterIds)
+	}
+
 	internal val chapterPresentation = combine(
 		combine(
 			combine(chapterMappingDetails, chapterReadOverrides, chapterSavedProgress) { manga, overrides, progress ->
@@ -424,10 +447,38 @@ abstract class ChaptersPagesViewModel(
 		chapterListOptions,
 		chaptersQuery.combine(chapterNotesQuery) { chapterQuery, notesQuery -> chapterQuery to notesQuery },
 		activeChapterDownloads,
-		chapterPersonalMetadata,
-	) { mapped, options, query, activeDownloads, personalMetadata ->
+		chapterPersonalMetadata.combine(chapterOverrides) { meta, overrides -> meta to overrides },
+	) { mapped, options, query, activeDownloads, personalAndOverrides ->
 		val (list, hasReadingPosition) = mapped
-		val collection = list.map { item ->
+		val (personalMetadata, overrides) = personalAndOverrides
+		val overriddenList = if (overrides.isEmpty) {
+			list
+		} else {
+			val visible = if (overrides.excludedChapterIds.isEmpty()) {
+				list
+			} else {
+				list.filterNot { it.chapter.id in overrides.excludedChapterIds }
+			}
+			if (overrides.orderedChapterIds.isEmpty() || visible.size <= 1) {
+				visible
+			} else {
+				val byId = LinkedHashMap<Long, ChapterListItem>(visible.size)
+				for (item in visible) {
+					byId.putIfAbsent(item.chapter.id, item)
+				}
+				val ordered = ArrayList<ChapterListItem>(visible.size)
+				val seen = HashSet<Long>(visible.size)
+				for (id in overrides.orderedChapterIds) {
+					val item = byId[id] ?: continue
+					if (seen.add(id)) ordered += item
+				}
+				for (item in visible) {
+					if (seen.add(item.chapter.id)) ordered += item
+				}
+				ordered
+			}
+		}
+		val collection = overriddenList.map { item ->
 			val metadata = personalMetadata[item.personalKey] ?: ChapterPersonalMetadata()
 			if (item.personalMetadata == metadata) item else item.copy(personalMetadata = metadata)
 		}

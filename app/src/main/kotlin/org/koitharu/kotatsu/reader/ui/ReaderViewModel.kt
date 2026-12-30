@@ -146,6 +146,7 @@ class ReaderViewModel @Inject constructor(
     mangaRepositoryFactory: MangaRepository.Factory,
     chapterPersonalRepository: ChapterPersonalRepository,
     chapterProgressRepository: ChapterProgressRepository,
+    chapterOverridesStore: MangaChapterOverridesStore,
     localContentReader: LocalContentReader,
     appLogger: AppLogger,
     private val database: MangaDatabase,
@@ -165,6 +166,7 @@ class ReaderViewModel @Inject constructor(
     mangaRepositoryFactory = mangaRepositoryFactory,
     chapterPersonalRepository = chapterPersonalRepository,
     chapterProgressRepository = chapterProgressRepository,
+    chapterOverridesStore = chapterOverridesStore,
     localContentReader = localContentReader,
 ) {
     override fun onCleared() {
@@ -1042,7 +1044,15 @@ class ReaderViewModel @Inject constructor(
                                 return@collect
                             }
                         }
-                        mangaDetails.value = details.filterChapters(selectedBranch.value)
+                        val readerOverrides = if (!chaptersLoader.isLibraryGroupMode) {
+                            chapterOverridesStore?.get(details.id)
+                        } else null
+                        val branchFiltered = details.filterChapters(selectedBranch.value)
+                        mangaDetails.value = if (readerOverrides != null) {
+                            branchFiltered.withChapterOverrides(readerOverrides)
+                        } else {
+                            branchFiltered
+                        }
 
                         // Reader content is the critical path. Publish it before persistence or an
                         // incognito decision can wait on history/scrobbler work.
@@ -1058,7 +1068,15 @@ class ReaderViewModel @Inject constructor(
             if (readingState.value == null) {
                 val loadedManga = loadedDetails // for smart cast
                 if (loadedManga != null) {
-                    mangaDetails.value = loadedManga.filterChapters(selectedBranch.value)
+                    val readerOverrides = if (!chaptersLoader.isLibraryGroupMode) {
+                        chapterOverridesStore?.get(loadedManga.id)
+                    } else null
+                    val branchFiltered = loadedManga.filterChapters(selectedBranch.value)
+                    mangaDetails.value = if (readerOverrides != null) {
+                        branchFiltered.withChapterOverrides(readerOverrides)
+                    } else {
+                        branchFiltered
+                    }
                 }
                 val loadingError = when {
                     exception != null -> exception

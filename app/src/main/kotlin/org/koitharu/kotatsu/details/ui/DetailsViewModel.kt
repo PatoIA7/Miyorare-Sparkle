@@ -114,6 +114,7 @@ import javax.inject.Inject
 import java.time.ZoneId
 import org.koitharu.kotatsu.details.data.ChapterPersonalRepository
 import org.koitharu.kotatsu.details.data.ChapterProgressRepository
+import org.koitharu.kotatsu.details.data.MangaChapterOverridesStore
 import org.koitharu.kotatsu.details.ui.model.ChapterRange
 
 /** Genre recommendation lane state: loading and failure are distinct from a genuinely empty result. */
@@ -163,6 +164,7 @@ class DetailsViewModel @Inject constructor(
 	chapterListOptionsStore: ChapterListOptionsStore,
 	chapterPersonalRepository: ChapterPersonalRepository,
 	chapterProgressRepository: ChapterProgressRepository,
+	chapterOverridesStore: MangaChapterOverridesStore,
     localContentReader: LocalContentReader,
 ) : ChaptersPagesViewModel(
 	settings = settings,
@@ -181,6 +183,7 @@ class DetailsViewModel @Inject constructor(
 	chapterListOptionsStore = chapterListOptionsStore,
 	chapterPersonalRepository = chapterPersonalRepository,
 	chapterProgressRepository = chapterProgressRepository,
+	chapterOverridesStore = chapterOverridesStore,
     localContentReader = localContentReader,
 ) {
 

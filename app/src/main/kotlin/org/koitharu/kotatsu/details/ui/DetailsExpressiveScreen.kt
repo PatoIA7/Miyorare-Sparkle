@@ -15,17 +15,20 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.zIndex
 import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.core.model.isNovelContent
 import org.koitharu.kotatsu.local.data.isEpub
@@ -65,6 +68,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -83,6 +88,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -235,6 +241,7 @@ internal fun DetailsExpressiveScreen(
 	topInset: Dp,
 	bottomContentPadding: Dp,
 	chaptersEmptyReason: EmptyMangaReason? = null,
+	excludedChapterCount: Int = 0,
 	onScroll: (Int) -> Unit,
 	coverForChapter: suspend (MangaChapter) -> ByteArray? = { null },
 	galleryMemoryKey: suspend (MangaChapter) -> String? = { null },
@@ -249,6 +256,11 @@ internal fun DetailsExpressiveScreen(
 	val galleryAvailable = managed && indexedLocalBook?.contentType == org.koitharu.kotatsu.local.library.LocalContentType.MANGA
 	var gallerySelected by rememberSaveable(manga?.id) { mutableStateOf(false) }
 	var chaptersExpanded by rememberSaveable(manga?.id) { mutableStateOf(true) }
+	var isReorderMode by remember(manga?.id) { mutableStateOf(false) }
+	var draggingKey by remember(manga?.id) { mutableStateOf<String?>(null) }
+	var draggingOffsetY by remember(manga?.id) { mutableFloatStateOf(0f) }
+	val density = LocalDensity.current
+	val estimatedRowHeightPx = remember(density) { with(density) { 64.dp.toPx() } }
 	var heroExpanded by rememberSaveable(manga?.id) { mutableStateOf(false) }
 	var titleOverflow by remember(manga?.id) { mutableStateOf(false) }
 	var creatorOverflow by remember(manga?.id) { mutableStateOf(false) }
@@ -264,12 +276,19 @@ internal fun DetailsExpressiveScreen(
 			highlightedChapterKey = null
 		}
 	}
-	BackHandler(enabled = chapterNotesQuery != null && selectedChapterIds.isEmpty(), onBack = actions.onChapterNotesSearchExit)
-	BackHandler(enabled = selectedChapterIds.isNotEmpty()) { selectedChapterIds = emptySet() }
+	BackHandler(enabled = isReorderMode) {
+		isReorderMode = false
+		draggingKey = null
+		draggingOffsetY = 0f
+	}
+	BackHandler(enabled = !isReorderMode && chapterNotesQuery != null && selectedChapterIds.isEmpty(), onBack = actions.onChapterNotesSearchExit)
+	BackHandler(enabled = !isReorderMode && selectedChapterIds.isNotEmpty()) { selectedChapterIds = emptySet() }
 	val onChapterTap: (ChapterListItem) -> Unit = { chapter ->
-		val id = chapter.chapter.id
-		if (selectedChapterIds.isEmpty()) actions.onChapterClick(chapter)
-		else selectedChapterIds = if (id in selectedChapterIds) selectedChapterIds - id else selectedChapterIds + id
+		if (!isReorderMode) {
+			val id = chapter.chapter.id
+			if (selectedChapterIds.isEmpty()) actions.onChapterClick(chapter)
+			else selectedChapterIds = if (id in selectedChapterIds) selectedChapterIds - id else selectedChapterIds + id
+		}
 	}
 	var showRelatedSuggestions by rememberBooleanPref(
 		AppSettings.KEY_RELATED_MANGA,
@@ -355,6 +374,9 @@ internal fun DetailsExpressiveScreen(
 		}
 
 		val currentPresentation = chapterPresentation()
+		val reorderDraft = remember(currentPresentation.chapters, isReorderMode) {
+			mutableStateListOf<ChapterListItem>().apply { addAll(currentPresentation.chapters) }
+		}
 		LaunchedEffect(pendingScrollChapterId, chaptersExpanded, currentPresentation, manga, details) {
 			val targetChapterId = pendingScrollChapterId ?: return@LaunchedEffect
 			if (manga == null || details == null) return@LaunchedEffect
@@ -651,18 +673,26 @@ internal fun DetailsExpressiveScreen(
 						}
 					}
 
-					if (details.isLoaded || historyInfo.totalChapters > 0 || chapters.isNotEmpty()) {
+					if (details.isLoaded || historyInfo.totalChapters > 0 || chapters.isNotEmpty() || excludedChapterCount > 0) {
 						item(contentType = "chapters-header") {
 							val estimatedTimeText = historyInfo.estimatedTime?.formatShort(LocalContext.current.resources)
 							InlineChapterHeader(
-								visibleCount = chapters.size,
-								totalCount = historyInfo.totalChapters.coerceAtLeast(chapters.size),
-								isFilterActive = isChapterFilterActive || !chapterNotesQuery.isNullOrBlank(),
+								visibleCount = if (isReorderMode) reorderDraft.size else chapters.size,
+								totalCount = if (isReorderMode) reorderDraft.size else historyInfo.totalChapters.coerceAtLeast(chapters.size),
+								isFilterActive = !isReorderMode && (isChapterFilterActive || !chapterNotesQuery.isNullOrBlank()),
 								accent = accentColor,
 								onFilter = { actions.onChapterOptionsClick(ChapterOptionsTab.FILTER) },
 								onSort = { actions.onChapterOptionsClick(ChapterOptionsTab.SORT) },
 								onDisplay = { actions.onChapterOptionsClick(ChapterOptionsTab.DISPLAY) },
-								onManage = actions.onChaptersClick,
+								onManage = {
+									if (isReorderMode) {
+										actions.onSaveChapterOrder(reorderDraft.map { it.chapter.id })
+										isReorderMode = false
+										draggingKey = null
+										draggingOffsetY = 0f
+									}
+									actions.onChaptersClick()
+								},
 								onSetDefault = actions.onChapterOptionsSetDefaultClick,
 								onReset = actions.onChapterOptionsResetClick,
 								expanded = chaptersExpanded,
@@ -671,12 +701,156 @@ internal fun DetailsExpressiveScreen(
 								estimatedTimeText = estimatedTimeText,
 								onPredictionClick = actions.onReleasePredictionClick,
 								onSearchNotes = actions.onChapterNotesSearchClick,
+								isReorderMode = isReorderMode,
+								onToggleReorder = {
+									if (isReorderMode) {
+										actions.onSaveChapterOrder(reorderDraft.map { it.chapter.id })
+										draggingKey = null
+										draggingOffsetY = 0f
+									} else {
+										selectedChapterIds = emptySet()
+									}
+									isReorderMode = !isReorderMode
+								},
+								showManageAction = true,
 							)
-							if (chaptersExpanded && chapterNotesQuery != null) {
+							if (chaptersExpanded && !isReorderMode && chapterNotesQuery != null) {
 								ChapterNoteSearch(chapterNotesQuery, actions.onChapterNotesQueryChange, actions.onChapterNotesSearchExit)
 							}
 						}
-						if (chaptersExpanded && chapterRanges.isNotEmpty()) {
+						if (chaptersExpanded && isReorderMode && excludedChapterCount > 0) {
+							item(key = "restore-excluded-chapters", contentType = "chapters-restore") {
+								val isAccentReadable = if (lightMode) accentColor.luminance() <= 0.72f else accentColor.luminance() >= 0.25f
+								val editActionColor = if (isAccentReadable) {
+									if (lightMode) lerp(accentColor, Color.Black, 0.12f) else lerp(accentColor, Color.White, 0.22f)
+								} else {
+									scheme.onSurface
+								}
+								Row(
+									modifier = Modifier
+										.fillMaxWidth()
+										.padding(horizontal = SCREEN_PADDING, vertical = 2.dp),
+									horizontalArrangement = Arrangement.Start,
+								) {
+									TextButton(
+										onClick = actions.onRestoreExcludedChapters,
+										contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+									) {
+										Icon(
+											painter = painterResource(R.drawable.ic_refresh),
+											contentDescription = null,
+											tint = editActionColor,
+											modifier = Modifier.size(16.dp),
+										)
+										Spacer(Modifier.width(6.dp))
+										Text(
+											text = stringResource(
+												R.string.library_group_restore_removed_chapters,
+												excludedChapterCount,
+											),
+											style = MaterialTheme.typography.labelLarge,
+											color = editActionColor,
+										)
+									}
+								}
+							}
+						}
+						if (chaptersExpanded && isReorderMode) items(
+							items = reorderDraft.toList(),
+							key = { it.detailsLazyListKey() },
+							contentType = { "chapter" },
+						) { chapter ->
+							val chapterKey = chapter.detailsLazyListKey()
+							val isDraggingThis = draggingKey == chapterKey
+							Box(
+								modifier = Modifier
+									.fillMaxWidth()
+									.zIndex(if (isDraggingThis) 10f else 0f)
+									.graphicsLayer {
+										if (isDraggingThis) {
+											translationY = draggingOffsetY
+											scaleX = 1.02f
+											scaleY = 1.02f
+										}
+									},
+							) {
+								InlineChapterCard(
+									item = chapter,
+									hasExhentaiPresence = chapter.chapter.id == exhentaiPresentChapterId,
+									visualEffectLevel = visualEffectLevel,
+									accent = accentColor,
+									onClick = {},
+									onLongClick = {},
+									onDownloadClick = { actions.onChapterDownloadClick(chapter) },
+									onManageClick = actions.onChaptersClick,
+									onPersonalClick = { actions.onChapterPersonalClick(chapter) },
+									onNoteClick = { noteChapter = chapter },
+									hazeState = pilotHazeState,
+									trailingDragHandle = {
+										Row(
+											verticalAlignment = Alignment.CenterVertically,
+											horizontalArrangement = Arrangement.spacedBy(10.dp),
+										) {
+											IconButton(
+												onClick = { actions.onExcludeChapter(chapter.chapter.id) },
+												modifier = Modifier.size(36.dp),
+											) {
+												Icon(
+													painter = painterResource(R.drawable.ic_delete),
+													contentDescription = stringResource(R.string.details_hide_chapter_action),
+													tint = scheme.error,
+													modifier = Modifier.size(18.dp),
+												)
+											}
+											Box(
+												modifier = Modifier
+													.size(40.dp)
+													.pointerInput(chapterKey) {
+														detectDragGestures(
+															onDragStart = {
+																draggingKey = chapterKey
+																draggingOffsetY = 0f
+															},
+															onDragEnd = {
+																draggingKey = null
+																draggingOffsetY = 0f
+															},
+															onDragCancel = {
+																draggingKey = null
+																draggingOffsetY = 0f
+															},
+															onDrag = { change, dragAmount ->
+																change.consume()
+																draggingOffsetY += dragAmount.y
+																val currentIdx = reorderDraft.indexOfFirst { it.detailsLazyListKey() == chapterKey }
+																if (currentIdx >= 0) {
+																	val deltaPositions = (draggingOffsetY / estimatedRowHeightPx).toInt()
+																	if (deltaPositions != 0) {
+																		val targetIdx = (currentIdx + deltaPositions).coerceIn(0, reorderDraft.lastIndex)
+																		if (targetIdx != currentIdx) {
+																			val item = reorderDraft.removeAt(currentIdx)
+																			reorderDraft.add(targetIdx, item)
+																			draggingOffsetY -= (targetIdx - currentIdx) * estimatedRowHeightPx
+																		}
+																	}
+																}
+															},
+														)
+													},
+												contentAlignment = Alignment.Center,
+											) {
+												Icon(
+													painter = painterResource(R.drawable.ic_reorder_handle),
+													contentDescription = stringResource(R.string.library_group_drag_hint),
+													tint = scheme.onSurface.copy(alpha = 0.85f),
+													modifier = Modifier.size(22.dp),
+												)
+											}
+										}
+									},
+								)
+							}
+						} else if (chaptersExpanded && chapterRanges.isNotEmpty()) {
 					for (range in chapterRanges) {
 						item(key = "chapter-range:${range.key}", contentType = "chapter-range") {
 							InlineChapterRangeHeader(

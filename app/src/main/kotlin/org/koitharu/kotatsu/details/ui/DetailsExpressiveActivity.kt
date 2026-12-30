@@ -558,6 +558,9 @@ class DetailsExpressiveActivity :
 			onTrackerRecommendationClick = viewModel::openTrackerRecommendation,
 			onTrackerRecommendationProvider = viewModel::openTrackerRecommendationProvider,
 			onMangaUpdatesProgressRetry = viewModel::retryMangaUpdatesProgress,
+			onExcludeChapter = viewModel::excludeChapter,
+			onRestoreExcludedChapters = viewModel::restoreExcludedChapters,
+			onSaveChapterOrder = viewModel::saveChapterOrder,
 		)
 		viewBinding.composeView.setViewCompositionStrategy(
 			ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed,
@@ -572,6 +575,7 @@ class DetailsExpressiveActivity :
 				val exhentaiPresentChapter by viewModel.exhentaiPresentChapter.collectAsState()
 				val chapterReleaseOrigin by viewModel.chapterReleaseCalendarOrigin.collectAsState()
 				val chapterPresentation by viewModel.groupedChapterPresentation.collectAsState()
+				val chapterOverrides by viewModel.chapterOverrides.collectAsState()
 				val chapterNotesSummary by viewModel.chapterNotesSummary.collectAsState()
 				val chapterNotesQuery by viewModel.chapterNotesQuery.collectAsState()
 				val chapterOptions by viewModel.chapterListOptions.collectAsState()
@@ -682,6 +686,7 @@ class DetailsExpressiveActivity :
 						mangaUpdatesProgressFailed = privateContent == PrivateContentState.NORMAL && !history.isIncognitoMode && mangaUpdatesProgressFailed,
 						genreRecommendations = genreRecommendations,
 						chaptersEmptyReason = chaptersEmptyReason,
+						excludedChapterCount = chapterOverrides.excludedChapterIds.size,
 						expandedRelated = expandedRelated,
 						relatedDiscoveryEnabled = viewModel.isRelatedDiscoveryEnabled,
 						localSize = { localSize },

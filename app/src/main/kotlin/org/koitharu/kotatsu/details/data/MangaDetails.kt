@@ -138,6 +138,16 @@ data class MangaDetails(
         localManga = localManga?.run { copy(manga = manga.filterChapters(branch)) },
     )
 
+    fun withChapterOverrides(overrides: MangaChapterOverrides): MangaDetails {
+        if (overrides.isEmpty) return this
+        return copy(
+            manga = manga.copy(chapters = manga.chapters?.applyChapterOverrides(overrides)),
+            localManga = localManga?.let { local ->
+                local.copy(manga = local.manga.copy(chapters = local.manga.chapters?.applyChapterOverrides(overrides)))
+            },
+        )
+    }
+
     private fun mergeChapters(): List<MangaChapter> {
         val chapters = manga.chapters
         val localChapters = local?.manga?.chapters.orEmpty()

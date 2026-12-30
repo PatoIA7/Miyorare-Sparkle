@@ -1705,6 +1705,7 @@
     <string name="library_group_remove_chapter_action">Remove chapter from group</string>
     <string name="library_group_restore_removed_chapters">Restore removed chapters (%1$d)</string>
     <string name="library_group_edit_subtitle_action">Edit chapter subtitle</string>
+    <string name="details_hide_chapter_action">Hide chapter</string>
     <string name="library_group_edit_subtitle_title">Edit subtitle</string>
     <string name="library_group_subtitle_hint">Subtitle</string>
     <string name="library_group_subtitle_scope_chapter">This chapter only</string>
