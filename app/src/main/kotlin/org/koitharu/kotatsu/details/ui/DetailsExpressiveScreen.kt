@@ -190,6 +190,9 @@ class DetailsExpressiveActions(
 	val onReleasePredictionClick: () -> Unit = {},
 	val onGenreRecommendationsRetry: () -> Unit = {},
 	val onReadUnavailableClick: (isChapterMissing: Boolean) -> Unit = {},
+	val onExcludeChapter: (Long) -> Unit = {},
+	val onRestoreExcludedChapters: () -> Unit = {},
+	val onSaveChapterOrder: (List<Long>) -> Unit = {},
 )
 
 /** Complements the current selection within the same chapter scope as Select All. */

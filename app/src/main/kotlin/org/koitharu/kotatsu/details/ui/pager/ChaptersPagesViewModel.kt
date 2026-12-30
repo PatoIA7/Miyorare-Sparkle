@@ -88,6 +88,8 @@ import tachiyomi.core.common.util.lang.compareToWithCollator
 import org.koitharu.kotatsu.details.data.ChapterPersonalMetadata
 import org.koitharu.kotatsu.details.data.ChapterPersonalRepository
 import org.koitharu.kotatsu.details.data.ChapterProgressRepository
+import org.koitharu.kotatsu.details.data.MangaChapterOverrides
+import org.koitharu.kotatsu.details.data.MangaChapterOverridesStore
 
 abstract class ChaptersPagesViewModel(
 	@JvmField protected val settings: AppSettings,
