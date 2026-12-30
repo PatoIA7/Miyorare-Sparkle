@@ -518,19 +518,27 @@ class AppRouter private constructor(
         }.showDistinct()
     }
 
-    fun showFavoriteDialog(manga: Manga, accentColor: Int? = null) = showFavoriteDialog(setOf(manga), accentColor)
+    fun showFavoriteDialog(
+        manga: Manga,
+        accentColor: Int? = null,
+        applyDetailsSurfaceStyle: Boolean = false,
+    ) = showFavoriteDialog(setOf(manga), accentColor, applyDetailsSurfaceStyle)
 
     /**
      * Entry point for favouriting anything: screens the manga for library duplicates first, then hands
      * whatever is left over to [showFavoriteCategoriesDialog]. The sheet stays invisible and gets out
      * of the way immediately when nothing clashes, which is the usual case.
      */
-    fun showFavoriteDialog(manga: Collection<Manga>, accentColor: Int? = null) {
+    fun showFavoriteDialog(
+        manga: Collection<Manga>,
+        accentColor: Int? = null,
+        applyDetailsSurfaceStyle: Boolean = false,
+    ) {
         if (manga.isEmpty()) {
             return
         }
         val favouriteSpace = resolveFavouriteSpace()
-        DuplicatesSheet().withArgs(2) {
+        DuplicatesSheet().withArgs(4) {
             putParcelableArrayList(
                 KEY_MANGA_LIST,
                 manga.mapTo(ArrayList(manga.size)) { ParcelableManga(it, withDescription = false) },
@@ -539,16 +547,23 @@ class AppRouter private constructor(
             if (accentColor != null) {
                 putInt(KEY_ACCENT_COLOR, accentColor)
             }
+            if (applyDetailsSurfaceStyle) {
+                putBoolean(FavoriteDialog.EXTRA_APPLY_DETAILS_SURFACE_STYLE, true)
+            }
         }.showDistinct()
     }
 
     /** The category picker itself, after duplicates have been dealt with. */
-    fun showFavoriteCategoriesDialog(manga: Collection<Manga>, accentColor: Int? = null) {
+    fun showFavoriteCategoriesDialog(
+        manga: Collection<Manga>,
+        accentColor: Int? = null,
+        applyDetailsSurfaceStyle: Boolean = false,
+    ) {
         if (manga.isEmpty()) {
             return
         }
         val favouriteSpace = resolveFavouriteSpace()
-        FavoriteDialog().withArgs(2) {
+        FavoriteDialog().withArgs(4) {
             putParcelableArrayList(
                 KEY_MANGA_LIST,
                 manga.mapTo(ArrayList(manga.size)) { ParcelableManga(it, withDescription = false) },
@@ -556,6 +571,9 @@ class AppRouter private constructor(
             putInt(EXTRA_FAVOURITE_SPACE, favouriteSpace.dbValue)
             if (accentColor != null) {
                 putInt(KEY_ACCENT_COLOR, accentColor)
+            }
+            if (applyDetailsSurfaceStyle) {
+                putBoolean(FavoriteDialog.EXTRA_APPLY_DETAILS_SURFACE_STYLE, true)
             }
         }.showDistinct()
     }

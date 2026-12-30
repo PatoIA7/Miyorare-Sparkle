@@ -167,11 +167,15 @@ class DuplicatesSheet : BaseAdaptiveSheet<SheetDuplicatesBinding>() {
 			arguments?.getInt(EXTRA_FAVOURITE_SPACE, FavouriteSpace.NORMAL.dbValue)
 				?: FavouriteSpace.NORMAL.dbValue,
 		)
+		val applyDetailsSurfaceStyle = arguments?.getBoolean(
+			FavoriteDialog.EXTRA_APPLY_DETAILS_SURFACE_STYLE,
+			false,
+		) == true
 		dismiss()
 		if (manga.isEmpty()) return
 
 		if (favouriteSpace == FavouriteSpace.NORMAL) {
-			router.showFavoriteCategoriesDialog(manga, accentColor)
+			router.showFavoriteCategoriesDialog(manga, accentColor, applyDetailsSurfaceStyle)
 			return
 		}
 
@@ -183,6 +187,9 @@ class DuplicatesSheet : BaseAdaptiveSheet<SheetDuplicatesBinding>() {
 				)
 				putInt(EXTRA_FAVOURITE_SPACE, FavouriteSpace.PRIVATE.dbValue)
 				if (accentColor != null) putInt(AppRouter.KEY_ACCENT_COLOR, accentColor)
+				if (applyDetailsSurfaceStyle) {
+					putBoolean(FavoriteDialog.EXTRA_APPLY_DETAILS_SURFACE_STYLE, true)
+				}
 			}
 		}.show(activity.supportFragmentManager, FavoriteDialog::class.java.name)
 	}

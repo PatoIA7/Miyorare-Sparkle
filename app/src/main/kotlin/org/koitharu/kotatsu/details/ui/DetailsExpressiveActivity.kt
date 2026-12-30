@@ -94,6 +94,7 @@ import org.koitharu.kotatsu.favourites.data.EXTRA_FAVOURITE_SPACE
 import org.koitharu.kotatsu.favourites.data.FavouriteSpace
 import org.koitharu.kotatsu.favourites.vault.PrivateFavouritesSession
 import org.koitharu.kotatsu.favourites.ui.categories.select.FavoriteDialog
+import org.koitharu.kotatsu.favourites.ui.duplicates.DuplicatesSheet
 import org.koitharu.kotatsu.main.ui.protect.ProtectActivity
 import org.koitharu.kotatsu.parsers.model.ContentRating
 import org.koitharu.kotatsu.parsers.model.Manga
@@ -469,13 +470,10 @@ class DetailsExpressiveActivity :
 			onSourceClick = { manga -> router.openList(manga.source, null, null) },
 			onLocalClick = { manga -> router.showLocalInfoDialog(manga) },
 			onFavoriteClick = { manga ->
-				FavoriteDialog().withArgs(2) {
-					putParcelableArrayList(
-						AppRouter.KEY_MANGA_LIST,
-						arrayListOf(ParcelableManga(manga, withDescription = false)),
-					)
-					putBoolean(FavoriteDialog.EXTRA_APPLY_DETAILS_SURFACE_STYLE, currentDetailsMaterial.value == null)
-				}.show(supportFragmentManager, FavoriteDialog::class.java.name)
+				router.showFavoriteDialog(
+					manga = manga,
+					applyDetailsSurfaceStyle = currentDetailsMaterial.value == null,
+				)
 			},
 			onFavoriteLongClick = ::openPrivateFavourite,
 			onAuthorClick = { author ->
@@ -799,7 +797,7 @@ class DetailsExpressiveActivity :
 	}
 
 	private fun showPrivateFavouriteDialog(manga: Manga) {
-		FavoriteDialog().withArgs(3) {
+		DuplicatesSheet().withArgs(3) {
 			putParcelableArrayList(
 				AppRouter.KEY_MANGA_LIST,
 				arrayListOf(ParcelableManga(manga, withDescription = false)),
