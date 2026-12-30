@@ -1109,7 +1109,7 @@ private fun GroupExpressiveContent(
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.library_group_tracking)) },
 								leadingIcon = { Icon(painterResource(R.drawable.ic_sync), null, Modifier.size(20.dp)) },
-								onClick = { topMenuExpanded = false; onOpenTracking(null) },
+								onClick = { topMenuExpanded = false; onOpenTracking(state.tracking.firstOrNull()?.service) },
 							)
 							DropdownMenuItem(
 								text = { Text(stringResource(R.string.library_group_placement)) },
