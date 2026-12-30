@@ -399,71 +399,73 @@ class PageLoader @Inject constructor(
 		progress: MutableStateFlow<Float>,
 		isPrefetch: Boolean,
 		skipCache: Boolean,
-	): Uri = semaphore.withPermit {
-		val diagnostic = if (!isPrefetch) diagnostics?.begin() else null
-		val pageUrl = getReaderPageUrl(page)
-		check(pageUrl.isNotBlank()) { "Cannot obtain full image url for $page" }
-		val uri = pageUrl.toUri()
-		val resultUri = (if (!skipCache && !uri.isZipUri() &&
-			!(page.source == LocalMangaSource && uri.scheme == ContentResolver.SCHEME_CONTENT)
-		) {
-			cache.get(pageUrl)?.let {
-				diagnostic?.route(PageRoute.CACHE)
-				it.toUri()
-			}
-		} else {
-			null
-		}) ?: when {
-			// Seekable On-device folder images are decoded from their original SAF descriptor.
-			uri.scheme == ContentResolver.SCHEME_CONTENT && page.source == LocalMangaSource -> {
-				diagnostic?.route(PageRoute.SAF)
-				uri
-			}
-
-            uri.scheme == SmartLocalArchivePageUri.SCHEME && page.source == LocalMangaSource ->
-                materializeSeekableArchivePage(uri, pageUrl, reuseCache = !skipCache)
-					.also { diagnostic?.route(PageRoute.SAF) }
-
-			uri.isZipUri() -> materializeCbzPage(
-				if (uri.scheme == URI_SCHEME_ZIP) uri else uri.buildUpon().scheme(URI_SCHEME_ZIP).build(),
-				pageUrl,
-				reuseCache = !skipCache,
-			).also { diagnostic?.route(PageRoute.CBZ) }
-
-			uri.isFileUri() -> {
-				val file = uri.toFile()
-				if (LocalPdfCache.isPdfPage(file)) {
-					runInterruptible(Dispatchers.IO) {
-						LocalPdfCache.materializePage(file).toUri()
-					}.also { diagnostic?.route(PageRoute.PDF) }
-				} else {
-					diagnostic?.route(PageRoute.FILE)
+	): Uri {
+		val resultUri = semaphore.withPermit {
+			val diagnostic = if (!isPrefetch) diagnostics?.begin() else null
+			val pageUrl = getReaderPageUrl(page)
+			check(pageUrl.isNotBlank()) { "Cannot obtain full image url for $page" }
+			val uri = pageUrl.toUri()
+			(if (!skipCache && !uri.isZipUri() &&
+				!(page.source == LocalMangaSource && uri.scheme == ContentResolver.SCHEME_CONTENT)
+			) {
+				cache.get(pageUrl)?.let {
+					diagnostic?.route(PageRoute.CACHE)
+					it.toUri()
+				}
+			} else {
+				null
+			}) ?: when {
+				// Seekable On-device folder images are decoded from their original SAF descriptor.
+				uri.scheme == ContentResolver.SCHEME_CONTENT && page.source == LocalMangaSource -> {
+					diagnostic?.route(PageRoute.SAF)
 					uri
 				}
-			}
 
-			else -> {
-				if (isPrefetch) {
-					downloadSlowdownDispatcher.delay(page.source)
+				uri.scheme == SmartLocalArchivePageUri.SCHEME && page.source == LocalMangaSource ->
+					materializeSeekableArchivePage(uri, pageUrl, reuseCache = !skipCache)
+						.also { diagnostic?.route(PageRoute.SAF) }
+
+				uri.isZipUri() -> materializeCbzPage(
+					if (uri.scheme == URI_SCHEME_ZIP) uri else uri.buildUpon().scheme(URI_SCHEME_ZIP).build(),
+					pageUrl,
+					reuseCache = !skipCache,
+				).also { diagnostic?.route(PageRoute.CBZ) }
+
+				uri.isFileUri() -> {
+					val file = uri.toFile()
+					if (LocalPdfCache.isPdfPage(file)) {
+						runInterruptible(Dispatchers.IO) {
+							LocalPdfCache.materializePage(file).toUri()
+						}.also { diagnostic?.route(PageRoute.PDF) }
+					} else {
+						diagnostic?.route(PageRoute.FILE)
+						uri
+					}
 				}
-				diagnostic?.route(PageRoute.NETWORK)
-				val repo = getRepository(page.source)
-				// Use extension's getImage() when available — handles decryption/unscrambling.
-				// Falls back to direct OkHttp fetch for non-Mihon sources (getImageStream returns null).
-				val response = repo.getImageStream(pageUrl, page)
-					?: run {
-						// Only ask for raw-request headers on the fallback path. A Mihon source's
-						// getImage() already calls imageRequest(); invoking it once more just to
-						// discard its request can regenerate signatures or other stateful headers.
-						val imageHeaders = repo.getImageRequestHeaders(pageUrl, page)
-						val request = createPageRequest(pageUrl, page.source, imageHeaders)
-						imageProxyInterceptor.interceptPageRequest(request, okHttp)
+
+				else -> {
+					if (isPrefetch) {
+						downloadSlowdownDispatcher.delay(page.source)
 					}
-				response.ensureSuccess().use { r ->
-					r.body.withProgress(progress).use {
-						cache.set(pageUrl, it.source(), it.contentType()?.toMimeType())
-					}
-				}.toUri()
+					diagnostic?.route(PageRoute.NETWORK)
+					val repo = getRepository(page.source)
+					// Use extension's getImage() when available — handles decryption/unscrambling.
+					// Falls back to direct OkHttp fetch for non-Mihon sources (getImageStream returns null).
+					val response = repo.getImageStream(pageUrl, page)
+						?: run {
+							// Only ask for raw-request headers on the fallback path. A Mihon source's
+							// getImage() already calls imageRequest(); invoking it once more just to
+							// discard its request can regenerate signatures or other stateful headers.
+							val imageHeaders = repo.getImageRequestHeaders(pageUrl, page)
+							val request = createPageRequest(pageUrl, page.source, imageHeaders)
+							imageProxyInterceptor.interceptPageRequest(request, okHttp)
+						}
+					response.ensureSuccess().use { r ->
+						r.body.withProgress(progress).use {
+							cache.set(pageUrl, it.source(), it.contentType()?.toMimeType())
+						}
+					}.toUri()
+				}
 			}
 		}
 		return if (resultUri.isFileUri()) {

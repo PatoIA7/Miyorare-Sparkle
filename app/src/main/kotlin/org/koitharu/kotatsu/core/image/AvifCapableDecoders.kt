@@ -79,12 +79,13 @@ fun transcodeAvifFileToWebpIfNeeded(
 						false
 					} else {
 						val format = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-							Bitmap.CompressFormat.WEBP_LOSSLESS
+							Bitmap.CompressFormat.WEBP_LOSSY
 						} else {
-							Bitmap.CompressFormat.PNG
+							@Suppress("DEPRECATION")
+							Bitmap.CompressFormat.WEBP
 						}
 						tmpFile.outputStream().buffered().use { out ->
-							bitmap.compress(format, 100, out)
+							bitmap.compress(format, 96, out)
 						}
 					}
 				} finally {
