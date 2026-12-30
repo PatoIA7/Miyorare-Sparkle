@@ -92,8 +92,33 @@ class WebtoonImageView @JvmOverloads constructor(
 			}
 		}
 		desiredWidth = desiredWidth.coerceAtLeast(suggestedMinimumWidth)
-		desiredHeight = desiredHeight.coerceAtLeast(suggestedMinimumHeight).coerceAtMost(parentHeight())
+		desiredHeight = desiredHeight.coerceAtLeast(suggestedMinimumHeight)
+		val maxParentHeight = parentHeight().takeIf { it > 0 } ?: parentHeight.takeIf { it > 0 } ?: 0
+		if (maxParentHeight > 0) {
+			desiredHeight = desiredHeight.coerceAtMost(maxParentHeight)
+		}
 		setMeasuredDimension(desiredWidth, desiredHeight)
+	}
+
+	override fun onAttachedToWindow() {
+		super.onAttachedToWindow()
+		if (isReady) {
+			if (width > 0 && sWidth > 0) {
+				adjustScale()
+			} else {
+				requestLayout()
+			}
+		}
+	}
+
+	override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+		super.onSizeChanged(w, h, oldw, oldh)
+		if (w > 0 && h > 0 && (oldw <= 0 || oldh <= 0 || w != oldw) && isReady) {
+			adjustScale()
+			if (scrollPos > 0) {
+				scrollTo(scrollPos)
+			}
+		}
 	}
 
 	override fun onDownSamplingChanged() {
@@ -112,14 +137,20 @@ class WebtoonImageView @JvmOverloads constructor(
 	}
 
 	private fun scrollToInternal(pos: Int) {
+		scrollPos = pos
+		if (width <= 0 || sWidth <= 0) {
+			return
+		}
 		minScale = width / sWidth.toFloat()
 		maxScale = minScale
-		scrollPos = pos
 		ct.set(sWidth / 2f, (height / 2f + pos.toFloat()) / minScale)
 		setScaleAndCenter(minScale, ct)
 	}
 
 	private fun adjustScale() {
+		if (width <= 0 || sWidth <= 0) {
+			return
+		}
 		minScale = width / sWidth.toFloat()
 		maxScale = minScale
 		minimumScaleType = SCALE_TYPE_CUSTOM
