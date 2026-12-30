@@ -91,17 +91,6 @@ class WebtoonRecyclerView @JvmOverloads constructor(
 		when {
 			dy > 0 -> {
 				val child = getChildAt(0) as WebtoonFrameLayout
-				val ssiv = child.target
-				if (child.top < 0) {
-					// Total scrolled = inner scroll + (-child.top) [RecyclerView movement].
-					// The image window must reflect both, otherwise the next page visibly lags.
-					// No-op when synced: top == 0 changes nothing; inner already at max clamps to max.
-					// To verify: enable the SubsamplingScaleImageView debug overlay to watch scrollPos / scrollRange.
-					val expected = (ssiv.getScroll() + (-child.top)).coerceIn(0, ssiv.getScrollRange())
-					if (ssiv.getScroll() != expected) {
-						ssiv.scrollTo(expected)
-					}
-				}
 				var consumedByChild = child.dispatchVerticalScroll(dy)
 				if (consumedByChild < dy) {
 					if (childCount > 1) {

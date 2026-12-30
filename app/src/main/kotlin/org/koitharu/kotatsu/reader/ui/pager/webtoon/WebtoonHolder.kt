@@ -195,7 +195,7 @@ class WebtoonHolder(
 		applyShownSettings()
 		if (!hasPageSource()) return
 		with(binding.ssiv) {
-			scrollTo(pending.take() ?: if (itemView.top < 0) getScrollRange() else 0)
+			scrollTo(pending.take() ?: if (itemView.top < 0) (-itemView.top).coerceIn(0, getScrollRange()) else 0)
 		}
 	}
 
