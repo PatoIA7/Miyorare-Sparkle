@@ -943,8 +943,8 @@
     <string name="use_legacy_navigation_bar_summary">Show Android\'s default bottom navigation style</string>
     <string name="pin_navigation_ui">Pin de la interfaz de usuario</string>
     <string name="pin_navigation_ui_summary">No ocultar la barra de navegación y la vista de búsqueda al desplazarse</string>
-    <string name="pin_app_bar">Pin top header</string>
-    <string name="pin_app_bar_summary">Do not hide the top header and search bar while scrolling</string>
+    <string name="pin_app_bar">Fijar cabecera superior</string>
+    <string name="pin_app_bar_summary">No ocultar la cabecera superior ni la barra de búsqueda al desplazarse</string>
     <string name="search_suggestions">Sugerencias de búsqueda</string>
     <string name="recent_queries">Consultas recientes</string>
     <string name="suggested_queries">Consultas sugeridas</string>
