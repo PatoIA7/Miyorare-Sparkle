@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kotatsu_parsers">Analizadores Kotatsu</string>
+    <string name="kotatsu_parsers_summary">Analizadores integrados de Kotatsu-Redo con un entorno aislado actualizado de forma independiente</string>
+    <string name="kotatsu_parsers_runtime_status">Estado del entorno</string>
+    <string name="kotatsu_parsers_source_count">%1$d fuentes</string>
+    <string name="kotatsu_parsers_revision">Revisión: %1$s</string>
+    <string name="kotatsu_parsers_origin_bundled">Integrado estable</string>
+    <string name="kotatsu_parsers_origin_current">Actual</string>
+    <string name="kotatsu_parsers_origin_rolled_back">Estable anterior (revertido)</string>
+    <string name="kotatsu_parsers_unavailable">Entorno no disponible</string>
+    <string name="kotatsu_parsers_auto_update">Mantener analizadores actualizados automáticamente</string>
+    <string name="kotatsu_parsers_auto_update_summary">Solo se activan paquetes publicados por Miyorare que superen las verificaciones de protocolo, hash, firma y estado</string>
+    <string name="kotatsu_parsers_check_updates">Buscar actualizaciones</string>
+    <string name="kotatsu_parsers_checking">Buscando actualizaciones…</string>
+    <string name="kotatsu_parsers_up_to_date">Actualizado</string>
+    <string name="kotatsu_parsers_updated">Actualizado a %1$s</string>
+    <string name="kotatsu_parsers_update_failed">Error al actualizar: %1$s</string>
+    <string name="kotatsu_parsers_manage_sources">Gestionar fuentes de Kotatsu</string>
+    <string name="kotatsu_parsers_manage_sources_summary">Elige qué fuentes de Kotatsu aparecen en Explorar y en la búsqueda global</string>
+    <string name="kotatsu_parsers_sources">Fuentes de Kotatsu</string>
+    <string name="kotatsu_parsers_search_sources">Buscar fuentes</string>
+    <string name="kotatsu_parsers_unknown_language">Idioma desconocido</string>
+    <string name="kotatsu_source_settings_named">Ajustes de fuente para %1$s</string>
+    <string name="kotatsu_source_enable_named">Activar %1$s</string>
+    <string name="kotatsu_parsers_enabled_count">%1$d de %2$d activadas</string>
+    <string name="kotatsu_parsers_broken_source">No disponible en esta revisión del entorno</string>
+    <string name="kotatsu_source_config_title">Ajustes de fuente</string>
+    <string name="kotatsu_source_config_empty">Esta fuente no ofrece opciones configurables.</string>
+    <string name="kotatsu_source_config_error">No se pudieron cargar los ajustes de la fuente: %1$s</string>
+    <string name="kotatsu_source_config_save">Guardar</string>
+    <string name="kotatsu_source_config_domain">Dominio</string>
+    <string name="kotatsu_source_config_show_suspicious">Mostrar contenido sospechoso</string>
+    <string name="kotatsu_source_config_user_agent">Agente de usuario</string>
+    <string name="kotatsu_source_config_split_translations">Separar traducciones</string>
+    <string name="kotatsu_source_config_image_server">Servidor de imágenes preferido</string>
+    <string name="kotatsu_source_config_disable_updates">Desactivar comprobación automática de capítulos</string>
+    <string name="kotatsu_source_config_intercept_cloudflare">Activar intercepción de Cloudflare</string>
+    <string name="kotatsu_source_config_default">Predeterminado</string>
+</resources>

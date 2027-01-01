@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="related_title_suggestions">Sugerencias de títulos relacionados</string>
+    <string name="related_title_suggestions_summary">Muestra secciones dinámicas de títulos relacionados en los detalles del manga. Desactivarlo también omite su búsqueda.</string>
+    <string name="show_related_title_suggestions">Mostrar sugerencias de títulos relacionados</string>
+    <string name="hide_related_title_suggestions">Ocultar sugerencias de títulos relacionados</string>
+</resources>

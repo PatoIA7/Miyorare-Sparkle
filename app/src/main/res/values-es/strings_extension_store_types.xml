@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="store_kind_anime">Anime</string>
+    <string name="store_section_manga">Repositorios de manga</string>
+    <string name="store_section_novel">Repositorios de novelas</string>
+    <string name="store_section_anime">Repositorios de anime</string>
+    <string name="store_repository_type">Tipo de repositorio</string>
+    <string name="hide_anime_tab">Ocultar pestaña de Anime</string>
+    <string name="show_anime_tab">Mostrar pestaña de Anime</string>
+    <string name="store_type_mismatch">Este repositorio corresponde a %1$s, no a %2$s. Prueba añadirlo en %1$s.</string>
+    <string name="add_anime_repository">Añadir repositorio de anime</string>
+    <string name="add_yuzono_anime_repository">Yūzōnō Anime</string>
+    <string name="add_custom_anime_repository">Repositorio de anime personalizado</string>
+    <string name="stores_supported_kinds_note_explicit">Los repositorios se asignan explícitamente a Manga, Novelas o Anime. Los de Manga solo se usan para extensiones de manga, los de Novelas solo para extensiones Tsundoku/LNReader y los de Anime permanecen aislados de ambos.</string>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tsuki_plugins_title">Complementos compatibles</string>
+    <string name="tsuki_plugins_summary">Instala y gestiona complementos compatibles de terceros de Tsuki / Usagi.</string>
+    <string name="tsuki_plugins_manage">Complementos compatibles</string>
+    <string name="tsuki_plugins_manage_summary">UMA, Gekkoushi, repositorios de GitHub y archivos JAR locales de Tsuki / Usagi</string>
+    <string name="tsuki_plugins_compatible">Proveedores compatibles con Tsuki / Usagi</string>
+    <string name="tsuki_plugins_install_uma">Instalar / actualizar UMA</string>
+    <string name="tsuki_plugins_install_uma_summary">InvalidDavid/UMA · Tsuki 1.0.x</string>
+    <string name="tsuki_plugins_install_gekkoushi">Instalar / actualizar Gekkoushi</string>
+    <string name="tsuki_plugins_install_gekkoushi_summary">Gekkoushi/plugin · paquete grande de fuentes</string>
+    <string name="tsuki_plugins_import_local">Importar JAR local</string>
+    <string name="tsuki_plugins_import_local_summary">Valida y copia un complemento de Tsuki 1.0.x desde el almacenamiento del dispositivo</string>
+    <string name="tsuki_plugins_installed">Complementos compatibles instalados</string>
+    <string name="tsuki_plugins_none">No hay complementos compatibles de Tsuki / Usagi instalados.</string>
+    <string name="tsuki_plugin_metadata">%1$s · versión %2$s · %3$d fuentes · %4$s</string>
+    <string name="tsuki_plugin_enabled">Complemento activado</string>
+    <string name="tsuki_plugin_enabled_summary">Permite cargar elementos guardados de este complemento. La visibilidad de las fuentes en Explorar se controla por separado abajo.</string>
+    <string name="tsuki_plugin_check_update">Buscar actualizaciones</string>
+    <string name="tsuki_plugin_check_update_summary">Comprueba la versión oficial en GitHub solo al tocar esta fila</string>
+    <string name="tsuki_plugin_remove">Eliminar %1$s</string>
+    <string name="tsuki_plugin_remove_confirm_title">¿Eliminar complemento?</string>
+    <string name="tsuki_plugin_remove_confirm_message">Los favoritos y el historial guardados se conservan, pero el contenido de %1$s no podrá cargarse hasta volver a instalar el complemento.</string>
+    <string name="tsuki_plugin_sources">Fuentes</string>
+    <string name="tsuki_plugin_sources_summary">%1$d activadas de %2$d disponibles. Las nuevas fuentes están desactivadas de forma predeterminada.</string>
+    <string name="tsuki_source_search_hint">Buscar fuentes del complemento</string>
+    <string name="tsuki_source_show_unavailable">Mostrar fuentes no disponibles</string>
+    <string name="tsuki_source_show_unavailable_summary">%1$d fuentes no disponibles están ocultas de forma predeterminada. Muéstralas para ver su estado y diagnosticar problemas.</string>
+    <string name="tsuki_source_broken">No disponible en esta versión del complemento</string>
+    <string name="tsuki_source_test_title">¿Probar esta fuente?</string>
+    <string name="tsuki_source_test_message">%1$s no está disponible en esta versión del complemento porque el proyecto original la marcó como dañada. Ábrela una vez para comprobar si el sitio realmente cerró o aún funciona. La fuente seguirá desactivada y no se guardará nada. Un dominio secuestrado o aparcado podría mostrar spam o anuncios en lugar de manga.</string>
+    <string name="tsuki_source_test_action">Probar fuente</string>
+    <string name="tsuki_plugin_working">Procesando…</string>
+    <string name="tsuki_plugin_install_success">%1$s instalado. Elige las fuentes que quieres activar.</string>
+    <string name="tsuki_plugin_import_success">%1$s importado. Elige las fuentes que quieres activar.</string>
+    <string name="tsuki_plugin_up_to_date">%1$s ya está actualizado.</string>
+    <string name="tsuki_plugin_update_available">Actualizando %1$s a %2$s…</string>
+    <string name="tsuki_plugin_operation_failed">Falló la operación del complemento: %1$s</string>
+    <string name="tsuki_plugin_removed">%1$s eliminado.</string>
+    <string name="tsuki_plugin_optional_note">Los archivos JAR de complementos compatibles solo se descargan tras una acción explícita tuya y se guardan en el almacenamiento privado de la app. Los complementos de terceros no se incluyen en el APK.</string>
+</resources>

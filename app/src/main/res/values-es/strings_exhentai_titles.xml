@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="exhentai_alternative_title">Título alternativo</string>
+    <string name="exhentai_download_append_id">Añadir ID de la galería al nombre del archivo</string>
+    <string name="exhentai_download_separate_copy">Descargar una copia separada</string>
+    <string name="exhentai_download_separate_copy_hint">Crea un nuevo archivo con el formato y opciones de nombre seleccionados</string>
+    <string name="exhentai_download_reuse">Usar el archivo existente si está disponible</string>
+    <string name="exhentai_download_reuse_hint">Las opciones de formato y nombre se aplican al crear un archivo nuevo.</string>
+    <string name="exhentai_use_full_title">Mostrar título completo de la galería</string>
+    <string name="exhentai_use_compact_title">Mostrar título compacto de la galería</string>
+</resources>

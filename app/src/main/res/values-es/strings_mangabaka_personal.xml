@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="hub_mangabaka_loading_personal">Cargando tu biblioteca de MangaBaka…</string>
+    <string name="hub_mangabaka_my_library">Mi biblioteca de MangaBaka</string>
+    <string name="hub_mangabaka_library_empty">Tu biblioteca de MangaBaka no tiene títulos que coincidan con este filtro.</string>
+    <string name="hub_mangabaka_for_you">Para ti</string>
+    <string name="hub_mangabaka_for_you_subtitle">Recomendaciones de tu biblioteca de MangaBaka</string>
+    <string name="hub_mangabaka_personal_partial">Parte del contenido personalizado de MangaBaka no se pudo actualizar. Tu biblioteca se sigue mostrando cuando está disponible.</string>
+    <string name="hub_mangabaka_spotlight">Destacados de MangaBaka</string>
+    <string name="hub_mangabaka_rising">En ascenso en bibliotecas</string>
+    <string name="hub_mangabaka_hidden_gems">Joyas ocultas</string>
+    <string name="hub_mangabaka_new_releases">Novedades</string>
+    <string name="hub_mangabaka_explore_type">Explorar MangaBaka por tipo</string>
+    <string name="hub_mangabaka_explore_failed">No se pudo cargar este tipo de MangaBaka. Tócalo de nuevo para reintentar.</string>
+    <string name="hub_mangabaka_session_expired">Tu sesión de MangaBaka caducó. Vuelve a conectarte para actualizar tu biblioteca.</string>
+    <string name="hub_mangabaka_personal_error">No se pudo actualizar tu biblioteca de MangaBaka. El descubrimiento público sigue disponible abajo.</string>
+    <string name="hub_mangabaka_type_manhwa">Manhwa</string>
+    <string name="hub_mangabaka_type_manhua">Manhua</string>
+    <string name="hub_mangabaka_type_oel">OEL</string>
+    <string name="hub_mangabaka_type_other">Otro</string>
+</resources>

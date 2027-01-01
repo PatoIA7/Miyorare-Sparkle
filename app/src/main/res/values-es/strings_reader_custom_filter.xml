@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reader_custom_color_filter">Filtro de color personalizado</string>
+    <string name="reader_custom_tint_enable">Activar tinte de color</string>
+    <string name="reader_tint_red">Rojo (R)</string>
+    <string name="reader_tint_green">Verde (G)</string>
+    <string name="reader_tint_blue">Azul (B)</string>
+    <string name="reader_tint_alpha">Alfa (A)</string>
+    <string name="reader_tint_blend_mode">Modo de fusión</string>
+    <string name="reader_tint_mode_default">Predeterminado</string>
+    <string name="reader_tint_mode_multiply">Multiplicar</string>
+    <string name="reader_tint_mode_screen">Trama</string>
+    <string name="reader_tint_mode_overlay">Superponer</string>
+    <string name="reader_tint_mode_dodge">Aclarar / Sobreexponer</string>
+    <string name="reader_tint_mode_burn">Oscurecer / Subexponer</string>
+</resources>

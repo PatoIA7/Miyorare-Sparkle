@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="epub_per_book_settings">Ajustes para esta novela</string>
+    <string name="epub_per_book_settings_summary">Desactivado usa los ajustes globales del lector de novelas. Activado guarda un perfil separado para esta novela.</string>
+</resources>

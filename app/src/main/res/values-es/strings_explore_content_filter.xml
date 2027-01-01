@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="explore_content_filter">Filtro de contenido</string>
+	<string name="explore_content_filter_all">Todo</string>
+	<string name="explore_content_sfw">SFW</string>
+	<string name="explore_content_nsfw">NSFW</string>
+	<string name="explore_content_set_sfw">Marcar como SFW</string>
+	<string name="explore_content_set_nsfw">Marcar como NSFW</string>
+	<string name="explore_content_use_automatic">Usar clasificación automática</string>
+	<string name="explore_content_reset_all">Restablecer todas las clasificaciones</string>
+	<string name="explore_content_classifications_reset">Clasificaciones de contenido restablecidas</string>
+	<string name="explore_content_filter_empty">No hay extensiones en este filtro</string>
+	<string name="explore_content_filter_empty_hint">Elige Todo o cambia la clasificación de una extensión</string>
+</resources>

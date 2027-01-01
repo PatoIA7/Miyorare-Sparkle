@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="migration_batch_cancel">Cancelar lote en ejecución</string>
+    <string name="migration_batch_mode_title">Modo de migración por lotes</string>
+    <string name="migration_batch_mode_check">Comprobar fuente actual primero</string>
+    <string name="migration_batch_mode_direct">Buscar reemplazos directamente</string>
+    <string name="migration_batch_mode_check_description">Comprueba cada manga primero. Solo se buscan reemplazos para los que no puedan verificarse como legibles.</string>
+    <string name="migration_batch_mode_direct_description">Omite la comprobación de la fuente actual y busca reemplazos para cada manga en las fuentes instaladas seleccionadas.</string>
+    <string name="migration_batch_check">Comprobar todo y buscar reemplazos</string>
+    <string name="migration_batch_direct">Buscar reemplazos para todo</string>
+    <string name="migration_batch_safety">Este paso solo prepara candidatos. No se transfiere nada hasta que elijas explícitamente Migrar o Copiar.</string>
+    <string name="migration_batch_unchecked">Aún sin comprobar — toca para revisar</string>
+    <string name="migration_batch_queued">Esperando en la cola del lote</string>
+    <string name="migration_batch_checking">Comprobando legibilidad / buscando en fuentes instaladas…</string>
+    <string name="migration_batch_checking_current">Comprobando si el manga actual aún se puede leer…</string>
+    <string name="migration_batch_searching">Buscando en las fuentes instaladas seleccionadas…</string>
+    <string name="migration_batch_searching_progress">Buscando en fuentes instaladas · %1$d/%2$d comprobadas</string>
+    <string name="migration_batch_verifying">Verificando %1$d posibles coincidencias…</string>
+    <string name="migration_batch_migrating">Migrando o copiando…</string>
+    <string name="migration_batch_ready">Listo — reemplazo encontrado</string>
+    <string name="migration_batch_review">Reemplazo encontrado — elegir manualmente</string>
+    <string name="migration_batch_no_replacement">No se encontraron resultados legibles en las fuentes comprobadas</string>
+    <string name="migration_batch_incomplete">No se pudo comprobar de forma fiable el ámbito seleccionado — reintenta o elige otro</string>
+    <string name="migration_batch_healthy">El manga actual sigue siendo legible</string>
+    <string name="migration_batch_copied">Copiado — fuente conservada</string>
+    <string name="migration_batch_migrated_preserved">Migrado — se conservaron algunos datos de la fuente</string>
+    <string name="migration_batch_skipped">Omitido en esta configuración de migración</string>
+    <string name="migration_batch_interrupted">Interrumpido — revisa la biblioteca antes de reintentar</string>
+    <string name="migration_batch_error">No se pudo migrar de forma segura — revisa o reintenta</string>
+    <string name="migration_batch_empty">No quedan entradas de biblioteca ni historial para estas fuentes.</string>
+    <string name="migration_batch_progress">Procesados %1$d de %2$d mangas</string>
+    <string name="migration_batch_done">%1$d mangas migrados o copiados en lotes recientes</string>
+    <string name="migration_batch_check_library">Un elemento interrumpido podría estar ya en su reemplazo. Revisa la biblioteca; no se volverá a migrar a ciegas.</string>
+    <string name="migration_batch_other_active">Hay un lote de migración en ejecución en otra colección de fuentes.</string>
+    <string name="migration_batch_all">Todos los resultados</string>
+    <string name="migration_batch_filter_count">%1$s · %2$d</string>
+    <plurals name="migration_batch_migrate_ready"><item quantity="one">Migrar %d manga listo</item><item quantity="other">Migrar %d mangas listos</item></plurals>
+    <plurals name="migration_batch_copy_ready"><item quantity="one">Copiar %d manga listo</item><item quantity="other">Copiar %d mangas listos</item></plurals>
+    <string name="migration_batch_summary">Listos: %1$d · Elegir manualmente: %2$d · No encontrados: %3$d</string>
+</resources>

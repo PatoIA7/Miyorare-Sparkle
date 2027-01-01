@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="search_novel">Buscar novelas</string>
+	<string name="alternative_search_scope_pinned">Extensiones fijadas</string>
+	<string name="alternative_search_scope_all">Todas las extensiones</string>
+	<string name="search_source_mode">Modo de fuentes de búsqueda</string>
+	<string name="search_mode_pinned">Solo fijadas</string>
+	<string name="search_mode_preferred_languages">Idiomas preferidos</string>
+	<string name="search_mode_all_sources">Todas las fuentes</string>
+	<string name="search_mode_pinned_short">Fijadas</string>
+	<string name="search_mode_preferred_short">Preferidos</string>
+	<string name="search_mode_all_short">Todas</string>
+	<string name="search_filter_language">Idioma</string>
+	<string name="search_filter_language_value">Idioma: %1$s</string>
+	<string name="search_filter_has_results">Con resultados</string>
+	<string name="search_filter_flat_view">Vista plana</string>
+	<string name="search_filter_hide_library">Ocultar biblioteca</string>
+	<string name="search_filter_reset">Restablecer filtros</string>
+	<string name="search_language_other">Otro</string>
+	<string name="search_progress_sources">%1$d/%2$d fuentes · %3$d errores</string>
+	<string name="search_paste">Pegar</string>
+	<string name="search_open_browser">Abrir en el navegador</string>
+	<string name="global_search_by_source">Resultados de búsqueda por fuente</string>
+	<string name="global_search_source_complete">Búsqueda completada</string>
+	<string name="global_search_progress_count">Buscando en fuentes… (%1$d/%2$d)</string>
+	<plurals name="global_search_result_count">
+		<item quantity="one">%d resultado</item>
+		<item quantity="other">%d resultados</item>
+	</plurals>
+</resources>

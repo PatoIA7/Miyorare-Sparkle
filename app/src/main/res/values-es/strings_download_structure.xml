@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_structure_title">Estructura de la carpeta de descargas</string>
+    <string name="download_structure_tree">"Almacenamiento principal\n└── downloads\n    ├── [Extensión]\n    │   └── [Nombre del manga]\n    │       └── [Capítulo].cbz\n    └── 00.Novel\n        └── [Extensión]\n            └── [Nombre de la novela]\n                └── [Capítulo].epub"</string>
+    <string name="download_structure_note">Las descargas de manga usan CBZ. Las descargas de novelas se separan en 00.Novel y usan EPUB.</string>
+
+    <string name="saved_pages_structure_title">Estructura de páginas guardadas</string>
+    <string name="saved_pages_structure_tree">"Carpeta seleccionada\n└── [Manga]-[Capítulo]-[Página]_[Fecha].[jpg/png/webp]"</string>
+    <string name="saved_pages_structure_note">Las páginas guardadas son archivos de imagen individuales. No se guardan como CBZ ni PDF.</string>
+
+    <string name="local_structure_title">Estructura de carpeta local</string>
+    <string name="local_structure_tree">"Directorio local configurado\n├── [Nombre del manga]\n│   ├── [Capítulo].cbz\n│   ├── [Capítulo].zip\n│   └── [Capítulo].pdf\n└── [Nombre de la novela]\n    └── [Capítulo].epub"</string>
+    <string name="local_structure_note">Local lee los directorios configurados en “Directorios de manga locales”. El árbol muestra ejemplos de contenedores de capítulos compatibles.</string>
+</resources>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="tracker_copy_title">Copiar título</string>
+	<string name="tracker_copy_alternative_title">Copiar título alternativo</string>
+	<string name="tracker_title_copied">Título copiado</string>
+	<string name="tracker_open_page">Abrir página del rastreador</string>
+</resources>

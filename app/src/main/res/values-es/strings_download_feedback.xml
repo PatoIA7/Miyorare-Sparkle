@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_pausing">Pausando…</string>
+    <string name="download_resuming">Reanudando…</string>
+    <string name="download_cancelling">Cancelando…</string>
+</resources>

@@ -28,4 +28,48 @@
         <item quantity="one">%1$d minuto</item>
         <item quantity="other">%1$d minutos</item>
     </plurals>
+    <plurals name="manga_failed_to_fetch_new_chapters">
+        <item quantity="one">%1$d manga no pudo obtener nuevos capítulos.</item>
+        <item quantity="other">%1$d mangas no pudieron obtener nuevos capítulos.</item>
+    </plurals>
+    <plurals name="stats_categories_selected">
+        <item quantity="one">%1$d categoría</item>
+        <item quantity="other">%1$d categorías</item>
+    </plurals>
+    <plurals name="stats_pages">
+        <item quantity="one">%1$d página</item>
+        <item quantity="other">%1$d páginas</item>
+    </plurals>
+    <plurals name="stats_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
+    <plurals name="stats_range_months">
+        <item quantity="one">Último %1$d mes</item>
+        <item quantity="other">Últimos %1$d meses</item>
+    </plurals>
+    <plurals name="stats_titles">
+        <item quantity="one">%1$d título</item>
+        <item quantity="other">%1$d títulos</item>
+    </plurals>
+    <plurals name="duplicates_remaining">
+        <item quantity="one">%1$d título más por revisar</item>
+        <item quantity="other">%1$d títulos más por revisar</item>
+    </plurals>
+    <plurals name="history_accordion_titles">
+        <item quantity="one">%1$s título</item>
+        <item quantity="other">%1$s títulos</item>
+    </plurals>
+    <plurals name="history_accordion_active_days">
+        <item quantity="one">%1$s día activo</item>
+        <item quantity="other">%1$s días activos</item>
+    </plurals>
+    <plurals name="history_accordion_active_months">
+        <item quantity="one">%1$s mes activo</item>
+        <item quantity="other">%1$s meses activos</item>
+    </plurals>
+    <plurals name="history_accordion_show_more">
+        <item quantity="one">Mostrar %1$s más</item>
+        <item quantity="other">Mostrar %1$s más</item>
+    </plurals>
 </resources>

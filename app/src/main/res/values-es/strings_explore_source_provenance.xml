@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="explore_sources_title">Fuentes</string>
+	<string name="explore_source_origin_filter">Origen</string>
+	<string name="explore_source_family_miyorare_packs">Paquetes de Miyorare</string>
+	<string name="explore_source_family_extension_store">Tienda de extensiones</string>
+	<string name="explore_source_family_plugins">Complementos</string>
+	<string name="explore_source_filter_all_plugins">Todos los complementos</string>
+	<string name="explore_source_origin_miyorare_pack">Miyorare</string>
+	<string name="explore_source_origin_extension_store">Tienda</string>
+	<string name="explore_source_origin_uma">UMA</string>
+	<string name="explore_source_origin_gekkoushi">Gekkoushi</string>
+	<string name="explore_source_origin_lnreader">LNReader</string>
+	<string name="explore_source_origin_custom">Personalizado / Otro</string>
+	<string name="explore_search_sources">Buscar fuentes</string>
+	<string name="explore_source_badge_info_button">Acerca de las insignias de fuente</string>
+	<string name="explore_source_badge_info_title">Significado de las insignias de fuente</string>
+	<string name="explore_source_badge_info_miyorare">Fuente oficial de los paquetes de fuentes de Miyorare</string>
+	<string name="explore_source_badge_info_store">Extensión de un repositorio o tienda compatible con Mihon</string>
+	<string name="explore_source_badge_info_uma">Complemento del ecosistema UMA</string>
+	<string name="explore_source_badge_info_gekkoushi">Complemento del ecosistema Gekkoushi</string>
+	<string name="explore_source_badge_info_lnreader">Fuente de novelas del ecosistema LNReader</string>
+	<string name="explore_source_badge_info_custom">Complemento personalizado, importación de GitHub u otra fuente</string>
+</resources>

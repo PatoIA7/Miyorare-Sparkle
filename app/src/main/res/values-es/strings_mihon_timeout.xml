@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mihon_extensions_network_title">Extensiones Mihon</string>
+    <string name="mihon_profile_active_summary">✓ Activo: %1$s • se aplica a la próxima solicitud</string>
+    <string name="mihon_profile_adaptive">Adaptativo — Recomendado</string>
+    <string name="mihon_profile_adaptive_short">Adaptativo</string>
+    <string name="mihon_profile_adaptive_summary">Base de Mihon con reintento/espera automática segura ante problemas temporales de la fuente.</string>
+    <string name="mihon_profile_standard">Estándar — Mihon</string>
+    <string name="mihon_profile_standard_short">Estándar</string>
+    <string name="mihon_profile_standard_summary">Lo más cercano al comportamiento de red de Mihon, sin reintento/espera adicional de Miyorare.</string>
+    <string name="mihon_profile_aggressive">Agresivo</string>
+    <string name="mihon_profile_aggressive_summary">Falla más rápido en servidores lentos. Ideal para conexiones estables.</string>
+    <string name="mihon_profile_custom">Personalizado</string>
+    <string name="mihon_profile_custom_summary">Controla manualmente el tiempo de espera, reintentos y pausa ante errores temporales.</string>
+    <string name="mihon_profile_details">Ver detalles del perfil</string>
+    <string name="mihon_profile_detail_adaptive">Tiempo de conexión 30 s • 1 reintento seguro extra para GET/HEAD • retraso base 1 s • espera por host hasta 30 s.</string>
+    <string name="mihon_profile_detail_standard">Tiempo de conexión 30 s • sin reintento/espera extra de Miyorare • mantiene la base compatible con Mihon.</string>
+    <string name="mihon_profile_detail_aggressive">Tiempo de conexión 15 s • sin reintento/espera extra de Miyorare • las fuentes lentas fallan antes.</string>
+    <string name="mihon_profile_detail_custom">Conexión %1$d s • reintentos %2$d • espera entre reintentos %3$d s • pausa %4$s • máximo %5$d s.</string>
+    <string name="mihon_profile_request_next">Los cambios se aplican de inmediato a la próxima solicitud. Las solicitudes en curso no se interrumpen.</string>
+    <string name="mihon_profile_applied">%1$s activo — se usará en la próxima solicitud de extensión Mihon.</string>
+    <string name="mihon_custom_connect_timeout">Tiempo de espera de conexión (5–60 segundos)</string>
+    <string name="mihon_custom_retry_count">Reintentos adicionales (0–3)</string>
+    <string name="mihon_custom_retry_delay">Retraso entre reintentos (0–5 segundos)</string>
+    <string name="mihon_custom_backoff">Esperar ante errores temporales</string>
+    <string name="mihon_custom_max_backoff">Espera máxima (5–60 segundos)</string>
+    <string name="mihon_custom_number_error">El valor está fuera del rango seguro.</string>
+    <string name="mihon_copy_from">Partir de un ajuste predefinido</string>
+    <string name="mihon_reset_recommended">Restablecer a recomendado</string>
+    <string name="mihon_source_overrides">Anulación por fuente (avanzado)</string>
+    <string name="mihon_source_overrides_summary">Asigna un perfil propio a un host de fuente sin afectar a otras extensiones Mihon. Introduce el host del sitio, por ejemplo crotpedia.net.</string>
+    <string name="mihon_source_host">Host de la fuente</string>
+    <string name="mihon_source_profile">Perfil para esta fuente</string>
+    <string name="mihon_source_custom_uses_global">Personalizado usa los valores configurados en el perfil principal de Extensiones Mihon.</string>
+    <string name="mihon_no_source_overrides">Sin anulaciones por fuente.</string>
+    <string name="mihon_override_saved">Anulación de red de la fuente guardada.</string>
+    <string name="mihon_override_removed">Anulación de red de la fuente eliminada.</string>
+
+    <!-- Compatibility labels retained for beta builds that referenced the timeout-only UI. -->
+    <string name="mihon_connect_timeout_title">Tiempo de espera de conexión de extensiones Mihon</string>
+    <string name="mihon_timeout_aggressive">Agresivo — 15 segundos</string>
+    <string name="mihon_timeout_standard">Estándar — 30 segundos (recomendado)</string>
+    <string name="mihon_timeout_tolerant">Tolerante — 45 segundos</string>
+    <string name="mihon_timeout_custom">Personalizado</string>
+    <string name="mihon_timeout_custom_value">Personalizado — %1$d segundos</string>
+    <string name="mihon_timeout_custom_field">Segundos (5–60)</string>
+    <string name="mihon_timeout_custom_error">Introduce un valor de 5 a 60 segundos.</string>
+    <string name="mihon_timeout_explanation">Controla únicamente la fase de conexión para las extensiones compatibles con Mihon.</string>
+</resources>

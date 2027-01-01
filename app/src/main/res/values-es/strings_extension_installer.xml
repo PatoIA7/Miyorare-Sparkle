@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="extension_installer_method">Método de instalación</string>
+	<string name="extension_installer_choose_title">Elegir método de instalación de extensiones</string>
+	<string name="extension_installer_choose_message">Elige el método de instalación que se adapte a cómo quieres que funcionen las extensiones.</string>
+	<string name="extension_installer_confirm">Elegir</string>
+	<string name="extension_installer_not_selected">No seleccionado — elige uno antes de instalar o actualizar una extensión</string>
+
+	<string name="extension_installer_shizuku">Shizuku — Instalación silenciosa</string>
+	<string name="extension_installer_system">Instalador del sistema — Normal</string>
+	<string name="extension_installer_private">Privado / Aislado — Interno</string>
+
+	<string name="extension_installer_shizuku_flow">Descargar → Instalar automáticamente → Listo</string>
+	<string name="extension_installer_system_flow">Descargar → Diálogo de instalación → Confirmar → Listo</string>
+	<string name="extension_installer_private_flow">Descargar → Instalar internamente → Listo</string>
+
+	<string name="extension_installer_shizuku_tag">Más automático</string>
+	<string name="extension_installer_system_tag">Método estándar de Android</string>
+	<string name="extension_installer_private_tag">Solo dentro de Miyorare</string>
+	<string name="extension_installer_shizuku_requirement">Requiere Shizuku activo y permiso para Miyorare</string>
+	<string name="extension_installer_system_requirement">No requiere Shizuku</string>
+	<string name="extension_installer_private_requirement">Sin diálogo del instalador ni Shizuku</string>
+	<string name="extension_installer_private_storage">Las extensiones se guardan solo dentro de Miyorare</string>
+
+	<string name="extension_installer_choice_shizuku">%1$s\n%2$s\nShizuku debe estar instalado y en ejecución. Miyorare Beta necesita permiso de Shizuku.\n%3$s</string>
+	<string name="extension_installer_choice_system">%1$s\n%2$s\nUsa el instalador de paquetes normal de Android. No requiere Shizuku.</string>
+	<string name="extension_installer_choice_private">%1$s\n%2$s\nSin diálogo del instalador ni Shizuku. La extensión se guarda solo dentro de Miyorare.</string>
+
+	<string name="extension_installer_shizuku_status_ready">✓ Shizuku listo — permiso concedido</string>
+	<string name="extension_installer_shizuku_status_permission">⚠ Shizuku en ejecución — permiso no concedido a Miyorare</string>
+	<string name="extension_installer_shizuku_status_not_running">✕ Shizuku no está en ejecución</string>
+	<string name="extension_installer_shizuku_status_not_installed">✕ Shizuku no está instalado</string>
+
+	<string name="extension_installer_shizuku_summary_with_status">Sin diálogo del instalador · %1$s</string>
+	<string name="extension_installer_system_summary">Requiere confirmación de instalación</string>
+	<string name="extension_installer_private_summary">Instalación interna · sin Shizuku</string>
+
+	<string name="extension_installer_footer_title">Método de instalación: %1$s</string>
+	<string name="extension_installer_footer_not_selected">Método de instalación: No seleccionado</string>
+	<string name="extension_installer_footer_not_selected_summary">Toca para elegir antes de Actualizar todo</string>
+
+	<string name="extension_installer_shizuku_not_ready_title">Shizuku no está listo</string>
+	<string name="extension_installer_shizuku_not_ready_message">El método de instalación seleccionado requiere Shizuku. Asegúrate de que Shizuku esté en ejecución y de que Miyorare Beta tenga permiso.\n\n%1$s</string>
+	<string name="extension_installer_grant_permission">Conceder permiso</string>
+	<string name="extension_installer_check_shizuku">Comprobar Shizuku</string>
+	<string name="extension_installer_change_method">Cambiar método de instalación</string>
+
+	<string name="extension_installer_migrate">Migrar extensiones</string>
+	<string name="extension_installer_later">Más tarde</string>
+
+	<string name="extension_installer_settings_system_note">El instalador del sistema requiere confirmación de Android para actualizar APK, por lo que la instalación automática en segundo plano no está disponible. Las notificaciones de actualización seguirán avisándote.</string>
+	<string name="extension_installer_settings_shizuku_note">Las actualizaciones silenciosas de APK en segundo plano funcionan cuando está activada la actualización automática de extensiones y Shizuku sigue ejecutándose con permiso concedido.</string>
+	<string name="extension_installer_settings_private_note">Las actualizaciones privadas/aisladas de APK se ejecutan internamente cuando está activada la actualización automática de extensiones. No requieren Shizuku.</string>
+
+	<string name="extension_install_error_shizuku_connection_timeout">Shizuku no respondió a tiempo. Suele ser temporal. Intenta actualizar de nuevo. Si se repite, abre Shizuku, comprueba que esté en ejecución y que Miyorare siga teniendo permiso.</string>
+	<string name="extension_install_error_shizuku_connection">Miyorare no pudo conectarse al servicio de instalación de Shizuku. Abre Shizuku, confirma que esté en ejecución con permiso para Miyorare e intenta actualizar de nuevo.</string>
+	<string name="extension_install_error_package_timeout">Android tardó demasiado en terminar de instalar la extensión. Intenta actualizar de nuevo. Si persiste, reinicia Shizuku o usa el instalador del sistema para esta extensión.</string>
+	<string name="extension_install_error_blocked">Android bloqueó la instalación de la extensión. Revisa la seguridad del dispositivo o las restricciones de instalación e inténtalo de nuevo. También puedes cambiar al instalador del sistema para ver la pantalla de confirmación de Android.</string>
+	<string name="extension_install_error_aborted">La instalación de la extensión se interrumpió o canceló. Intenta actualizar de nuevo. Si cancelaste un aviso de Android, acéptalo en el siguiente intento.</string>
+	<string name="extension_install_error_invalid">Android rechazó el APK descargado por no ser válido. Actualiza la lista de extensiones e inténtalo de nuevo. Si se repite, revisa o cambia el repositorio de extensiones.</string>
+	<string name="extension_install_error_conflict">La extensión entra en conflicto con un paquete ya instalado, normalmente porque la firma o el proveedor son distintos. Desinstala o migra la extensión antigua e instálala de nuevo. Si tienes dudas, usa el instalador del sistema para ver el aviso detallado de Android.</string>
+	<string name="extension_install_error_storage">No hay suficiente almacenamiento disponible para instalar la extensión. Libera espacio en el dispositivo e intenta actualizar de nuevo.</string>
+	<string name="extension_install_error_incompatible">Esta versión de la extensión no es compatible con tu dispositivo o versión de Android. Prueba otra versión/repositorio o usa una extensión compatible.</string>
+	<string name="extension_install_error_generic">Android informó: %1$s\n\nIntenta actualizar de nuevo. Si falla repetidamente, comprueba que Shizuku esté en ejecución con permiso o cambia al instalador del sistema para ver el mensaje detallado de Android.</string>
+	<string name="extension_install_error_unknown_detail">Error de instalación desconocido</string>
+
+	<string name="extension_update_all_success">%1$d extensiones actualizadas correctamente.</string>
+	<string name="extension_update_all_partial">%1$d extensiones actualizadas, %2$d fallidas.</string>
+</resources>

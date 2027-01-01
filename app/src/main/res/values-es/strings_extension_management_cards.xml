@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="store_card_available">Disponible</string>
+    <string name="store_card_unavailable">No disponible</string>
+    <string name="store_card_checking">Comprobando</string>
+    <string name="store_card_extension_count">%1$d extensiones</string>
+</resources>

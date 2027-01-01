@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_maintenance_title">Comprobar y reparar descargas</string>
+    <string name="download_maintenance_description">Comprueba descargas actuales y antiguas y repara su compatibilidad e índices sin eliminar archivos.</string>
+    <string name="download_maintenance_reassurance">Los archivos descargados nunca se eliminan ni se mueven. Solo se limpian archivos temporales antiguos de más de un día. Los elementos ambiguos no se modifican.</string>
+    <string name="download_maintenance_preparing">Preparando…</string>
+    <string name="download_maintenance_scanning">Escaneando almacenamiento…</string>
+    <string name="download_maintenance_identifying">Identificando descargas…</string>
+    <string name="download_maintenance_verifying">Verificando capítulos…</string>
+    <string name="download_maintenance_repairing">Reparando compatibilidad…</string>
+    <string name="download_maintenance_refreshing">Actualizando índices…</string>
+    <string name="download_maintenance_finalizing">Finalizando…</string>
+    <string name="download_maintenance_completed">Completado</string>
+    <string name="download_maintenance_progress">%1$d de %2$d elementos comprobados</string>
+    <string name="download_maintenance_checked">%1$d descargas comprobadas</string>
+    <string name="download_maintenance_summary">%1$d reparadas · %2$d ya correctas · %3$d requieren atención · %4$d fallidas</string>
+    <string name="download_maintenance_details">Ver detalles</string>
+    <string name="download_maintenance_no_problems">No se encontraron problemas.</string>
+    <string name="download_maintenance_private_item">Descarga privada (ruta oculta)</string>
+    <string name="download_maintenance_chapter_counts">%1$d de %2$d capítulos físicos reconocidos</string>
+    <string name="download_maintenance_verified">Verificado correctamente.</string>
+    <string name="download_maintenance_local_content">Contenido local o importado; sin cambios.</string>
+    <string name="download_maintenance_identity_unknown">No se pudo demostrar la identidad de forma segura; sin cambios.</string>
+    <string name="download_maintenance_source_mismatch">Identidad de fuente en conflicto; sin cambios.</string>
+    <string name="download_maintenance_duplicate_container">Varias carpetas de descargas comparten esta identidad. Se omitió la revinculación automática.</string>
+    <string name="download_maintenance_partial_match">Algunos capítulos físicos no se pudieron vincular de forma segura. Se conservan los archivos e índices existentes.</string>
+    <string name="download_maintenance_corrupt_index">El índice está dañado y no se pudo demostrar un reemplazo seguro y completo.</string>
+    <string name="download_maintenance_unsupported">Contenido no reconocido; sin cambios.</string>
+    <string name="download_maintenance_storage_unavailable">El almacenamiento no está disponible. Los registros se conservan; vuelve a conectar el almacenamiento e inténtalo de nuevo.</string>
+    <string name="download_maintenance_provider_unavailable">El proveedor no pudo suministrar los metadatos que faltaban. Los archivos locales se conservan.</string>
+    <string name="download_maintenance_metadata_unavailable">Los metadatos necesarios no están disponibles; sin cambios.</string>
+    <string name="download_maintenance_ownership_unknown">No se pudo comprobar si pertenece a Normal o Privado. Los archivos siguen accesibles mediante su identidad actual.</string>
+    <string name="download_maintenance_storage_changed">El almacenamiento cambió durante la verificación. No se instaló un índice de reemplazo; inténtalo de nuevo.</string>
+    <string name="download_maintenance_cancelled">La comprobación se interrumpió. Las reparaciones atómicas completadas siguen siendo válidas.</string>
+    <string name="download_maintenance_io_error">No se pudo procesar el elemento. Revisa el acceso al almacenamiento e inténtalo de nuevo.</string>
+    <string name="download_maintenance_unaccounted">Archivos de descarga sin registrar: %1$s</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="fetch_metadata_from_tracker">Obtener metadatos del rastreador</string>
+	<string name="tracker_metadata_choose_service">Elegir rastreador</string>
+	<string name="tracker_metadata_preview_title">Metadatos de %1$s</string>
+	<string name="tracker_metadata_preview_message">Elige los campos que quieres copiar al editor. No se guarda nada hasta que toques Guardar.</string>
+	<string name="tracker_metadata_apply_selected">Aplicar seleccionados</string>
+	<string name="tracker_metadata_not_available">No hay metadatos de rastreadores vinculados y autorizados disponibles para este título.</string>
+	<string name="tracker_metadata_applied">Metadatos copiados al editor. Revísalos antes de guardar.</string>
+	<string name="tracker_metadata_field_title">Título</string>
+	<string name="tracker_metadata_field_author">Autor</string>
+	<string name="tracker_metadata_field_artist">Artista</string>
+	<string name="tracker_metadata_field_description">Descripción</string>
+	<string name="tracker_metadata_field_cover">Portada</string>
+</resources>

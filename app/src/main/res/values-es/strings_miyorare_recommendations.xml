@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="genre_recommendations">Recomendaciones por género</string>
+    <string name="show_genre_recommendations">Mostrar recomendaciones por género</string>
+    <string name="hide_genre_recommendations">Ocultar recomendaciones por género</string>
+    <string name="discover_more">Descubrir más</string>
+    <string name="discover_more_summary">Encuentra mangas similares y géneros coincidentes</string>
+    <string name="similar_titles">Títulos similares</string>
+    <string name="similar_titles_summary">Mangas similares a lo que estás leyendo</string>
+    <string name="similar_genres">Géneros similares</string>
+    <string name="similar_genres_summary">Basado en géneros y temas principales</string>
+</resources>

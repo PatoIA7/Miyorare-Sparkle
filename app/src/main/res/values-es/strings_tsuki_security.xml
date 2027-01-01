@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="tsuki_local_import_warning_title">¿Importar complemento de terceros?</string>
+    <string name="tsuki_local_import_warning_message">Los archivos JAR de complementos Tsuki ejecutan código dentro del proceso de Miyorare. Miyorare valida el formato del archivo, la compatibilidad y los metadatos de integridad, pero esto no es un entorno aislado de seguridad. Importa solo archivos JAR en los que confíes y obtenidos de una fuente que reconozcas.</string>
+    <string name="tsuki_local_import_continue">Elegir JAR</string>
+    <string name="tsuki_github_import_title">Importar desde GitHub</string>
+    <string name="tsuki_github_import_action">Añadir repositorio de GitHub</string>
+    <string name="tsuki_github_import_summary">Instalar el único archivo JAR de la última versión de un repositorio</string>
+    <string name="tsuki_github_import_message">Introduce propietario/repo o una URL https://github.com/propietario/repo. La última versión debe contener exactamente un JAR. El archivo descargado se valida antes de instalarse, pero el código del complemento sigue ejecutándose dentro del proceso de Miyorare. Añade solo repositorios en los que confíes.</string>
+    <string name="tsuki_github_import_hint">propietario/repo</string>
+    <string name="tsuki_github_import_install">Validar e instalar</string>
+    <string name="tsuki_plugin_security_metadata">ID del complemento: %1$s\nProveedor: %2$s\nVersión: %3$s\nAPI Tsuki: %4$s\nEstado: %5$s\nCompatibilidad: %6$s\nFuentes: %7$d\nTamaño: %8$s\nSHA-256: %9$s\nOrigen: %10$s</string>
+    <string name="tsuki_plugin_api_not_declared">No declarada; validada frente al host %1$s</string>
+    <string name="tsuki_plugin_failure_title">El complemento no se pudo cargar</string>
+    <string name="tsuki_plugin_failure_summary">%1$s\nActualiza, reinstala o elimina el complemento. Los demás sistemas de fuentes no se ven afectados.</string>
+    <string name="tsuki_plugin_languages">Idiomas</string>
+    <string name="tsuki_plugin_language_summary">%1$d de %2$d fuentes activadas</string>
+    <string name="tsuki_plugin_language_other">Otro / desconocido</string>
+    <string name="tsuki_plugins_install_gekkoushi_deferred">Pospuesto hasta que la compatibilidad con UMA sea estable. Gekkoushi se habilitará en la siguiente etapa de complementos.</string>
+</resources>

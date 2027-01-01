@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_destination_space">Destino de descargas</string>
+    <string name="download_destination_normal">Favoritos normales</string>
+    <string name="download_destination_private">Favoritos privados</string>
+    <string name="download_destination_private_follows_normal">Privados sigue actualmente el destino Normal hasta que elijas una carpeta separada.</string>
+    <string name="download_destination_private_use_normal">Usar destino Normal</string>
+    <string name="download_destination_preview">Los archivos se guardarán en:\n%1$s/downloads</string>
+    <string name="download_destination_same_warning">Normal y Privados usan la misma carpeta raíz. Sus descargas se mezclarán.</string>
+    <string name="download_destination_unavailable">Este destino no está disponible actualmente. Miyorare no redirigirá sus descargas al otro espacio.</string>
+    <string name="download_destination_root_hint">Elige la carpeta principal. Miyorare crea o reutiliza la carpeta downloads automáticamente.</string>
+    <string name="download_destination_detection_warning">Las carpetas de descarga de Normal y Privados están compartidas o anidadas. Usa carpetas separadas para ayudar a reconocer las descargas existentes al reinstalar o restaurar un respaldo.</string>
+    <string name="download_destination_follow_warning">Privados sigue la carpeta de Normal. Usa carpetas separadas para ayudar a reconocer las descargas existentes al reinstalar o restaurar un respaldo.</string>
+    <string name="download_destination_shared_detection_warning">Las descargas de Normal y Privados están mezcladas en una sola carpeta. Usa carpetas separadas para ayudar a reconocer las descargas existentes al reinstalar o restaurar un respaldo.</string>
+</resources>

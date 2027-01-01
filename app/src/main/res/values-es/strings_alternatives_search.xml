@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="alternative_search_title_hint">Buscar título</string>
+	<string name="alternative_search_again">Buscar</string>
+	<string name="alternative_search_stop">Detener</string>
+	<string name="alternative_search_scope_manga">Solo fuentes de manga</string>
+	<string name="alternative_search_scope_novel">Solo fuentes de novelas</string>
+	<string name="alternative_search_stopped">Detenido · %1$d/%2$d fuentes · %3$d errores</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="epub_font_weight">Grosor de fuente</string>
+    <string name="epub_font_weight_light">Ligero</string>
+    <string name="epub_font_weight_regular">Normal</string>
+    <string name="epub_font_weight_medium">Medio</string>
+    <string name="epub_font_weight_semibold">Seminegrita</string>
+    <string name="epub_font_weight_bold">Negrita</string>
+    <string name="epub_align_center">Centrar</string>
+    <string name="epub_theme_sepia">Sepia</string>
+</resources>

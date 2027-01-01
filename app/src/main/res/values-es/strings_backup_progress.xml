@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="backup_operation_status">Progreso de respaldo y restauración</string>
+    <string name="backup_operation_processing">Procesando…</string>
+    <string name="backup_operation_preparing">Preparando archivo…</string>
+    <string name="backup_operation_creating">Creando respaldo…</string>
+    <string name="backup_operation_restoring">Restaurando datos…</string>
+    <string name="backup_operation_verifying_favourites">Verificando favoritos restaurados…</string>
+    <string name="backup_operation_exporting_mihon">Creando respaldo de Mihon…</string>
+    <string name="backup_operation_finished_title">Operación completada</string>
+    <string name="backup_operation_cancelled_title">Operación cancelada</string>
+    <string name="backup_operation_failed_title">Operación fallida</string>
+    <string name="backup_operation_success_message">%1$s se completó correctamente.</string>
+    <string name="backup_operation_cancelled_message">%1$s se canceló.</string>
+    <string name="backup_operation_failed_message">%1$s no pudo completarse.</string>
+    <string name="backup_operation_stage_label">Etapa: %1$s</string>
+    <string name="backup_operation_error_label">Error: %1$s</string>
+    <string name="backup_operation_error_location_label">Ubicación del error: %1$s</string>
+    <string name="backup_operation_progress_fraction">%1$d / %2$d</string>
+    <string name="backup_operation_progress_percent">%1$d%%</string>
+    <string name="backup_operation_items_processed">%1$s elementos procesados</string>
+    <string name="backup_operation_restored_count">Mangas restaurados: %1$d</string>
+    <string name="backup_operation_exported_count">Exportados: %1$d, omitidos: %2$d</string>
+    <string name="backup_operation_cancelled_by_user">Cancelado por el usuario.</string>
+    <string name="mihon_restore_target_title">Elegir destino de restauración</string>
+    <string name="mihon_restore_target_normal">Favoritos normales</string>
+    <string name="mihon_restore_target_private">Favoritos privados</string>
+    <string name="restore_report_completed">Restauración completada</string>
+    <string name="restore_report_operation_completed">%1$s completado.</string>
+    <string name="restore_report_completed_with_warnings">Restauración completada con advertencias de compatibilidad</string>
+    <string name="restore_report_tracking_counts">Registros de seguimiento restaurados: %1$d; ID de rastreador no compatibles: %2$d</string>
+    <string name="restore_report_missing_source_count">Fuentes faltantes: %1$d</string>
+    <string name="restore_report_unsupported_fields">Ocurrencias de campos de nivel superior no compatibles: %1$d</string>
+    <string name="restore_report_optional_decode_counts">Registros opcionales no decodificados: preferencias de app %1$d, preferencias de fuente %2$d, repositorios de extensiones %3$d</string>
+    <string name="restore_report_nested_limit">Este informe no contabiliza todos los campos anidados no compatibles.</string>
+    <string name="restore_report_unsupported_sections">Secciones de respaldo no reconocidas: %1$d</string>
+    <string name="restore_stats_include_history">Sin el historial, solo se pueden restaurar las sesiones de títulos que ya están en tu historial. ¿Incluir el historial de lectura de este respaldo?</string>
+    <string name="restore_include_history">Incluir historial</string>
+    <string name="restore_selected_sections">Mantener selección</string>
+    <string name="restore_stats_without_history">Este respaldo no tiene sección de historial. Solo se pueden restaurar las sesiones de títulos que ya están en tu historial.</string>
+    <string name="restore_report_skipped_sessions">Sesiones de lectura omitidas por falta de historial: %1$d</string>
+    <string name="restore_report_partial_committed">Algunos cambios de la base de datos se confirmaron antes de finalizar la operación.</string>
+    <string name="restore_report_partial_possible">Es posible que algunos datos se restauraran antes de finalizar la operación.</string>
+</resources>

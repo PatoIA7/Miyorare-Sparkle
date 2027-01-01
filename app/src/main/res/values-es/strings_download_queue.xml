@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="download_queue_reason_title">¿Por qué está en cola esta descarga?</string>
+    <string name="download_queue_reason_slot">Tu límite de descargas simultáneas es %1$d y todas están en curso. Esta descarga empezará automáticamente en cuanto termine una; no tienes que hacer nada.</string>
+    <string name="download_queue_reason_wifi">Esta descarga espera conexión Wi-Fi porque la opción \"descargar solo por Wi-Fi\" está activada. Conéctate a Wi-Fi o desactívala para permitir datos móviles.</string>
+    <string name="download_queue_reason_generic">Esta descarga sigue en cola. Empezará automáticamente cuando le llegue el turno.</string>
+    <string name="download_queue_understood">Entendido</string>
+    <string name="download_queue_open_settings">Abrir ajustes</string>
+    <string name="download_queue_info_cd">Por qué está en cola</string>
+    <string name="download_chapters_load_failed">No se pudo cargar la lista de capítulos.</string>
+</resources>

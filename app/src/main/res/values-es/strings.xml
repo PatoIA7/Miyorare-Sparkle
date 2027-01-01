@@ -1656,10 +1656,7 @@
     <string name="reader_empty_chapter">No pages were found in this chapter.</string>
     <string name="favourites_modern_subtitle">Tu colección de mangas y novelas</string>
     <string name="explore_migration">Migración</string>
-    <string name="explore_search_sources">Buscar fuentes</string>
-    <string name="kotatsu_parsers_search_sources">Buscar fuentes</string>
     <string name="show_nsfw_sources">Mostrar fuentes NSFW</string>
-    <string name="explore_content_reset_all">Restablecer clasificaciones</string>
     <string name="modern_onboarding_skip">Omitir</string>
     <string name="modern_onboarding_back">Atrás</string>
     <string name="modern_onboarding_welcome_title">Te damos la bienvenida a Miyorare Sparkle</string>
@@ -1711,7 +1708,6 @@
     <string name="settings_group_app">Aplicación</string>
     <string name="whats_new_continue">Empezar a leer</string>
     <string name="developer_stage_manga_details">Detalles del manga</string>
-    <string name="migration_yokai_skip_manga">Omitir</string>
     <string name="whats_new_download_queue_feedback_location">Descargas</string>
     <string name="surface_style_title">Estilo de superficie</string>
     <string name="surface_style_solid">Sólido</string>
