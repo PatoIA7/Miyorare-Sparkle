@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="appearance_topic_theme">Tema y colores</string>
+    <string name="appearance_topic_details">Detalles del manga</string>
+    <string name="appearance_topic_home">Inicio y navegación</string>
+    <string name="appearance_topic_packs">Fuente e iconos de la app</string>
+    <string name="appearance_topic_search">Buscar ajustes</string>
+    <string name="appearance_topic_empty">No hay ajustes coincidentes. Prueba otro nombre en inglés o indonesio.</string>
+    <string name="appearance_topic_labels_on">Etiquetas de navegación visibles</string>
+    <string name="appearance_topic_labels_off">Etiquetas de navegación ocultas</string>
+    <string name="appearance_topic_style">Estilo %1$s</string>
+    <string name="appearance_topic_on">Activado</string>
+    <string name="appearance_topic_off">Desactivado</string>
+    <string name="appearance_topic_needs_modern">Selecciona Miyorare UI (Moderno) en Tema y colores para usar %1$s.</string>
+    <string name="appearance_topic_needs_classic">Selecciona Material 3 (Clásico) para usar %1$s.</string>
+    <string name="appearance_topic_needs_custom">Elige el tema visual Personalizado para usar %1$s.</string>
+    <string name="appearance_topic_needs_image">Elige una imagen de fondo para usar %1$s.</string>
+    <string name="appearance_topic_needs_sync">Activa los colores desde el fondo para usar %1$s.</string>
+    <string name="appearance_topic_needs_accent">Desactiva los colores desde el fondo para usar %1$s.</string>
+    <string name="appearance_topic_font">Fuente de la app</string>
+    <string name="appearance_topic_icons">Iconos de la app</string>
+    <string name="appearance_topic_builtin_font">Fuente integrada</string>
+    <string name="appearance_topic_builtin_icons">Iconos integrados</string>
+</resources>

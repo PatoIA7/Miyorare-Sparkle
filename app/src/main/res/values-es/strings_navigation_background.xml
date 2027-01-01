@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="navigation_bar_background">Fondo de la barra de navegación</string>
+    <string name="navigation_bar_background_transparent">Transparente</string>
+    <string name="navigation_bar_background_solid">Sólido</string>
+    <string name="navigation_bar_background_preview">Vista previa del fondo</string>
+</resources>

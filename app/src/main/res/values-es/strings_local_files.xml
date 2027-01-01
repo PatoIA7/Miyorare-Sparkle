@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="local_files">Archivos en el dispositivo</string>
+	<string name="local_files_summary">Lee manga y novelas desde las carpetas seleccionadas sin copiar los archivos. El índice guardado se muestra al instante; vuelve a escanear cuando cambie el contenido de la carpeta.</string>
+	<string name="manage_folders">Gestionar carpetas</string>
+	<string name="rescan">Volver a escanear</string>
+</resources>

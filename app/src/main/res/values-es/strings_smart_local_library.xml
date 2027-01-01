@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smart_local_roots_summary">Carpetas en el dispositivo (%1$d) • %2$d títulos</string>
+    <string name="smart_local_expand">▼ Expandir</string>
+    <string name="smart_local_collapse">▲ Contraer</string>
+    <string name="smart_local_root_counts">%1$s\n%2$d títulos • %3$d capítulos</string>
+    <string name="smart_local_more">⋮ Gestionar</string>
+    <string name="smart_local_add_folder">Añadir carpeta del dispositivo</string>
+    <string name="smart_local_collection_summary">%1$d carpetas • %2$d títulos • %3$d capítulos</string>
+    <string name="smart_local_manage_folders">Gestionar carpetas</string>
+    <string name="smart_local_type_all">Todo</string>
+    <string name="smart_local_type_manga">Manga</string>
+    <string name="smart_local_type_novel">Novela</string>
+    <string name="smart_local_stat_manga">%d\nTítulos</string>
+    <string name="smart_local_stat_chapters">%d\nCapítulos</string>
+    <string name="smart_local_stat_reading">%d leyendo</string>
+    <string name="smart_local_stat_new">%d nuevos</string>
+    <string name="smart_local_search_hint">Buscar en la colección local…</string>
+    <string name="smart_local_hidden_count">%d títulos ocultos</string>
+    <string name="smart_local_restore">Restaurar títulos ocultos</string>
+    <string name="smart_local_review_count">%d elementos necesitan atención</string>
+    <string name="smart_local_inspect">Inspeccionar</string>
+    <string name="smart_local_continue">Continuar leyendo</string>
+    <string name="smart_local_discovered">Recién descubiertos</string>
+    <string name="smart_local_mark_seen">Marcar como visto</string>
+    <string name="smart_local_new_chapters">%1$s • +%2$d capítulos</string>
+    <string name="smart_local_open">Abrir</string>
+    <string name="smart_local_collection">Colección en el dispositivo</string>
+    <string name="smart_local_book_counts">%1$d capítulos • %2$d sin leer</string>
+    <string name="smart_local_empty">Elige una carpeta del dispositivo para descubrir tu colección. Las descargas se gestionan por separado.</string>
+    <string name="smart_local_information">Información local</string>
+    <string name="smart_local_detach">Desvincular carpeta del dispositivo</string>
+    <string name="smart_local_detach_message">¿Quitar esta carpeta de Miyorare? Todos los archivos en tu dispositivo se conservarán.</string>
+    <string name="smart_local_hide">Quitar de Miyorare</string>
+    <string name="smart_local_delete_device">Quitar de Miyorare y del dispositivo</string>
+    <string name="smart_local_delete_device_message">¿Eliminar permanentemente los archivos seleccionados de este dispositivo? Esto no se puede deshacer. Los demás archivos y títulos se conservarán.</string>
+    <string name="smart_local_reading_filter">Estado de lectura</string>
+    <string name="smart_local_extensions">Mostrar extensiones de archivo</string>
+    <string name="smart_local_extension_off">DESACTIVADO — ocultar extensiones</string>
+    <string name="smart_local_extension_on">ACTIVADO — mostrar extensiones</string>
+    <string name="smart_local_needs_review">Necesita revisión</string>
+    <string name="smart_local_unavailable">Carpeta no disponible</string>
+    <string name="smart_local_unreadable">No se puede leer el capítulo</string>
+    <string name="smart_local_unsupported">No compatible o vacía</string>
+    <string name="smart_local_diagnosis">Diagnóstico local</string>
+    <string name="smart_local_confirm_boundary">Elige la carpeta del título</string>
+    <string name="smart_local_confirm_boundary_message">¿Usar “%s” como carpeta del título y agrupar sus capítulos reconocidos? Los archivos originales no cambiarán.</string>
+    <string name="smart_local_diagnosis_message">Ubicación: %s\n\nRevisa los permisos y el contenido de la carpeta. Las estructuras ambiguas se dejan para revisión en lugar de adivinar. Para restaurar el acceso, vuelve a seleccionar la misma carpeta.</string>
+    <string name="smart_local_information_message">%1$s\n\n%2$d capítulos\n%3$s\nÚltimo escaneo: %4$s\n%5$d archivos ignorados</string>
+    <string-array name="smart_local_reading_filters">
+        <item>Todo</item>
+        <item>Sin leer</item>
+        <item>Leyendo</item>
+        <item>Completado</item>
+    </string-array>
+    <string-array name="smart_local_sorts">
+        <item>Último leído</item>
+        <item>Añadidos recientemente</item>
+        <item>Título A–Z</item>
+        <item>Título Z–A</item>
+        <item>Último capítulo</item>
+    </string-array>
+    <string name="smart_local_bulk_delete_title">Gestionar %1$d colecciones seleccionadas</string>
+    <string name="smart_local_bulk_delete_warning">¿Eliminar los archivos de %1$d colecciones seleccionadas? Esto no se puede deshacer. Otras entradas de la biblioteca podrían depender de estos archivos.</string>
+    <string name="smart_local_bulk_removed">Se procesaron %1$d colecciones seleccionadas</string>
+    <string name="smart_local_deselect_all">Deseleccionar todo</string>
+    <string name="smart_local_refresh_selected">Actualizar carpetas que contienen colecciones seleccionadas</string>
+    <string name="smart_local_edit_authors">Editar autores de las colecciones seleccionadas</string>
+    <string name="smart_local_authors_hint">Autores separados por comas</string>
+    <string name="smart_local_authors_warning">¿Reemplazar los autores de %1$d colecciones seleccionadas? Un valor vacío borra los autores.</string>
+    <string name="smart_local_create_group">Crear grupo virtual</string>
+    <string name="smart_local_add_group">Añadir a grupo virtual</string>
+    <string name="smart_local_ungroup">Quitar de grupos</string>
+    <string name="smart_local_group_name">Nombre del grupo</string>
+    <string name="smart_local_manage_groups">Gestionar grupos virtuales</string>
+    <string name="smart_local_groups_count">%1$d grupos virtuales</string>
+    <string name="smart_local_all_groups">Todas las colecciones</string>
+    <string name="smart_local_show_group">Mostrar grupo</string>
+    <string name="smart_local_delete_group">Eliminar grupo</string>
+    <string name="smart_local_delete_group_message">¿Eliminar este grupo virtual? Los archivos no cambiarán.</string>
+    <string name="smart_local_rename_group">Renombrar grupo</string>
+    <string name="smart_local_export_selected">Exportar colecciones seleccionadas (ZIP)</string>
+    <string name="smart_local_bulk_result">Seleccionadas: %1$d · Correctas: %2$d · Fallidas: %3$d</string>
+    <string name="smart_local_edit_text">Editar título o descripción</string>
+    <string name="smart_local_edit_title">Título</string>
+    <string name="smart_local_edit_description">Descripción</string>
+    <string name="smart_local_bulk_edit_count">Aplicar a %1$d colecciones seleccionadas</string>
+    <string name="smart_local_group_card">%1$s · %2$d colecciones</string>
+    <string name="smart_local_move_selected">Mover archivos seleccionados</string>
+    <string name="smart_local_move_complete">%1$d archivos movidos</string>
+    <string name="smart_local_reset_text">Restaurar metadatos escaneados</string>
+    <string name="smart_local_group_count_short">%1$d colecciones</string>
+    <string name="smart_local_groups_remaining">+ %1$d grupos más</string>
+</resources>

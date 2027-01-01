@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_privacy_security">Privacidad y seguridad</string>
+    <string name="settings_privacy_security_summary">Bloqueo de la app, capturas de pantalla y Favoritos privados</string>
+    <string name="settings_services_tracking">Servicios y seguimiento</string>
+    <string name="settings_sources_extensions">Fuentes y extensiones</string>
+    <string name="settings_chapter_updates">Actualizaciones de capítulos</string>
+    <string name="settings_private_favourites_entry_summary">Tema, protección, respaldo y privacidad de Favoritos privados</string>
+    <string name="settings_app_security">Seguridad de la app</string>
+    <string name="settings_private_collection">Favoritos privados</string>
+    <string name="settings_advanced">Avanzado</string>
+    <string name="settings_advanced_network">Red avanzada</string>
+    <string name="settings_advanced_network_summary">Compatibilidad con Mihon, agente de usuario, proxy de imágenes y solución de problemas</string>
+    <string name="settings_feed">Feed</string>
+    <string name="settings_download_maintenance">Mantenimiento de descargas</string>
+    <string name="settings_download_maintenance_summary">Reconstruir índices de descargas y solucionar problemas en segundo plano</string>
+    <string name="settings_diagnostics">Diagnóstico</string>
+
+    <string name="settings_appearance_navigation">Apariencia y navegación</string>
+    <string name="settings_appearance_navigation_summary">Tema, idioma, listas y navegación</string>
+    <string name="settings_downloads_local_files">Descargas y archivos locales</string>
+    <string name="settings_downloads_local_files_summary">Descargas, archivos en el dispositivo, páginas guardadas y rendimiento</string>
+    <string name="settings_storage_data">Almacenamiento y datos</string>
+    <string name="settings_storage_data_summary">Uso del almacenamiento y eliminación de datos</string>
+    <string name="settings_network">Red</string>
+    <string name="settings_network_summary">Precarga, proxy, DNS y bloqueo de anuncios</string>
+    <string name="settings_insights_recommendations">Estadísticas y recomendaciones</string>
+    <string name="settings_insights_recommendations_summary">Sugerencias, estadísticas de lectura y recorrido de lectura</string>
+    <string name="settings_connected_services">Servicios conectados</string>
+    <string name="settings_connected_services_summary">Cuentas de seguimiento e integración con Discord</string>
+
+    <string name="settings_group_downloads">Descargas</string>
+    <string name="settings_group_on_device_files">Archivos en el dispositivo</string>
+    <string name="settings_group_tracking_accounts">Cuentas de seguimiento</string>
+</resources>

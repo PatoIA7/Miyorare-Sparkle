@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_favourites">Favoritos privados</string>
+    <string name="private_favourites_summary">Biblioteca oculta, categorías separadas y protección solo local</string>
+    <string name="private_favourites_unlock">Desbloquear Favoritos privados</string>
+    <string name="private_favourites_pin">PIN de Favoritos privados</string>
+    <string name="private_favourites_change_pin">Cambiar PIN privado</string>
+    <string name="private_favourites_change_pin_summary">Reemplazar el PIN local usado por Favoritos privados</string>
+    <string name="private_favourites_lock_now">Bloquear Favoritos privados ahora</string>
+    <string name="private_favourites_lock_now_summary">Cerrar de inmediato la sesión de desbloqueo en memoria</string>
+    <string name="private_favourites_include_backup">Incluir Favoritos privados en el respaldo</string>
+    <string name="private_favourites_include_backup_summary">Desactivado de forma predeterminada. Actívalo solo cuando quieras incluir explícitamente categorías, miembros y grupos de biblioteca privados en los respaldos locales.</string>
+    <string name="private_favourites_include_backup_warning">Los nombres de categorías privadas, miembros y grupos de biblioteca se guardarán dentro de los archivos de respaldo locales. El PIN y el método de seguridad nunca se incluyen.</string>
+    <string name="private_favourites_restore">Restaurar Favoritos privados</string>
+    <string name="private_favourites_restore_summary">Restaura categorías, miembros y grupos de biblioteca privados por separado de los normales. Desactivado de forma predeterminada en cada restauración.</string>
+    <string name="private_favourites_security">Seguridad de Favoritos privados</string>
+    <string name="private_favourites_security_summary">Elige cómo se desbloquea la biblioteca oculta</string>
+    <string name="private_favourites_security_none">Ninguna</string>
+    <string name="private_favourites_security_pin">PIN</string>
+    <string name="private_favourites_security_biometric">Biometría / bloqueo del dispositivo</string>
+    <string name="private_favourites_security_biometric_pin">Biometría con PIN de respaldo</string>
+    <string name="private_favourites_security_unavailable">La autenticación biométrica o por credencial del dispositivo no está disponible en este dispositivo.</string>
+    <string name="private_favourites_security_disable_title">¿Desactivar la protección privada?</string>
+    <string name="private_favourites_security_disable_message">Los Favoritos privados seguirán ocultos de la navegación normal, pero abrirlos ya no requerirá autenticación.</string>
+    <string name="private_favourites_backup_title">¿Incluir datos privados?</string>
+    <string name="private_favourites_security_group">Protección</string>
+    <string name="private_favourites_backup_group">Privacidad del respaldo</string>
+    <string name="private_favourites_disable_group">Quitar seguridad privada</string>
+    <string name="private_favourites_disable_all">Desactivar toda la seguridad de Favoritos privados</string>
+    <string name="private_favourites_disable_all_summary">Quita permanentemente toda la protección privada y mueve la colección privada a Favoritos normales. Después, las funciones de la app la tratarán igual que los Favoritos normales.</string>
+    <string name="private_favourites_disable_all_title">¿Desactivar toda la seguridad de Favoritos privados?</string>
+    <string name="private_favourites_disable_all_message">Esto elimina permanentemente toda la protección privada. Elige si deseas mantener la colección en Privados sin aislamiento o moverla de vuelta a Favoritos normales. Se borrarán el PIN privado, el requisito biométrico, la opción de privacidad del respaldo y la restricción de capturas. Los archivos de manga, capítulos, descargas e historial de lectura no se eliminarán.</string>
+    <string name="private_favourites_disable_keep_private">Mantener colección privada</string>
+    <string name="private_favourites_disable_move_normal">Mover a Favoritos normales</string>
+    <string name="private_favourites_disable_keep_done">Toda la seguridad privada se ha desactivado. La colección permanece en Privados sin aislamiento.</string>
+    <string name="private_favourites_disable_move_done">Toda la seguridad privada se ha desactivado y la colección se ha movido a Favoritos normales.</string>
+    <string name="private_favourites_disable_all_button">Desactivar toda la seguridad</string>
+    <string name="private_favourites_disable_all_done">Toda la seguridad de Favoritos privados se ha desactivado y la colección se ha movido a Favoritos normales.</string>
+    <string name="private_favourites_disable_all_failed">No se pudo desactivar toda la seguridad de Favoritos privados.</string>
+</resources>

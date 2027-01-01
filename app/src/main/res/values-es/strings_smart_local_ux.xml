@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smart_local_see_all">Ver todo</string>
+    <string name="smart_local_show_less">Mostrar menos</string>
+    <string name="smart_local_resume_manga">%1$s • página %2$d</string>
+    <string name="smart_local_resume_novel">%1$s • %2$d%%</string>
+    <string name="smart_local_resume_description">Continuar %1$s, %2$s</string>
+    <string name="smart_local_scan_complete">Escaneo completado</string>
+    <string name="smart_local_scan_attention">Escaneo completado — parte del contenido necesita atención</string>
+    <string name="smart_local_access_empty">No se puede acceder a esta colección. Revisa los permisos de la carpeta o vuelve a seleccionar la misma carpeta.</string>
+    <string name="smart_local_search_empty">Ningún título coincide con tu búsqueda.</string>
+    <string name="smart_local_manga_empty">No hay manga en las carpetas seleccionadas.</string>
+    <string name="smart_local_novel_empty">No hay novelas en las carpetas seleccionadas.</string>
+    <string name="smart_local_content_empty">No hay contenido compatible en las carpetas seleccionadas. Añade cómics o libros EPUB y vuelve a escanear.</string>
+    <string name="smart_local_filter_empty">Ningún título coincide con este filtro de lectura.</string>
+    <plurals name="smart_local_folders"><item quantity="one">%d carpeta</item><item quantity="other">%d carpetas</item></plurals>
+    <plurals name="smart_local_titles"><item quantity="one">%d título</item><item quantity="other">%d títulos</item></plurals>
+    <plurals name="smart_local_chapters"><item quantity="one">%d capítulo</item><item quantity="other">%d capítulos</item></plurals>
+    <plurals name="smart_local_discovered_chapters"><item quantity="one">%d capítulo nuevo encontrado</item><item quantity="other">%d capítulos nuevos encontrados</item></plurals>
+    <string name="smart_local_file_info">Información del archivo</string>
+    <string name="smart_local_manga_details">Manga/Cómic • En el dispositivo</string>
+    <string name="smart_local_novel_details">Novela/EPUB • En el dispositivo</string>
+    <string name="smart_local_file_details">%1$s\n%2$s • %3$s</string>
+    <string name="smart_local_expand_chapter">Expandir</string>
+    <string name="smart_local_collapse_chapter">Contraer</string>
+    <string name="smart_local_current_chapter">Actual</string>
+    <string name="smart_local_contents">Contenido</string>
+    <string name="smart_local_page_description">Página %d</string>
+    <string name="smart_local_current_page_description">Página actual %d</string>
+    <string name="smart_local_chapter_toggle_description">%1$s %2$s %3$s</string>
+    <string name="smart_local_book_counts_localized">%1$s • %2$s</string>
+    <plurals name="smart_local_unread_chapters"><item quantity="one">%d capítulo sin leer</item><item quantity="other">%d capítulos sin leer</item></plurals>
+    <plurals name="smart_local_hidden_titles"><item quantity="one">%d título oculto</item><item quantity="other">%d títulos ocultos</item></plurals>
+    <plurals name="smart_local_attention_items"><item quantity="one">%d elemento necesita atención</item><item quantity="other">%d elementos necesitan atención</item></plurals>
+    <plurals name="smart_local_ignored_files"><item quantity="one">%d archivo ignorado</item><item quantity="other">%d archivos ignorados</item></plurals>
+    <string name="smart_local_information_message_localized">%1$s\n\n%2$s\n%3$s\nÚltimo escaneo: %4$s\n%5$s</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<!-- Continue Reading Widget -->
+	<string name="widget_continue_reading">Continuar leyendo</string>
+	<string name="widget_continue_reading_description">Retoma tu último manga leído con un toque</string>
+	<string name="widget_continue_reading_empty">Aún no hay historial de lectura</string>
+	<string name="widget_continue_reading_open">Abrir</string>
+	<string name="widget_chapter_position">%1$d / %2$d</string>
+	<string name="widget_progress_percent">%1$d%%</string>
+
+	<!-- Stats Widget -->
+	<string name="widget_stats">Estadísticas de lectura</string>
+	<string name="widget_stats_description">Registra tu tiempo de lectura y tu racha</string>
+	<string name="widget_stats_empty">Empieza a leer para ver estadísticas</string>
+	<string name="widget_stats_today">Hoy</string>
+	<string name="widget_stats_minutes_short">%1$d min</string>
+	<string name="widget_stats_hours_short">%1$dh %2$dm</string>
+
+	<!-- Favorites Widget -->
+	<string name="widget_favorites">Favoritos</string>
+	<string name="widget_favorites_description">Fija hasta 3 mangas favoritos en tu pantalla de inicio</string>
+	<string name="widget_favorites_empty">Toca un espacio para fijar un favorito</string>
+	<string name="widget_favorites_configure">Elegir favoritos fijados</string>
+	<string name="widget_favorites_config_title">Fijar favoritos</string>
+	<string name="widget_favorites_no_favorites">Aún no hay favoritos. Añade primero algún manga a tus favoritos.</string>
+	<string name="widget_favorites_pin_counter">%1$d / %2$d fijados</string>
+	<string name="widget_favorites_limit_reached">Puedes fijar hasta %1$d favoritos</string>
+
+	<!-- History Widget -->
+	<string name="widget_history">Leídos recientemente</string>
+	<string name="widget_history_description">Desplázate por tus últimos títulos leídos y vuelve a entrar al instante</string>
+	<string name="widget_history_empty">Nada leído aún</string>
+	<string name="widget_history_read">Continuar leyendo</string>
+	<string name="widget_history_style">Estilo del widget</string>
+	<string name="widget_history_style_icon">Cuadrícula de iconos</string>
+	<string name="widget_history_style_list">Lista</string>
+
+	<!-- Common -->
+	<string name="widget_cover_content_description">Portada del manga</string>
+</resources>

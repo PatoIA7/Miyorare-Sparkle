@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favourites_system_label_local">Local</string>
+    <string name="favourites_system_label_downloaded">Descargado</string>
+    <string name="favourites_system_label_in_progress">En curso</string>
+    <string name="favourites_system_label_completed">Completado</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="favourites_scroll_mode">Modo de desplazamiento de Favoritos</string>
+	<string name="favourites_scroll_header_away">La cabecera se desplaza</string>
+	<string name="favourites_scroll_header_pinned">Cabecera fija</string>
+	<string name="favourites_loading_mode">Modo de carga de la lista</string>
+	<string name="favourites_loading_mode_paged">Paginado (recomendado)</string>
+	<string name="favourites_loading_mode_full">Continuo (todos los elementos)</string>
+	<string name="favourites_loading_mode_summary">Solo se aplica a Favoritos y Descargados. Paginado usa lotes adaptativos para reducir el uso de memoria. Continuo avanza por todos los elementos en bloques adaptativos más grandes manteniendo la memoria controlada; las portadas solo se cargan cerca de la pantalla. Explorar e Historial no se ven afectados.</string>
+</resources>

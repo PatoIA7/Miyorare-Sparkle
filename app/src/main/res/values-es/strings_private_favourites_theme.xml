@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="private_favourites_appearance_group">Apariencia</string>
+    <string name="private_favourites_theme_title">Tema de Favoritos privados</string>
+    <string name="private_favourites_theme_summary">Elige una identidad visual dedicada para Privados sin cambiar los Favoritos normales.</string>
+    <string name="private_favourites_theme_follow_normal">Seguir tema normal</string>
+    <string name="private_favourites_theme_miyorare">Miyorare privado</string>
+    <string name="private_favourites_theme_sakura">Sakura privado</string>
+    <string name="private_favourites_theme_violet">Violeta privado</string>
+    <string name="private_favourites_theme_cyan">Cian privado</string>
+    <string name="private_favourites_theme_emerald">Esmeralda privado</string>
+    <string name="private_favourites_theme_amber">Ámbar privado</string>
+    <string name="private_favourites_theme_preview">Vista previa del tema privado</string>
+</resources>

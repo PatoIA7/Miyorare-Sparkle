@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="smart_local_cover_cache">Caché de portadas locales</string>
+    <string name="smart_local_cover_cache_summary">%1$s · %2$d miniaturas</string>
+    <string name="smart_local_cover_cache_clear">Limpiar caché de portadas locales</string>
+    <string name="smart_local_cover_cache_clear_message">Solo se eliminarán las miniaturas de Archivos en el dispositivo. Los archivos originales, los datos de la biblioteca y las páginas del lector se conservarán. Las portadas se volverán a generar al abrirlas.</string>
+    <string name="smart_local_cover_cache_cleared">Caché de portadas locales limpiada</string>
+    <string name="smart_local_cover_cache_diagnostics">Diagnóstico de la caché de portadas</string>
+    <string name="smart_local_cover_cache_reset_measurement">Restablecer medición</string>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_advanced_appearance_summary">Barra de estado, navegación clásica, confirmación de salida y accesos directos recientes</string>
+    <string name="settings_advanced_reader_summary">Botones físicos, dirección de toque y comportamiento de navegación</string>
+    <string name="settings_advanced_system_navigation">Sistema y navegación</string>
+    <string name="settings_advanced_app_behavior">Comportamiento de la app</string>
+    <string name="settings_advanced_reader_hardware">Hardware y navegación</string>
+    <string name="settings_advanced_network_compatibility">Compatibilidad y solicitudes</string>
+    <string name="settings_advanced_network_behavior">Comportamiento de conexión</string>
+    <string name="settings_advanced_network_security">Riesgo de seguridad</string>
+</resources>

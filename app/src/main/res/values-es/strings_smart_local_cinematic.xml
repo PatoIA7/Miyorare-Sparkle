@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+ <string name="smart_local_archive_eyebrow">MIYORARE / ARCHIVO PERSONAL</string>
+ <string name="smart_local_archive_title">Archivos en el dispositivo</string>
+ <string name="smart_local_archive_subtitle">Historias guardadas en tu dispositivo</string>
+ <string name="smart_local_archive_folders">Carpeta</string>
+ <string name="smart_local_archive_titles">Títulos</string>
+ <string name="smart_local_archive_chapters">Capítulos</string>
+ <string name="smart_local_open_collection">Ver colección</string>
+</resources>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="favourites_items_per_row">Elementos por fila</string>
+	<string name="favourites_card_information">Información de la tarjeta</string>
+	<string name="favourites_show_downloaded">Descargado</string>
+	<string name="favourites_show_unread">Capítulos sin leer</string>
+	<string name="favourites_show_local_source">Fuente local</string>
+	<string name="favourites_show_language">Idioma</string>
+	<string name="favourites_show_continue_reading">Botón de continuar leyendo</string>
+	<string name="favourites_category_tabs">Pestañas de categorías</string>
+	<string name="favourites_show_category_tabs">Mostrar pestañas de categorías</string>
+	<string name="favourites_show_category_counts">Mostrar cantidad de elementos</string>
+	<string name="favourites_category_selector">Categoría: %1$s</string>
+	<string name="favourites_category_selector_with_count">Categoría: %1$s • %2$d</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="favourites_title_animation">Animación del título de Favoritos</string>
+	<string name="favourites_title_shine">01 · Brillo + Latido</string>
+	<string name="favourites_title_glitch">02 · Brillo + Glitch</string>
+	<string name="favourites_title_trace">03 · Contorno de corazón</string>
+	<string name="favourites_title_underline">04 · Subrayado</string>
+	<string name="favourites_title_curtain">05 · Cortina diagonal</string>
+	<string name="favourites_title_wave">06 · Ola de letras</string>
+	<string name="favourites_title_ripple">07 · Ondas de corazón</string>
+	<string name="favourites_title_page_turn">08 · Paso de página</string>
+	<string name="favourites_title_ink">09 · Rastro de tinta</string>
+	<string name="favourites_title_ribbon">10 · Cinta a corazón</string>
+	<string name="favourites_title_off">Desactivado</string>
+	<string name="favourites_title_preview">Vista previa</string>
+	<string name="favourites_title_replay">Repetir</string>
+	<string name="favourites_title_choose">Elige una animación</string>
+	<string name="favourites_title_applied">En uso</string>
+	<string name="favourites_title_default">Predeterminado</string>
+	<string name="favourites_title_repeat">Repetir</string>
+	<string name="favourites_title_apply">Aplicar</string>
+</resources>

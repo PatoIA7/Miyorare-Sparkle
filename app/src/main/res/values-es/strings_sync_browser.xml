@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<string name="sync_sign_in_gms">Continuar con Google</string>
+	<string name="sync_sign_in_gms_summary">Requiere Servicios de Google Play · Admite sincronización automática y en segundo plano</string>
+	<string name="sync_sign_in_browser">Continuar en el navegador</string>
+	<string name="sync_sign_in_browser_summary">Funciona sin Servicios de Google Play · Sesión temporal</string>
+	<string name="sync_browser_connected">Conectado temporalmente</string>
+	<string name="sync_browser_connected_summary">El inicio de sesión en el navegador caduca automáticamente. Miyorare no conserva acceso a Google a largo plazo.</string>
+	<string name="sync_browser_expires_in">Sesión temporal de Google · %1$s</string>
+	<string name="sync_browser_session_expired">La sesión ha caducado. Vuelve a iniciar sesión desde tu navegador para sincronizar.</string>
+	<string name="sync_browser_manual_only">El modo navegador es para sincronización manual. La sincronización automática y en segundo plano requiere el inicio de sesión persistente de Servicios de Google Play.</string>
+	<string name="sync_browser_security_summary">El inicio de sesión en el navegador funciona sin Servicios de Google Play. El acceso es temporal, no se conserva ninguna credencial de renovación a largo plazo y es posible que tengas que volver a iniciar sesión más tarde.</string>
+	<string name="sync_browser_unavailable">No hay ningún navegador disponible para abrir el inicio de sesión de Google.</string>
+	<string name="sync_browser_not_configured">La infraestructura de inicio de sesión en el navegador no está configurada para esta compilación.</string>
+</resources>

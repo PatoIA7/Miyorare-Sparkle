@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="favourites_layout_size">Tamaño del diseño de Favoritos</string>
+    <string name="favourites_layout_modern">Moderno</string>
+    <string name="favourites_layout_classic">Clásico</string>
+    <string name="favourites_layout_custom">Personalizado</string>
+    <string name="favourites_layout_preview">Vista previa</string>
+    <string name="favourites_cover_size">Tamaño de portada</string>
+</resources>
